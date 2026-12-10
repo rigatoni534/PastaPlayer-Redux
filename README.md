@@ -1,4 +1,4 @@
-# PastaPlayer
+# PastaPlayer Experimental
 
 A Material 3 Expressive music player for Android, built with Kotlin, Jetpack Compose and Google's
 `material3` library. It's the sister app of [Pastaboard](https://github.com/rigatoni534/Pastaboard)
@@ -6,9 +6,9 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 0.1.0** (early preview). This is the `main` branch, the stable version of PastaPlayer.
-New features are tried out first in [PastaPlayer Experimental](https://github.com/rigatoni534/PastaPlayer-Redux/tree/experimental),
-on the `experimental` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
+**Current version: v1.** This is the `experimental` branch: PastaPlayer Experimental, where new features are
+tried out before they reach [PastaPlayer](https://github.com/rigatoni534/PastaPlayer-Redux/tree/main) on `main`.
+It's its own app (`com.rigatoni534.pastaplayer.experimental`), so it installs next to the stable one. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
 ## What's in it so far
 

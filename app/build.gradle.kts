@@ -10,12 +10,13 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.rigatoni534.pastaplayer"
+        // Experimental channel: its own app next to the stable one, numbered v1, v2, v3...
+        applicationId = "com.rigatoni534.pastaplayer.experimental"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
-        versionName = "0.1.0"
-        buildConfigField("String", "CHANNEL", "\"stable\"")
+        versionName = "v1"
+        buildConfigField("String", "CHANNEL", "\"experimental\"")
     }
 
     buildTypes {

@@ -12,4 +12,9 @@
       <path android:fillColor="@color/ic_note" android:pathData="M287-167q-47-47-47-113t47-113q47-47 113-47 23 0 42.5 5.5T480-418v-382q0-17 11.5-28.5T520-840h160q17 0 28.5 11.5T720-800v80q0 17-11.5 28.5T680-680H560v400q0 66-47 113t-113 47q-66 0-113-47Z" />
     </group>
   </group>
+  <!-- Experimental: a flask badge in the corner (kept inside the icon's safe zone). -->
+  <path android:fillColor="@color/ic_badge" android:pathData="M72,61a9,9 0 1,0 0.01,0z" />
+  <group android:translateX="65" android:translateY="63" android:scaleX="0.0145833" android:scaleY="0.0145833">
+    <path android:fillColor="@color/ic_badge_icon" android:pathData="M200,840Q149,840 127.5,794.5Q106,749 138,710L360,440L360,200L320,200Q303,200 291.5,188.5Q280,177 280,160Q280,143 291.5,131.5Q303,120 320,120L640,120Q657,120 668.5,131.5Q680,143 680,160Q680,177 668.5,188.5Q657,200 640,200L600,200L600,440L822,710Q854,749 832.5,794.5Q811,840 760,840L200,840Z" />
+  </group>
 </vector>

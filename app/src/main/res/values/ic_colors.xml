@@ -4,4 +4,6 @@
     <color name="ic_background">#FFEADDFF</color>
     <color name="ic_disc">#FF6750A4</color>
     <color name="ic_note">#FFFFFFFF</color>
+    <color name="ic_badge">#FF31111D</color>
+    <color name="ic_badge_icon">#FFFFD8E4</color>
 </resources>

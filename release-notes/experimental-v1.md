@@ -1,4 +1,4 @@
-The first PastaPlayer build: the app's shell, ready for the music side.
+The first PastaPlayer Experimental build: the app's shell, ready for the music side.
 
 - Home, Library, More and Settings tabs (the first three are empty for now).
 - Settings has Pastaboard's Material 3 Expressive themes: light/dark, 24 one-tap themes, wallpaper colors, custom colors with palette styles and contrast, pure black, and any Google Font.
