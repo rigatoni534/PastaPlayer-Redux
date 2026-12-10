@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en" class="mdui-theme-auto">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PastaPlayer</title>
+    <meta name="description" content="PastaPlayer is a Material 3 Expressive music player for Android 8+, with Material You colors, liquid glass and seasonal snow.">
+    <meta name="theme-color" content="#fef7ff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#141218" media="(prefers-color-scheme: dark)">
+
+    <!-- MDUI 2: Material Design 3 web components (same as the Pastaboard site) -->
+    <link rel="stylesheet" href="https://unpkg.com/mdui@2.1.5/mdui.css">
+    <script src="https://unpkg.com/mdui@2.1.5/mdui.global.js"></script>
+
+    <!-- Google Sans Flex + Material Symbols Rounded, the same icons as the app -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0&icon_names=ac_unit,android,arrow_forward,auto_awesome,brightness_auto,check,code,dark_mode,download,library_music,light_mode,more_horiz,music_note,new_releases,palette,science,settings,home,water_drop&display=block">
+
+    <style>
+      :root {
+        --page-max: 1120px;
+        --gutter: 16px;
+        --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+        --font: "Google Sans Flex", "Google Sans", Roboto, system-ui, sans-serif;
+      }
+      @media (min-width: 600px) { :root { --gutter: 24px; } }
+
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        padding-top: 64px; /* mdui-top-app-bar is fixed */
+        font-family: var(--font);
+        background: rgb(var(--mdui-color-surface));
+        color: rgb(var(--mdui-color-on-surface));
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+      a { color: rgb(var(--mdui-color-primary)); }
+
+      .msr {
+        font-family: "Material Symbols Rounded";
+        font-weight: normal; font-style: normal; line-height: 1; letter-spacing: normal;
+        text-transform: none; display: inline-block; white-space: nowrap; direction: ltr;
+        -webkit-font-smoothing: antialiased; font-feature-settings: "liga";
+        font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+        transition: font-variation-settings 200ms ease;
+        user-select: none;
+      }
+      .msr.fill { font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24; }
+
+      mdui-top-app-bar { background: rgb(var(--mdui-color-surface)); }
+      mdui-top-app-bar-title { font-family: var(--font); font-weight: 650; }
+      .brand-icon { font-size: 28px; color: rgb(var(--mdui-color-primary)); margin: 0 4px 0 12px; align-self: center; }
+
+      .wrap { max-width: var(--page-max); margin: 0 auto; padding: 0 var(--gutter); }
+      section { padding: 56px 0; }
+      .eyebrow {
+        font: 600 0.875rem/1.4 var(--font); letter-spacing: 0.08em; text-transform: uppercase;
+        color: rgb(var(--mdui-color-primary)); margin: 0 0 8px;
+      }
+      h1, h2, h3 { font-family: var(--font); margin: 0; }
+      h2 { font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; }
+      .lead { font-size: 1.125rem; line-height: 1.6; color: rgb(var(--mdui-color-on-surface-variant)); max-width: 62ch; margin: 12px 0 0; }
+
+      /* ---------- Hero ---------- */
+      .hero { display: grid; gap: 40px; align-items: center; padding: 40px 0 24px; }
+      @media (min-width: 960px) { .hero { grid-template-columns: 1.1fr 1fr; padding-top: 72px; } }
+      .hero h1 { font-size: clamp(2.5rem, 7vw, 4.25rem); font-weight: 800; line-height: 1.02; letter-spacing: -0.02em; }
+      .hero h1 em { font-style: normal; color: rgb(var(--mdui-color-primary)); }
+      .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+      .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+        background: rgb(var(--mdui-color-secondary-container)); color: rgb(var(--mdui-color-on-secondary-container));
+        font: 500 0.875rem/1.2 var(--font);
+      }
+      .pill .msr { font-size: 18px; }
+
+      /* ---------- The phone: a small, working copy of the app ---------- */
+      .stage { position: relative; display: grid; place-items: center; padding: 16px 0; }
+      .blob {
+        position: absolute; inset: 0; margin: auto;
+        width: min(92vw, 460px); height: min(92vw, 460px);
+        background: rgb(var(--mdui-color-primary-container)); opacity: 0.7;
+        clip-path: polygon(50% 0%, 61% 11%, 75% 7%, 79% 21%, 93% 25%, 89% 39%, 100% 50%, 89% 61%, 93% 75%, 79% 79%, 75% 93%, 61% 89%, 50% 100%, 39% 89%, 25% 93%, 21% 79%, 7% 75%, 11% 61%, 0% 50%, 11% 39%, 7% 25%, 21% 21%, 25% 7%, 39% 11%);
+        animation: spin 40s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .phone {
+        position: relative; width: 300px; height: 620px; border-radius: 44px; padding: 10px;
+        background: rgb(var(--mdui-color-on-surface)); box-shadow: var(--mdui-elevation-level3);
+      }
+      .screen {
+        position: relative; width: 100%; height: 100%; border-radius: 34px; overflow: hidden;
+        background: rgb(var(--mdui-color-surface)); color: rgb(var(--mdui-color-on-surface));
+        isolation: isolate;
+      }
+      .status { height: 28px; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font: 600 12px/1 var(--font); }
+      .shapes { position: absolute; inset: 0; z-index: 0; opacity: 0; transition: opacity 400ms ease; pointer-events: none; }
+      .glass .shapes { opacity: 1; }
+      .shapes span { position: absolute; display: block; }
+      .shape-a { width: 170px; height: 170px; left: -40px; top: 40px; background: rgb(var(--mdui-color-primary-container)); border-radius: 42% 58% 55% 45% / 50% 40% 60% 50%; }
+      .shape-b { width: 120px; height: 120px; right: -20px; top: 170px; background: rgb(var(--mdui-color-tertiary-container)); border-radius: 30%; transform: rotate(20deg); }
+      .shape-c { width: 150px; height: 150px; left: 40px; top: 330px; background: rgb(var(--mdui-color-secondary-container)); border-radius: 50%; }
+      .shape-d { width: 140px; height: 140px; right: -30px; bottom: 30px; background: rgb(var(--mdui-color-primary)); border-radius: 36% 64% 40% 60% / 60% 40% 60% 40%; }
+      .pages { position: absolute; inset: 28px 0 0; z-index: 1; }
+      .page { position: absolute; inset: 0; padding: 18px 16px 100px; overflow: hidden; opacity: 0; transform: scale(0.94) translateX(14px); pointer-events: none;
+        transition: opacity 220ms ease, transform 420ms var(--spring); }
+      .page.on { opacity: 1; transform: none; pointer-events: auto; }
+      .ultra .page { transition: opacity 220ms ease, transform 700ms cubic-bezier(0.3, 2.2, 0.5, 0.7); }
+      .page h3 { font-size: 30px; font-weight: 700; margin: 34px 4px 2px; letter-spacing: -0.01em; }
+      .page .sub { margin: 0 4px 16px; color: rgb(var(--mdui-color-on-surface-variant)); font-size: 14px; }
+      .cats { display: grid; gap: 2px; }
+      .cat {
+        display: flex; align-items: center; gap: 12px; padding: 12px; border: 0; width: 100%; text-align: left;
+        background: rgb(var(--mdui-color-surface-container)); color: inherit; font: inherit; cursor: pointer;
+        border-radius: 6px; transition: border-radius 300ms var(--spring), transform 300ms var(--spring), background 300ms;
+      }
+      .cat:first-child { border-radius: 22px 22px 6px 6px; }
+      .cat:last-child { border-radius: 6px 6px 22px 22px; }
+      .cat:active { transform: scale(0.98); border-radius: 18px; }
+      .cat .ic {
+        width: 38px; height: 38px; flex: none; display: grid; place-items: center;
+        background: rgb(var(--mdui-color-primary-container)); color: rgb(var(--mdui-color-on-primary-container));
+        clip-path: polygon(50% 0%, 63% 12%, 80% 10%, 84% 30%, 100% 40%, 92% 58%, 98% 76%, 79% 84%, 68% 100%, 50% 92%, 32% 100%, 21% 84%, 2% 76%, 8% 58%, 0% 40%, 16% 30%, 20% 10%, 37% 12%);
+        transition: transform 400ms var(--spring);
+      }
+      .cat:hover .ic { transform: rotate(20deg); }
+      .cat .ic .msr { font-size: 20px; }
+      .cat strong { display: block; font-size: 14px; font-weight: 650; }
+      .cat small { display: block; font-size: 12px; color: rgb(var(--mdui-color-on-surface-variant)); }
+      .cat .state { margin-left: auto; font-size: 11px; font-weight: 600; color: rgb(var(--mdui-color-primary)); }
+      .glass .cat { background: rgb(var(--mdui-color-surface-container) / 0.42); backdrop-filter: blur(6px) saturate(1.6); -webkit-backdrop-filter: blur(6px) saturate(1.6);
+        box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.35); }
+      .empty { margin-top: 140px; text-align: center; color: rgb(var(--mdui-color-on-surface-variant)); font-size: 13px; }
+      .empty .msr { font-size: 40px; display: block; margin-bottom: 8px; color: rgb(var(--mdui-color-primary)); }
+
+      /* Bottom bar: Material's short navigation bar, or a floating liquid glass capsule. */
+      .nav {
+        position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 76px; padding: 8px 6px 14px;
+        display: grid; grid-template-columns: repeat(4, 1fr);
+        background: rgb(var(--mdui-color-surface-container));
+        transition: left 400ms var(--spring), right 400ms var(--spring), bottom 400ms var(--spring), height 400ms var(--spring), border-radius 400ms var(--spring), background 300ms;
+      }
+      .glass .nav {
+        left: 12px; right: 12px; bottom: 14px; height: 60px; padding: 4px; border-radius: 999px;
+        background: rgb(var(--mdui-color-surface-container) / 0.38);
+        backdrop-filter: blur(8px) saturate(1.8); -webkit-backdrop-filter: blur(8px) saturate(1.8);
+        box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.45), inset -1px -1px 0 rgb(255 255 255 / 0.12), 0 8px 24px rgb(0 0 0 / 0.12);
+      }
+      .pillbar {
+        position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 999px;
+        background: rgb(var(--mdui-color-on-surface) / 0.09); opacity: 0;
+        box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.5);
+        transition: transform 500ms cubic-bezier(0.3, 1.5, 0.5, 1), opacity 300ms;
+      }
+      .glass .pillbar { opacity: 1; }
+      .tab {
+        position: relative; z-index: 1; border: 0; background: none; color: rgb(var(--mdui-color-on-surface-variant));
+        font: 500 11px/1 var(--font); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      }
+      .tab .msr { font-size: 22px; }
+      .tab .ind { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; transition: background 250ms; }
+      .tab.on { color: rgb(var(--mdui-color-on-surface)); }
+      .tab.on .ind { background: rgb(var(--mdui-color-secondary-container)); color: rgb(var(--mdui-color-on-secondary-container)); }
+      .tab.on .msr { font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24; animation: bounce 450ms var(--spring); }
+      .glass .tab .ind { height: 26px; width: auto; background: none !important; }
+      .glass .tab.on { color: rgb(var(--mdui-color-primary)); }
+      @keyframes bounce { from { transform: scale(0.78); } to { transform: scale(1); } }
+      .snow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+
+      /* Controls next to the phone */
+      .controls { display: grid; gap: 16px; }
+      .control-card { display: block; padding: 20px 24px; border-radius: 28px; }
+      .control-card h3 { font-size: 1.0625rem; font-weight: 650; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; }
+      .control-card h3 .msr { color: rgb(var(--mdui-color-primary)); }
+      .control-card p { margin: 8px 0 0; font-size: 0.875rem; line-height: 1.5; color: rgb(var(--mdui-color-on-surface-variant)); }
+      .presets { display: flex; flex-wrap: wrap; gap: 10px; }
+      .preset {
+        width: 44px; height: 44px; padding: 0; border: 0; cursor: pointer; border-radius: 50%;
+        display: grid; place-items: center; color: #fff;
+        transition: border-radius 450ms var(--spring), transform 450ms var(--spring);
+      }
+      .preset[aria-checked="true"] { border-radius: 30%; transform: rotate(45deg); }
+      .preset .msr { opacity: 0; transform: rotate(-45deg); font-size: 20px; }
+      .preset[aria-checked="true"] .msr { opacity: 1; }
+      .preset:focus-visible { outline: 3px solid rgb(var(--mdui-color-on-surface)); outline-offset: 3px; }
+      .toggle-row { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+      .toggle-row + .toggle-row { margin-top: 12px; }
+      .toggle-row span { font-weight: 550; }
+
+      .showcase { display: grid; gap: 40px; align-items: center; }
+      @media (min-width: 900px) { .showcase { grid-template-columns: auto 1fr; } }
+
+      /* ---------- Downloads ---------- */
+      .downloads { display: grid; gap: 16px; margin-bottom: 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+      .download { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 24px; border-radius: 28px; }
+      .download h3 { font-size: 1.25rem; font-weight: 650; margin: 6px 0 0; }
+      .download p { margin: 0 0 6px; line-height: 1.55; color: rgb(var(--mdui-color-on-surface-variant)); flex: 1; }
+      .download .meta { font-size: 0.8125rem; color: rgb(var(--mdui-color-on-surface-variant)); word-break: break-all; }
+      .download .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+      .feature-icon {
+        width: 52px; height: 52px; display: grid; place-items: center; border-radius: 18px;
+        background: rgb(var(--mdui-color-primary-container)); color: rgb(var(--mdui-color-on-primary-container));
+      }
+      .feature-icon.tertiary { background: rgb(var(--mdui-color-tertiary-container)); color: rgb(var(--mdui-color-on-tertiary-container)); }
+      .callout {
+        margin-top: 8px; padding: 16px 20px; border-radius: 20px;
+        background: rgb(var(--mdui-color-surface-container-high)); color: rgb(var(--mdui-color-on-surface-variant));
+        line-height: 1.55; font-size: 0.9375rem;
+      }
+      .band { background: rgb(var(--mdui-color-surface-container-low)); }
+
+      footer { padding: 40px 0 56px; border-top: 1px solid rgb(var(--mdui-color-outline-variant)); }
+      .foot { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+      .foot p { margin: 0; color: rgb(var(--mdui-color-on-surface-variant)); font-size: 0.9375rem; }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation: none !important; transition: none !important; }
+        html { scroll-behavior: auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <mdui-top-app-bar scroll-behavior="elevate">
+      <span class="msr fill brand-icon" aria-hidden="true">music_note</span>
+      <mdui-top-app-bar-title>PastaPlayer</mdui-top-app-bar-title>
+      <mdui-tooltip content="Switch light / dark">
+        <mdui-button-icon id="theme-toggle" aria-label="Switch light or dark theme">
+          <span class="msr" id="theme-toggle-icon">brightness_auto</span>
+        </mdui-button-icon>
+      </mdui-tooltip>
+      <mdui-tooltip content="Source on GitHub">
+        <mdui-button-icon href="https://github.com/rigatoni534/PastaPlayer-Redux" target="_blank" rel="noopener" aria-label="Source on GitHub">
+          <span class="msr">code</span>
+        </mdui-button-icon>
+      </mdui-tooltip>
+    </mdui-top-app-bar>
+
+    <main>
+      <div class="wrap">
+        <div class="hero">
+          <div>
+            <p class="eyebrow">Android music player · Early preview</p>
+            <h1>Your music, <em>Material 3 Expressive.</em></h1>
+            <p class="lead">
+              PastaPlayer is a music player for Android, built with Jetpack Compose and Google's
+              Material 3 Expressive library. It has the same look as Pastaboard: springy motion,
+              your colors, any Google Font, liquid glass, and snow in winter.
+            </p>
+            <div class="hero-actions">
+              <mdui-button variant="filled" href="#download">
+                <span slot="icon" class="msr">download</span>
+                Download PastaPlayer
+              </mdui-button>
+              <mdui-button variant="tonal" href="#try">
+                <span slot="icon" class="msr">auto_awesome</span>
+                Try it here
+              </mdui-button>
+            </div>
+            <div class="pills">
+              <span class="pill"><span class="msr">check</span>Android 8.0+</span>
+              <span class="pill"><span class="msr">palette</span>Material You colors</span>
+              <span class="pill"><span class="msr">water_drop</span>Liquid glass</span>
+            </div>
+          </div>
+          <div class="stage" aria-hidden="true">
+            <div class="blob"></div>
+            <div class="feature-icon" style="position: relative; width: 140px; height: 140px; border-radius: 40px;">
+              <span class="msr fill" style="font-size: 80px;">music_note</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- A little bit of the app -->
+      <section class="band" id="try">
+        <div class="wrap">
+          <p class="eyebrow">A peek at the app</p>
+          <h2>Tap around. It's the real layout.</h2>
+          <p class="lead">
+            Home, Library, More and Settings, with the same theme, liquid glass and snow settings as
+            Pastaboard. The music side is still being built, so the other tabs are empty for now.
+          </p>
+          <div class="showcase" style="margin-top: 32px;">
+            <div class="stage">
+              <div class="blob" aria-hidden="true"></div>
+              <div class="phone">
+                <div class="screen" id="screen">
+                  <div class="shapes" aria-hidden="true"><span class="shape-a"></span><span class="shape-b"></span><span class="shape-c"></span><span class="shape-d"></span></div>
+                  <div class="status" aria-hidden="true"><span id="clock">12:00</span><span>● ● ●</span></div>
+                  <div class="pages">
+                    <div class="page on" data-page="0"><h3>PastaPlayer</h3><div class="empty"><span class="msr">music_note</span>Nothing here yet</div></div>
+                    <div class="page" data-page="1"><h3>Library</h3><div class="empty"><span class="msr">library_music</span>Your music will show up here</div></div>
+                    <div class="page" data-page="2"><h3>More</h3><div class="empty"><span class="msr">more_horiz</span>Nothing here yet</div></div>
+                    <div class="page" data-page="3">
+                      <h3>Settings</h3>
+                      <p class="sub">Make PastaPlayer yours</p>
+                      <div class="cats">
+                        <button class="cat" type="button" data-act="theme"><span class="ic"><span class="msr">palette</span></span><span><strong>Look &amp; feel</strong><small>Themes, colors, font</small></span><span class="state" id="st-theme"></span></button>
+                        <button class="cat" type="button" data-act="glass"><span class="ic"><span class="msr">water_drop</span></span><span><strong>Liquid glass</strong><small>Glass that bends what's behind it</small></span><span class="state" id="st-glass"></span></button>
+                        <button class="cat" type="button" data-act="ultra"><span class="ic"><span class="msr">auto_awesome</span></span><span><strong>Expressive</strong><small>Ultra and Smart Expressive</small></span><span class="state" id="st-ultra"></span></button>
+                        <button class="cat" type="button" data-act="snow"><span class="ic"><span class="msr">ac_unit</span></span><span><strong>Snow</strong><small>Seasonal snowfall</small></span><span class="state" id="st-snow"></span></button>
+                      </div>
+                    </div>
+                  </div>
+                  <nav class="nav" aria-label="App tabs">
+                    <span class="pillbar" id="pillbar"></span>
+                    <button class="tab on" type="button" data-tab="0"><span class="ind"><span class="msr">home</span></span>Home</button>
+                    <button class="tab" type="button" data-tab="1"><span class="ind"><span class="msr">library_music</span></span>Library</button>
+                    <button class="tab" type="button" data-tab="2"><span class="ind"><span class="msr">more_horiz</span></span>More</button>
+                    <button class="tab" type="button" data-tab="3"><span class="ind"><span class="msr">settings</span></span>Settings</button>
+                  </nav>
+                  <canvas class="snow" id="snow"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <div class="controls">
+              <mdui-card variant="filled" class="control-card">
+                <h3><span class="msr">palette</span>Themes</h3>
+                <div class="presets" id="presets" role="radiogroup" aria-label="Theme"></div>
+                <p>The same one-tap themes as the app. Wallpaper colors, any custom color, palette styles, contrast and pure black are in Settings → Look &amp; feel.</p>
+              </mdui-card>
+              <mdui-card variant="filled" class="control-card">
+                <div class="toggle-row"><span>Liquid glass</span><mdui-switch id="sw-glass"></mdui-switch></div>
+                <div class="toggle-row"><span>Ultra Expressive</span><mdui-switch id="sw-ultra"></mdui-switch></div>
+                <div class="toggle-row"><span>Snow</span><mdui-switch id="sw-snow"></mdui-switch></div>
+                <p>In the app, liquid glass really bends the page behind it (Android 13+), and snow follows your phone's tilt and piles up at the bottom. Snow is on offer from December 1 to February 1.</p>
+              </mdui-card>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Download: the website is the main place to get it, GitHub Releases is the backup -->
+      <section id="download">
+        <div class="wrap">
+          <p class="eyebrow">Download</p>
+          <h2>Get PastaPlayer</h2>
+          <p class="lead">Builds are published here first. The same APKs are also on GitHub Releases.</p>
+          <div class="downloads" style="margin-top: 28px;">
+            <mdui-card variant="filled" class="download" data-channel="stable">
+              <div class="feature-icon"><span class="msr fill">music_note</span></div>
+              <h3>PastaPlayer</h3>
+              <p class="desc">The stable version.</p>
+              <span class="meta"></span>
+              <div class="buttons">
+                <mdui-button variant="filled" class="dl" disabled>
+                  <span slot="icon" class="msr">download</span><span class="label">Coming soon</span>
+                </mdui-button>
+                <mdui-button variant="text" href="https://github.com/rigatoni534/PastaPlayer-Redux/releases" target="_blank" rel="noopener">GitHub Releases</mdui-button>
+              </div>
+            </mdui-card>
+            <mdui-card variant="filled" class="download" data-channel="experimental">
+              <div class="feature-icon tertiary"><span class="msr">science</span></div>
+              <h3>PastaPlayer Experimental</h3>
+              <p class="desc">New things first. Installs next to the stable app.</p>
+              <span class="meta"></span>
+              <div class="buttons">
+                <mdui-button variant="tonal" class="dl" disabled>
+                  <span slot="icon" class="msr">download</span><span class="label">Coming soon</span>
+                </mdui-button>
+                <mdui-button variant="text" href="https://github.com/rigatoni534/PastaPlayer-Redux/releases?q=experimental&amp;expanded=true" target="_blank" rel="noopener">GitHub pre-releases</mdui-button>
+              </div>
+            </mdui-card>
+          </div>
+          <div class="callout">
+            Download the APK on your phone and open it. Android asks once to allow installs from your browser.
+            Needs Android 8.0 or newer.
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap foot">
+        <p>PastaPlayer · made with Jetpack Compose and Material 3 Expressive · sister app of <a href="https://rigatoni534.github.io/Pastaboard/">Pastaboard</a></p>
+        <p>Website built with <a href="https://www.mdui.org" target="_blank" rel="noopener">MDUI</a></p>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        "use strict";
+
+        function load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+        function save(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* ignore */ } }
+
+        /* ---------- Light / dark / system ---------- */
+        var themeIcons = { auto: "brightness_auto", light: "light_mode", dark: "dark_mode" };
+        var themeIcon = document.getElementById("theme-toggle-icon");
+        function applyTheme(t) {
+          if (!themeIcons[t]) t = "auto";
+          if (window.mdui) mdui.setTheme(t);
+          themeIcon.textContent = themeIcons[t];
+          save("pastaplayer-theme", t);
+        }
+        document.getElementById("theme-toggle").addEventListener("click", function () {
+          var order = ["auto", "light", "dark"];
+          var cur = (window.mdui && mdui.getTheme()) || "auto";
+          applyTheme(order[(order.indexOf(cur) + 1) % order.length]);
+        });
+        applyTheme(load("pastaplayer-theme") || "auto");
+
+        /* ---------- Theme presets (the app's own) ---------- */
+        var presets = [
+          ["#6750A4", "Lavender"], ["#0277BD", "Ocean"], ["#2E7D32", "Forest"], ["#FF7043", "Sunset"],
+          ["#D81B60", "Cherry"], ["#26A69A", "Mint"], ["#8E24AA", "Grape"], ["#795548", "Mocha"]
+        ];
+        var presetBox = document.getElementById("presets");
+        var themeName = "Lavender";
+        function applyPreset(hex) {
+          if (window.mdui) mdui.setColorScheme(hex);
+          var bs = presetBox.querySelectorAll(".preset");
+          for (var i = 0; i < bs.length; i++) {
+            var on = bs[i].getAttribute("data-color") === hex;
+            bs[i].setAttribute("aria-checked", on ? "true" : "false");
+            bs[i].tabIndex = on ? 0 : -1;
+            if (on) themeName = bs[i].getAttribute("aria-label");
+          }
+          save("pastaplayer-seed", hex);
+          refreshStates();
+        }
+        presets.forEach(function (p) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "preset";
+          b.style.background = p[0];
+          b.setAttribute("role", "radio");
+          b.setAttribute("aria-label", p[1]);
+          b.setAttribute("data-color", p[0]);
+          b.innerHTML = '<span class="msr fill">check</span>';
+          b.addEventListener("click", function () { applyPreset(p[0]); });
+          presetBox.appendChild(b);
+        });
+
+        /* ---------- The phone ---------- */
+        var screen = document.getElementById("screen");
+        var tabs = screen.querySelectorAll(".tab");
+        var pages = screen.querySelectorAll(".page");
+        var pill = document.getElementById("pillbar");
+        function selectTab(i) {
+          for (var k = 0; k < tabs.length; k++) {
+            tabs[k].classList.toggle("on", k === i);
+            pages[k].classList.toggle("on", k === i);
+          }
+          pill.style.transform = "translateX(" + (i * 100) + "%)";
+        }
+        for (var t = 0; t < tabs.length; t++) {
+          (function (i) { tabs[i].addEventListener("click", function () { selectTab(i); }); })(t);
+        }
+        var clock = document.getElementById("clock");
+        function tick() { var d = new Date(); clock.textContent = d.getHours() + ":" + ("0" + d.getMinutes()).slice(-2); }
+        tick(); setInterval(tick, 30000);
+
+        var state = { glass: false, ultra: false, snow: false };
+        var switches = { glass: document.getElementById("sw-glass"), ultra: document.getElementById("sw-ultra"), snow: document.getElementById("sw-snow") };
+        function refreshStates() {
+          document.getElementById("st-theme").textContent = themeName;
+          document.getElementById("st-glass").textContent = state.glass ? "On" : "";
+          document.getElementById("st-ultra").textContent = state.ultra ? "Ultra" : "";
+          document.getElementById("st-snow").textContent = state.snow ? "On" : "";
+        }
+        function set(name, on) {
+          state[name] = on;
+          if (name !== "snow") screen.classList.toggle(name, on);
+          if (switches[name].checked !== on) switches[name].checked = on;
+          if (name === "snow") snow.enable(on);
+          refreshStates();
+        }
+        Object.keys(switches).forEach(function (n) {
+          switches[n].addEventListener("change", function () { set(n, switches[n].checked); });
+        });
+        screen.querySelectorAll(".cat").forEach(function (c) {
+          c.addEventListener("click", function () {
+            var act = c.getAttribute("data-act");
+            if (act === "theme") {
+              var i = presets.findIndex(function (p) { return p[1] === themeName; });
+              applyPreset(presets[(i + 1) % presets.length][0]);
+            } else {
+              set(act, !state[act]);
+            }
+          });
+        });
+
+        /* ---------- Snow: falls, drifts, and piles up along the bottom ---------- */
+        var snow = (function () {
+          var canvas = document.getElementById("snow");
+          var ctx = canvas.getContext("2d");
+          var flakes = [], pile = [], running = false, last = 0, w = 0, h = 0, dpr = 1;
+          var col = 4;
+          function size() {
+            dpr = window.devicePixelRatio || 1;
+            w = canvas.clientWidth; h = canvas.clientHeight;
+            canvas.width = w * dpr; canvas.height = h * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            pile = new Array(Math.ceil(w / col) + 1).fill(0);
+          }
+          function flake(top) {
+            return { x: Math.random() * w, y: top ? -10 : Math.random() * h, r: 1 + Math.random() * Math.random() * 2.6,
+              v: 22 + Math.random() * 30, ph: Math.random() * 6.28, sw: 0.6 + Math.random() * 1.4 };
+          }
+          function frame(t) {
+            if (!running) return;
+            var dt = last ? Math.min((t - last) / 1000, 0.05) : 0;
+            last = t;
+            ctx.clearRect(0, 0, w, h);
+            ctx.fillStyle = "#ffffff";
+            ctx.strokeStyle = "rgba(110,127,150,0.35)";
+            for (var i = 0; i < flakes.length; i++) {
+              var f = flakes[i];
+              f.ph += dt * f.sw;
+              f.y += f.v * dt;
+              f.x += Math.sin(f.ph) * 12 * dt;
+              var c = Math.max(0, Math.min(pile.length - 1, Math.round(f.x / col)));
+              if (f.y + f.r >= h - pile[c]) {
+                // Land: build the pile and let it spread out a little.
+                pile[c] = Math.min(pile[c] + f.r * 0.5, h * 0.35);
+                for (var s = 1; s <= 2; s++) {
+                  if (c - s >= 0 && pile[c] - pile[c - s] > 3) { pile[c] -= 0.6; pile[c - s] += 0.6; }
+                  if (c + s < pile.length && pile[c] - pile[c + s] > 3) { pile[c] -= 0.6; pile[c + s] += 0.6; }
+                }
+                flakes[i] = flake(true);
+                continue;
+              }
+              ctx.beginPath();
+              ctx.arc(f.x, f.y, f.r, 0, 6.283);
+              ctx.fill();
+              ctx.stroke();
+            }
+            ctx.beginPath();
+            ctx.moveTo(0, h);
+            for (var k = 0; k < pile.length; k++) ctx.lineTo(k * col, h - pile[k]);
+            ctx.lineTo(w, h);
+            ctx.closePath();
+            var g = ctx.createLinearGradient(0, h - 60, 0, h);
+            g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#c4d2e4");
+            ctx.fillStyle = g;
+            ctx.fill();
+            ctx.strokeStyle = "rgba(110,127,150,0.32)";
+            ctx.stroke();
+            requestAnimationFrame(frame);
+          }
+          return {
+            enable: function (on) {
+              if (on === running) return;
+              running = on;
+              if (on) {
+                size();
+                flakes = [];
+                for (var i = 0; i < 90; i++) flakes.push(flake(false));
+                last = 0;
+                requestAnimationFrame(frame);
+              } else {
+                ctx.clearRect(0, 0, w, h);
+              }
+            }
+          };
+        })();
+
+        applyPreset(load("pastaplayer-seed") || presets[0][0]);
+        // In season (Dec 1 - Feb 1), it's already snowing.
+        var now = new Date();
+        var m = now.getMonth() + 1;
+        if (m === 12 || m === 1 || (m === 2 && now.getDate() === 1)) set("snow", true);
+
+        /* ---------- Downloads: from this website first, GitHub Releases as the backup ---------- */
+        document.querySelectorAll(".download").forEach(function (card) {
+          var channel = card.getAttribute("data-channel");
+          fetch("stuff/apks/" + channel + ".json?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" })
+            .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+            .then(function (m) {
+              if (!m.version || !m.apk) return;
+              var btn = card.querySelector(".dl");
+              btn.removeAttribute("disabled");
+              btn.setAttribute("href", new URL(m.apk, new URL("stuff/apks/", location.href)).toString());
+              btn.setAttribute("download", m.file || "");
+              btn.querySelector(".label").textContent = "Download " + m.version;
+              var meta = card.querySelector(".meta");
+              meta.textContent = (m.name || "") + (m.sha256 ? " · SHA-256 " + m.sha256 : "");
+            })
+            .catch(function () { /* No build on the website yet: GitHub Releases is right there. */ });
+        });
+      })();
+    </script>
+  </body>
+</html>
