@@ -1,0 +1,543 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+
+package com.rigatoni534.pastaplayer.settings
+
+import android.os.Build
+import android.widget.Toast
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.Morph
+import androidx.graphics.shapes.RoundedPolygon
+import com.rigatoni534.pastaplayer.R
+import com.rigatoni534.pastaplayer.extras.SnowBus
+import com.rigatoni534.pastaplayer.extras.SuperstormFrom
+import com.rigatoni534.pastaplayer.extras.snowSeason
+import com.rigatoni534.pastaplayer.ui.LocalBottomBarSpace
+import com.rigatoni534.pastaplayer.ui.MorphShape
+import com.rigatoni534.pastaplayer.ui.PredictiveBackHost
+import com.rigatoni534.pastaplayer.ui.SmartMotion
+import com.rigatoni534.pastaplayer.ui.ThemePresetRow
+import com.rigatoni534.pastaplayer.ui.glass.FilledTonalButton
+import com.rigatoni534.pastaplayer.ui.glass.FilterChip
+import com.rigatoni534.pastaplayer.ui.glass.IconButton
+import com.rigatoni534.pastaplayer.ui.glass.LargeFlexibleTopAppBar
+import com.rigatoni534.pastaplayer.ui.glass.Slider
+import com.rigatoni534.pastaplayer.ui.glass.Surface
+import com.rigatoni534.pastaplayer.ui.glass.Switch
+import com.rigatoni534.pastaplayer.update.UpdateCard
+import com.rigatoni534.pastaplayer.AppChannel
+
+typealias SettingsChange = ((AppSettings) -> AppSettings) -> Unit
+
+private enum class SettingsPage(
+    val title: String,
+    val summary: String,
+    @param:DrawableRes val icon: Int,
+) {
+    Look("Look & feel", "Themes, colors, font", R.drawable.ms_palette),
+    Glass("Liquid glass", "See-through glass that bends what's behind it", R.drawable.ms_water_drop),
+    Expressive("Expressive", "Ultra Expressive and Smart Expressive", R.drawable.ms_auto_awesome),
+    Snow("Snow", "Seasonal snowfall over the app", R.drawable.ms_ac_unit),
+}
+
+/** Each category gets its own Material shape. */
+private fun SettingsPage.shape(): RoundedPolygon = when (this) {
+    SettingsPage.Look -> MaterialShapes.Cookie9Sided
+    SettingsPage.Glass -> MaterialShapes.Clover4Leaf
+    SettingsPage.Expressive -> MaterialShapes.SoftBurst
+    SettingsPage.Snow -> MaterialShapes.Flower
+}
+
+/**
+ * Settings: a home page of categories, each opening its own page with a springy slide.
+ * Same look and the same settings as Pastaboard's theme, glass and snow pages.
+ */
+@Composable
+fun SettingsScreen(settings: AppSettings, onChange: SettingsChange) {
+    var pageName by rememberSaveable { mutableStateOf<String?>(null) }
+    val page = pageName?.let { SettingsPage.valueOf(it) }
+    val motion = MaterialTheme.motionScheme
+
+    // Predictive back: swiping back shows the settings home underneath.
+    PredictiveBackHost(
+        current = page,
+        backTarget = null,
+        enabled = page != null,
+        onBack = { pageName = null },
+        label = "settingsPage",
+        transitionSpec = {
+            val forward = targetState != null
+            with(SmartMotion) { smartTransform(forward) } ?: (slideInHorizontally(motion.defaultSpatialSpec()) { if (forward) it / 3 else -it / 3 } + fadeIn(motion.defaultEffectsSpec()))
+                .togetherWith(slideOutHorizontally(motion.fastSpatialSpec()) { if (forward) -it / 4 else it / 4 } + fadeOut(motion.fastEffectsSpec()))
+        },
+    ) { p ->
+        if (p == null) {
+            SettingsHome {
+                SmartMotion.open()
+                pageName = it.name
+            }
+        } else {
+            SettingsPageScaffold(p.title, onBack = { pageName = null }) {
+                when (p) {
+                    SettingsPage.Look -> lookPage(settings, onChange)
+                    SettingsPage.Glass -> glassPage(settings, onChange)
+                    SettingsPage.Expressive -> expressivePage(settings, onChange)
+                    SettingsPage.Snow -> snowPage(settings, onChange)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsHome(onOpen: (SettingsPage) -> Unit) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text("Settings") },
+                subtitle = { Text("Make PastaPlayer yours") },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp + LocalBottomBarSpace.current),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            val pages = SettingsPage.entries
+            items(pages.size) { i ->
+                val p = pages[i]
+                CategoryRow(
+                    position = when (i) {
+                        0 -> GroupPosition.First
+                        pages.lastIndex -> GroupPosition.Last
+                        else -> GroupPosition.Middle
+                    },
+                    icon = p.icon,
+                    shape = p.shape(),
+                    title = p.title,
+                    summary = p.summary,
+                    index = i,
+                ) { onOpen(p) }
+            }
+            item { SectionHeader("About") }
+            item { UpdateCard(AppChannel.displayVersion) }
+        }
+    }
+}
+
+@Composable
+private fun SettingsPageScaffold(title: String, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text(title) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ms_arrow_back), "Back") }
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { padding ->
+        val entrance = rememberEntrance()
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp + LocalBottomBarSpace.current),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            // Every row on every page springs in after the one above it.
+            EntranceListScope(this, entrance).content()
+        }
+    }
+}
+
+/** Wraps each item of a list in [springIn], counting them in order. */
+private class EntranceListScope(private val base: LazyListScope, private val entrance: Entrance) : LazyListScope by base {
+    private var next = 0
+
+    override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) {
+        val index = next++
+        val e = entrance
+        base.item(key, contentType) { Box(Modifier.springIn(e, index)) { content() } }
+    }
+
+    override fun items(
+        count: Int,
+        key: ((index: Int) -> Any)?,
+        contentType: (index: Int) -> Any?,
+        itemContent: @Composable LazyItemScope.(index: Int) -> Unit,
+    ) {
+        val first = next
+        next += count
+        val e = entrance
+        base.items(count, key, contentType) { i -> Box(Modifier.springIn(e, first + i)) { itemContent(i) } }
+    }
+}
+
+// ---- Pages ---------------------------------------------------------------------------------------
+
+private fun LazyListScope.lookPage(settings: AppSettings, onChange: SettingsChange) {
+    item { SectionHeader("Theme") }
+    item {
+        Group(position = GroupPosition.First) {
+            SettingTitle(R.drawable.ms_dark_mode, "Mode")
+            Spacer(Modifier.height(12.dp))
+            ThemeModeButtons(settings.themeMode) { mode -> onChange { it.copy(themeMode = mode) } }
+        }
+    }
+    item {
+        Group(position = GroupPosition.Middle) {
+            SettingTitle(R.drawable.ms_palette, "Themes")
+            Spacer(Modifier.height(8.dp))
+            ThemePresetRow(settings, onChange)
+        }
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        item {
+            SwitchRow(GroupPosition.Middle, R.drawable.ms_palette, "Wallpaper colors", "Match your wallpaper with Material You",
+                settings.dynamicColor) { v -> onChange { it.copy(dynamicColor = v) } }
+        }
+    }
+    item {
+        AnimatedVisibility(
+            visible = !settings.dynamicColor || Build.VERSION.SDK_INT < Build.VERSION_CODES.S,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Group(position = GroupPosition.Middle) {
+                SettingTitle(R.drawable.ms_palette, "Custom color")
+                Spacer(Modifier.height(12.dp))
+                ColorSwatches(settings.seedColor) { c -> onChange { it.copy(seedColor = c) } }
+                Spacer(Modifier.height(16.dp))
+                SettingSubtitle("Palette style")
+                FlowRow(Modifier.padding(start = 34.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ColorStyle.entries.forEach { style ->
+                        FilterChip(
+                            selected = settings.colorStyle == style,
+                            onClick = { onChange { it.copy(colorStyle = style) } },
+                            label = { Text(style.label) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                SettingSubtitle("Contrast")
+                Row(Modifier.padding(start = 34.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0f to "Standard", 0.5f to "Medium", 1f to "High").forEach { (level, label) ->
+                        FilterChip(
+                            selected = settings.contrast == level,
+                            onClick = { onChange { it.copy(contrast = level) } },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+    item {
+        SwitchRow(GroupPosition.Last, R.drawable.ms_dark_mode, "Pure black", "Black background in dark mode, easier on OLED batteries",
+            settings.amoled) { v -> onChange { it.copy(amoled = v) } }
+    }
+    item { SectionHeader("Text") }
+    item { FontItem(settings, onChange, GroupPosition.Single) }
+}
+
+private fun LazyListScope.glassPage(settings: AppSettings, onChange: SettingsChange) {
+    item {
+        ToggleRow(GroupPosition.First, true, R.drawable.ms_water_drop, "Liquid glass",
+            "Cards, bars, buttons and popups turn to glass that bends and blurs what's behind it. Bending needs Android 13 or newer.",
+            settings.liquidGlass) { v -> onChange { it.copy(liquidGlass = v) } }
+    }
+    val glass = settings.liquidGlass
+    item {
+        SliderRow(GroupPosition.Middle, glass, R.drawable.ms_visibility, "Clarity", settings.glassClarity, 0f..1f,
+            { when { it < 0.25f -> "Frosted"; it < 0.6f -> "Balanced"; it < 0.85f -> "Clear"; else -> "Crystal" } }) { v -> onChange { it.copy(glassClarity = v) } }
+    }
+    item {
+        SliderRow(GroupPosition.Middle, glass, R.drawable.ms_cloud, "Blur", settings.glassBlur, 0f..3f,
+            { if (it < 0.05f) "None" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBlur = v) } }
+    }
+    item {
+        SliderRow(GroupPosition.Middle, glass, R.drawable.ms_brightness_auto, "Refraction", settings.glassBend, 0f..2.5f,
+            { if (it < 0.05f) "Flat" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBend = v) } }
+    }
+    item {
+        ToggleRow(GroupPosition.Last, glass, R.drawable.ms_palette, "Rainbow edges",
+            "Colors split a little where the glass bends, like a real lens", settings.glassRainbow) { v -> onChange { it.copy(glassRainbow = v) } }
+    }
+}
+
+private fun LazyListScope.expressivePage(settings: AppSettings, onChange: SettingsChange) {
+    item { SectionHeader("Just for fun") }
+    item { UltraCard(settings, onChange) }
+    item { Spacer(Modifier.height(8.dp)) }
+    item {
+        SwitchRow(GroupPosition.Single, R.drawable.ms_auto_awesome, "Smart Expressive",
+            "Animations follow what you tap: it swells up and melts into the page it opens, and back shrinks the page into where it came from",
+            settings.smartExpressive) { v -> onChange { it.copy(smartExpressive = v) } }
+    }
+}
+
+private fun LazyListScope.snowPage(settings: AppSettings, onChange: SettingsChange) {
+    val season = snowSeason()
+    item { SectionHeader("Seasonal") }
+    item {
+        val on = settings.snowfall && season
+        Group(position = GroupPosition.First, onClick = if (season) ({ onChange { it.copy(snowfall = !it.snowfall) } }) else null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).alpha(if (season) 1f else 0.5f)) {
+                    SettingTitle(R.drawable.ms_ac_unit, "Snowfall")
+                    SettingSubtitle(
+                        if (season) "Snow falls over the app. Tilt your phone and it follows; shake it to send the snow flying."
+                        else "Only available from December 1 to February 1",
+                    )
+                }
+                if (season) ExpressiveSwitch(on) { v -> onChange { it.copy(snowfall = v) } }
+                else Switch(checked = false, onCheckedChange = null, enabled = false)
+            }
+        }
+    }
+    val enabled = season && settings.snowfall
+    item {
+        SliderRow(GroupPosition.Middle, enabled, R.drawable.ms_timer, "Snowfall speed", settings.snowSpeed, 0.3f..2.5f,
+            { "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(snowSpeed = v) } }
+    }
+    item {
+        SliderRow(GroupPosition.Last, enabled, R.drawable.ms_cloud, "Snowfall rate", settings.snowRate, 0.2f..2.3f,
+            { when { it < 0.5f -> "A few flakes"; it < 0.9f -> "Light"; it < 1.3f -> "Normal"; it < 1.7f -> "Heavy"; it < SuperstormFrom -> "Blizzard"; else -> "Superstorm" } }) { v -> onChange { it.copy(snowRate = v) } }
+    }
+    item { SectionHeader("Snow on the ground") }
+    item {
+        ToggleRow(GroupPosition.First, enabled, R.drawable.ms_height, "Let it pile up",
+            "Snow builds up along the bottom and slides around when you tilt. With Keep it between visits on, it never stops piling up", settings.snowPile) { v -> onChange { it.copy(snowPile = v) } }
+    }
+    val piling = enabled && settings.snowPile
+    item {
+        ToggleRow(GroupPosition.Middle, piling, R.drawable.ms_history, "Keep it between visits",
+            "The snow is still there next time. It can build up anywhere, as high as it likes, and slides wherever gravity pulls it", settings.snowKeep) { v -> onChange { it.copy(snowKeep = v) } }
+    }
+    item {
+        ToggleRow(GroupPosition.Middle, piling, R.drawable.ms_lock, "Snow stays put",
+            "Shaking or turning the phone over won't get rid of it. It still slides around when you tilt.", settings.snowStick) { v -> onChange { it.copy(snowStick = v) } }
+    }
+    item {
+        val context = LocalContext.current
+        Group(position = GroupPosition.Last, onClick = if (piling) ({ SnowBus.clearAll(context) }) else null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).alpha(if (piling) 1f else 0.5f)) {
+                    SettingTitle(R.drawable.ms_delete, "Clear snow")
+                    SettingSubtitle("Sweep away all the snow on the ground")
+                }
+                FilledTonalButton(onClick = { SnowBus.clearAll(context) }, enabled = piling) { Text("Clear") }
+            }
+        }
+    }
+}
+
+// ---- Rows ----------------------------------------------------------------------------------------
+
+/** The featured Ultra Expressive switch: a hero shape that morphs and spins when it's on. */
+@Composable
+private fun UltraCard(settings: AppSettings, onChange: SettingsChange) {
+    val on = settings.ultraExpressive || settings.ultraMax
+    val max = settings.ultraMax
+    val context = LocalContext.current
+    // Five toggles within a few seconds unlocks ULTRAEXPRESSIVE.
+    val toggles = remember { ArrayList<Long>() }
+    val onToggle: (Boolean) -> Unit = { v ->
+        val now = System.currentTimeMillis()
+        toggles.removeAll { now - it > 6000 }
+        toggles += now
+        when {
+            !v && max -> onChange { it.copy(ultraExpressive = false, ultraMax = false) }
+            toggles.size >= 5 && !max -> {
+                toggles.clear()
+                onChange { it.copy(ultraExpressive = true, ultraMax = true) }
+                Toast.makeText(context, "ULTRAEXPRESSIVE", Toast.LENGTH_LONG).show()
+            }
+            else -> onChange { it.copy(ultraExpressive = v) }
+        }
+    }
+    val colors = MaterialTheme.colorScheme
+    val morph = remember { Morph(MaterialShapes.Cookie9Sided, MaterialShapes.SoftBurst) }
+    val transition = rememberInfiniteTransition(label = "ultra")
+    val wobble by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1400), RepeatMode.Reverse),
+        label = "ultraWobble",
+    )
+    val spin by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "ultraSpin")
+    val progress by animateFloatAsState(if (on) wobble else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "ultraProgress")
+    Surface(
+        onClick = { onToggle(!on) },
+        shape = RoundedCornerShape(28.dp),
+        color = if (on) colors.tertiaryContainer else colors.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(64.dp)
+                    .clip(MorphShape(morph, progress, if (on) spin else 0f))
+                    .background(if (on) colors.tertiary else colors.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ms_auto_awesome_fill),
+                    null,
+                    tint = if (on) colors.onTertiary else colors.onPrimaryContainer,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(if (max) "ULTRAEXPRESSIVE" else "Ultra Expressive", style = MaterialTheme.typography.titleLargeEmphasized)
+                Text(
+                    if (max) "You asked for this. Everything is far too expressive now. Turn it off to calm down."
+                    else "Bouncier motion and bolder colors everywhere",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (on) colors.onTertiaryContainer else colors.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            ExpressiveSwitch(on, onToggle)
+        }
+    }
+}
+
+@Composable
+private fun FontItem(settings: AppSettings, onChange: SettingsChange, position: GroupPosition) {
+    var showFonts by rememberSaveable { mutableStateOf(false) }
+    Group(position = position, onClick = { showFonts = true }) {
+        SettingTitle(R.drawable.ms_text_fields, "Font")
+        SettingSubtitle(settings.fontName ?: "System font")
+    }
+    if (showFonts) {
+        FontSheet(
+            current = settings.fontName,
+            onDismiss = { showFonts = false },
+            onPick = { name ->
+                onChange { it.copy(fontName = name) }
+                showFonts = false
+            },
+        )
+    }
+}
+
+/** A switch row that can be greyed out while the setting it depends on is off. */
+@Composable
+private fun ToggleRow(
+    position: GroupPosition,
+    enabled: Boolean,
+    @DrawableRes icon: Int,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Group(position = position, onClick = if (enabled) ({ onChange(!checked) }) else null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).alpha(if (enabled) 1f else 0.5f)) {
+                SettingTitle(icon, title)
+                SettingSubtitle(subtitle)
+            }
+            if (enabled) ExpressiveSwitch(checked, onChange)
+            else Switch(checked = checked, onCheckedChange = null, enabled = false)
+        }
+    }
+}
+
+/** A slider row that saves when you let go, with its value shown on the right. */
+@Composable
+private fun SliderRow(
+    position: GroupPosition,
+    enabled: Boolean,
+    @DrawableRes icon: Int,
+    title: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    label: (Float) -> String,
+    onChange: (Float) -> Unit,
+) {
+    var live by remember(value) { mutableFloatStateOf(value) }
+    Group(position = position) {
+        Column(Modifier.alpha(if (enabled) 1f else 0.5f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { SettingTitle(icon, title) }
+                Text(label(live), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            Slider(
+                value = live,
+                onValueChange = { live = it },
+                onValueChangeFinished = { onChange(live) },
+                valueRange = range,
+                enabled = enabled,
+                modifier = Modifier.padding(start = 26.dp),
+            )
+        }
+    }
+}

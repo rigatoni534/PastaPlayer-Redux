@@ -1,0 +1,208 @@
+package com.rigatoni534.pastaplayer.settings
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+enum class ThemeMode { System, Light, Dark }
+
+/** Subset of MaterialKolor palette styles. The names mirror [com.materialkolor.PaletteStyle]. */
+enum class ColorStyle(val label: String) {
+    Expressive("Expressive"),
+    TonalSpot("Calm"),
+    Vibrant("Vibrant"),
+    Fidelity("Faithful"),
+    Neutral("Neutral"),
+    Rainbow("Rainbow"),
+    FruitSalad("Fruit salad"),
+    Monochrome("Monochrome"),
+}
+
+/** One-tap themes: a seed color plus a palette style (and pure black for AMOLED screens). */
+data class ThemePreset(val name: String, val seed: Int, val style: ColorStyle, val amoled: Boolean = false)
+
+val ThemePresets = listOf(
+    ThemePreset("Lavender", 0xFF6750A4.toInt(), ColorStyle.Expressive),
+    ThemePreset("Ocean", 0xFF0277BD.toInt(), ColorStyle.Vibrant),
+    ThemePreset("Forest", 0xFF2E7D32.toInt(), ColorStyle.TonalSpot),
+    ThemePreset("Sunset", 0xFFFF7043.toInt(), ColorStyle.Expressive),
+    ThemePreset("Cherry", 0xFFD81B60.toInt(), ColorStyle.Vibrant),
+    ThemePreset("Rainbow", 0xFF4A6CF7.toInt(), ColorStyle.Rainbow),
+    ThemePreset("Fruit salad", 0xFFF9A825.toInt(), ColorStyle.FruitSalad),
+    ThemePreset("Graphite", 0xFF607D8B.toInt(), ColorStyle.Monochrome),
+    ThemePreset("Midnight", 0xFF3949AB.toInt(), ColorStyle.TonalSpot, amoled = true),
+    ThemePreset("Pure black", 0xFF9E9E9E.toInt(), ColorStyle.Monochrome, amoled = true),
+    ThemePreset("Mint", 0xFF26A69A.toInt(), ColorStyle.TonalSpot),
+    ThemePreset("Lemon", 0xFFFDD835.toInt(), ColorStyle.Vibrant),
+    ThemePreset("Coral", 0xFFFF6F61.toInt(), ColorStyle.TonalSpot),
+    ThemePreset("Grape", 0xFF8E24AA.toInt(), ColorStyle.Vibrant),
+    ThemePreset("Sky", 0xFF64B5F6.toInt(), ColorStyle.TonalSpot),
+    ThemePreset("Sakura", 0xFFF48FB1.toInt(), ColorStyle.Expressive),
+    ThemePreset("Mocha", 0xFF795548.toInt(), ColorStyle.Fidelity),
+    ThemePreset("Sand", 0xFFD7B98E.toInt(), ColorStyle.Neutral),
+    ThemePreset("Ruby", 0xFFB71C1C.toInt(), ColorStyle.Fidelity),
+    ThemePreset("Lime", 0xFF9CCC65.toInt(), ColorStyle.FruitSalad),
+    ThemePreset("Deep sea", 0xFF006064.toInt(), ColorStyle.Expressive, amoled = true),
+    ThemePreset("Neon", 0xFF00E676.toInt(), ColorStyle.Vibrant, amoled = true),
+    ThemePreset("Ember", 0xFFFF3D00.toInt(), ColorStyle.Fidelity, amoled = true),
+    ThemePreset("Aurora", 0xFF7C4DFF.toInt(), ColorStyle.Rainbow, amoled = true),
+)
+
+/**
+ * The app's settings: Material 3 Expressive theming, liquid glass and seasonal snow. These are
+ * the same settings (and stored under the same names) as Pastaboard's, minus the keyboard ones.
+ */
+data class AppSettings(
+    val themeMode: ThemeMode = ThemeMode.System,
+    val dynamicColor: Boolean = true,
+    val seedColor: Int = SeedColors.first(),
+    val colorStyle: ColorStyle = ColorStyle.Expressive,
+    /** Google Fonts family name, or null for the system font. */
+    val fontName: String? = null,
+    /** Pure black backgrounds in dark mode (saves battery on OLED screens). */
+    val amoled: Boolean = false,
+    /** 0 = standard, 0.5 = medium, 1 = high contrast (custom colors only). */
+    val contrast: Float = 0f,
+    /** Everything gets bouncier, bolder and shapier. */
+    val ultraExpressive: Boolean = false,
+    /** Secret: toggle Ultra Expressive 5 times quickly. Everything becomes far too expressive. */
+    val ultraMax: Boolean = false,
+    /** Animations follow what you tapped: it swells into the page it opens. */
+    val smartExpressive: Boolean = false,
+    /** Liquid glass: the app turns to bendy, see-through glass. */
+    val liquidGlass: Boolean = false,
+    /** 0 = frosted, 1 = nearly clear. */
+    val glassClarity: Float = 0.5f,
+    /** Glass blur multiplier. */
+    val glassBlur: Float = 1f,
+    /** How much the glass bends at its edges (multiplier). */
+    val glassBend: Float = 1f,
+    /** Rainbow fringes where the glass bends. */
+    val glassRainbow: Boolean = false,
+    /** Snow falls over the app (only in season, Dec 1 – Feb 1). */
+    val snowfall: Boolean = false,
+    /** Snow piles up at the bottom of the screen. */
+    val snowPile: Boolean = true,
+    /** Snow on the ground is still there next time you open the app. */
+    val snowKeep: Boolean = false,
+    /** Nothing removes the snow on the ground (it still slides when you tilt). */
+    val snowStick: Boolean = false,
+    /** How fast snow falls (multiplier). */
+    val snowSpeed: Float = 1f,
+    /** How much snow falls (multiplier). */
+    val snowRate: Float = 1f,
+)
+
+val SeedColors = listOf(
+    0xFF6750A4.toInt(), // violet
+    0xFF4A6CF7.toInt(), // blue
+    0xFF00897B.toInt(), // teal
+    0xFF4CAF50.toInt(), // green
+    0xFFF9A825.toInt(), // amber
+    0xFFFF7043.toInt(), // orange
+    0xFFE53935.toInt(), // red
+    0xFFEC407A.toInt(), // pink
+    0xFF8D6E63.toInt(), // brown
+    0xFF607D8B.toInt(), // slate
+)
+
+/** Fonts offered in the picker; any other Google Fonts family can be typed in by name. */
+val SuggestedFonts = listOf(
+    "Roboto Flex", "Inter", "Nunito", "Lexend", "Outfit", "Figtree", "DM Sans", "Manrope",
+    "Rubik", "Quicksand", "Poppins", "Space Grotesk", "Comfortaa", "Atkinson Hyperlegible",
+)
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+object SettingsRepository {
+    private val THEME = stringPreferencesKey("theme_mode")
+    private val DYNAMIC = booleanPreferencesKey("dynamic_color")
+    private val SEED = intPreferencesKey("seed_color")
+    private val STYLE = stringPreferencesKey("color_style")
+    private val FONT = stringPreferencesKey("font_name")
+    private val AMOLED = booleanPreferencesKey("amoled")
+    private val CONTRAST = floatPreferencesKey("contrast")
+    private val ULTRA = booleanPreferencesKey("ultra_expressive")
+    private val ULTRA_MAX = booleanPreferencesKey("ultra_max")
+    private val SMART_EXPRESSIVE = booleanPreferencesKey("smart_expressive")
+    private val LIQUID_GLASS = booleanPreferencesKey("liquid_glass")
+    private val GLASS_CLARITY = floatPreferencesKey("glass_clarity")
+    private val GLASS_BLUR = floatPreferencesKey("glass_blur")
+    private val GLASS_BEND = floatPreferencesKey("glass_bend")
+    private val GLASS_RAINBOW = booleanPreferencesKey("glass_rainbow")
+    private val SNOWFALL = booleanPreferencesKey("snowfall")
+    private val SNOW_PILE = booleanPreferencesKey("snow_pile")
+    private val SNOW_KEEP = booleanPreferencesKey("snow_keep")
+    private val SNOW_STICK = booleanPreferencesKey("snow_stick")
+    private val SNOW_SPEED = floatPreferencesKey("snow_speed")
+    private val SNOW_RATE = floatPreferencesKey("snow_rate")
+
+    private fun read(p: Preferences): AppSettings {
+        val d = AppSettings()
+        return AppSettings(
+            themeMode = p[THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: d.themeMode,
+            dynamicColor = p[DYNAMIC] ?: d.dynamicColor,
+            seedColor = p[SEED] ?: d.seedColor,
+            colorStyle = p[STYLE]?.let { runCatching { ColorStyle.valueOf(it) }.getOrNull() } ?: d.colorStyle,
+            fontName = p[FONT]?.takeIf { it.isNotBlank() },
+            amoled = p[AMOLED] ?: d.amoled,
+            contrast = p[CONTRAST] ?: d.contrast,
+            ultraExpressive = p[ULTRA] ?: d.ultraExpressive,
+            ultraMax = p[ULTRA_MAX] ?: d.ultraMax,
+            smartExpressive = p[SMART_EXPRESSIVE] ?: d.smartExpressive,
+            liquidGlass = p[LIQUID_GLASS] ?: d.liquidGlass,
+            glassClarity = p[GLASS_CLARITY] ?: d.glassClarity,
+            glassBlur = p[GLASS_BLUR] ?: d.glassBlur,
+            glassBend = p[GLASS_BEND] ?: d.glassBend,
+            glassRainbow = p[GLASS_RAINBOW] ?: d.glassRainbow,
+            snowfall = p[SNOWFALL] ?: d.snowfall,
+            snowPile = p[SNOW_PILE] ?: d.snowPile,
+            snowKeep = p[SNOW_KEEP] ?: d.snowKeep,
+            snowStick = p[SNOW_STICK] ?: d.snowStick,
+            snowSpeed = p[SNOW_SPEED] ?: d.snowSpeed,
+            snowRate = p[SNOW_RATE] ?: d.snowRate,
+        )
+    }
+
+    fun flow(context: Context): Flow<AppSettings> =
+        context.applicationContext.dataStore.data.map(::read).distinctUntilChanged()
+
+    suspend fun current(context: Context): AppSettings = flow(context).first()
+
+    suspend fun update(context: Context, transform: (AppSettings) -> AppSettings) {
+        context.applicationContext.dataStore.edit { p ->
+            val new = transform(read(p))
+            p[THEME] = new.themeMode.name
+            p[DYNAMIC] = new.dynamicColor
+            p[SEED] = new.seedColor
+            p[STYLE] = new.colorStyle.name
+            if (new.fontName == null) p.remove(FONT) else p[FONT] = new.fontName
+            p[AMOLED] = new.amoled
+            p[CONTRAST] = new.contrast
+            p[ULTRA] = new.ultraExpressive
+            p[ULTRA_MAX] = new.ultraMax
+            p[SMART_EXPRESSIVE] = new.smartExpressive
+            p[LIQUID_GLASS] = new.liquidGlass
+            p[GLASS_CLARITY] = new.glassClarity
+            p[GLASS_BLUR] = new.glassBlur
+            p[GLASS_BEND] = new.glassBend
+            p[GLASS_RAINBOW] = new.glassRainbow
+            p[SNOWFALL] = new.snowfall
+            p[SNOW_PILE] = new.snowPile
+            p[SNOW_KEEP] = new.snowKeep
+            p[SNOW_STICK] = new.snowStick
+            p[SNOW_SPEED] = new.snowSpeed
+            p[SNOW_RATE] = new.snowRate
+        }
+    }
+}

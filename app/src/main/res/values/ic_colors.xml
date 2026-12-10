@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon colors. Android 12+ uses the wallpaper's Material You palette (values-v31). -->
+<resources>
+    <color name="ic_background">#FFEADDFF</color>
+    <color name="ic_disc">#FF6750A4</color>
+    <color name="ic_note">#FFFFFFFF</color>
+</resources>

@@ -1,0 +1,93 @@
+# PastaPlayer
+
+A Material 3 Expressive music player for Android, built with Kotlin, Jetpack Compose and Google's
+`material3` library. It's the sister app of [Pastaboard](https://github.com/rigatoni534/Pastaboard)
+and shares its look: the same themes, liquid glass and seasonal snow.
+
+**Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
+
+**Current version: 0.1.0** (early preview). This is the `main` branch, the stable version of PastaPlayer.
+New features are tried out first in [PastaPlayer Experimental](https://github.com/rigatoni534/PastaPlayer-Redux/tree/experimental),
+on the `experimental` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
+
+## What's in it so far
+
+- **Home, Library, More and Settings** tabs. Home, Library and More are empty for now; the player comes next.
+- **Look & feel** (from Pastaboard): light, dark or system; 24 one-tap themes; Material You wallpaper colors;
+  a custom color with palette styles and contrast levels; pure black for OLED screens; any Google Font.
+- **Liquid glass** (from Pastaboard): cards, bars, buttons and popups turn to glass that blurs and bends what's
+  behind it, with a floating glass tab bar. Clarity, blur, refraction and rainbow edges can be tuned.
+  Bending needs Android 13; blur needs Android 12.
+- **Expressive**: Ultra Expressive (bouncier motion, bolder type), the secret ULTRAEXPRESSIVE (toggle it five
+  times quickly), and Smart Expressive (animations grow out of what you tapped).
+- **Snow** (December 1 – February 1): flakes follow your phone's tilt, pile up along the bottom, and fly when
+  you shake it. The pile can be kept between visits.
+- **In-app updates**: PastaPlayer checks the website for a newer version every time it opens, and GitHub
+  Releases if the website can't be reached. It downloads the APK, checks its SHA-256 and installs it.
+
+## Branches
+
+| Branch | What it is |
+|---|---|
+| `main` | PastaPlayer, the stable app (`com.rigatoni534.pastaplayer`, versions like `1.2.0`) |
+| `experimental` | PastaPlayer Experimental, its own app next to the stable one (`com.rigatoni534.pastaplayer.experimental`, versions `v1`, `v2`, …) |
+| `pages` | The website (`index.html`) and the website downloads (`stuff/apks/`), served by GitHub Pages |
+
+## Releasing
+
+Downloads come from the website first and GitHub Releases second.
+
+1. Bump `versionCode` and `versionName` in `app/build.gradle.kts` and add `release-notes/<tag>.md`
+   (`v1.2.0` on `main`, `experimental-v3` on `experimental`).
+2. Run **Actions → Release → Run workflow** on that branch. It tests, builds and signs the APK, then:
+   - pushes it to the `pages` branch as `stuff/apks/stable.apk` (or `experimental.apk`) with a version file
+     (`stable.json` / `experimental.json`) that the website and the app's updater read;
+   - drafts a GitHub release with the same APK. Press **Publish** on GitHub when you're ready.
+
+The workflow signs with the repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` and `KEY_ALIAS`.
+Updates only install over a build signed with the same key.
+
+## Building from source
+
+**Requirements**
+
+- JDK 17 or newer (developed with JDK 21)
+- Android SDK with the **Android 37.2** platform (`platforms;android-37.2`) and build-tools 37
+- No separate Gradle install needed. The project includes the Gradle wrapper (Gradle 9.9.3)
+
+Point the build at your SDK with `ANDROID_HOME` or a `local.properties` file (`sdk.dir=...`), then:
+
+```sh
+./gradlew assembleDebug      # debug build
+./gradlew assembleRelease    # optimized build, unsigned
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+**Tech stack:** Kotlin 2.4, Jetpack Compose (BOM 2026.11.01), Material 3 Expressive, AGP 9.5, DataStore,
+[MaterialKolor](https://github.com/jordond/MaterialKolor) for seed-color schemes,
+[Kyant's Backdrop](https://github.com/Kyant0/AndroidLiquidGlass) for liquid glass,
+[Media3](https://developer.android.com/media/media3) (ExoPlayer and MediaSession) for playback, and
+[Coil](https://coil-kt.github.io/coil/) for album art.
+
+## Project layout
+
+```
+app/src/main/java/com/rigatoni534/pastaplayer/
+  MainActivity.kt   Tabs (Home / Library / More / Settings), glass tab bar, snow, update pop-up
+  home/, library/, more/   The tabs (empty for now)
+  settings/         Settings storage (DataStore) and the Settings screen
+  extras/           Snowfall
+  update/           In-app updates (website first, then GitHub Releases)
+  ui/               Liquid glass, glass versions of the Material components, Smart Expressive,
+                    predictive back, shapes
+  ui/theme/         Material 3 Expressive theme, Ultra Expressive motion
+release-notes/      Notes for each release, used by the release workflow
+.github/workflows/  The release workflow
+```
+
+## Credits
+
+- Icons: [Material Symbols](https://fonts.google.com/icons) (Rounded)
+- Liquid glass: [Kyant's Backdrop](https://github.com/Kyant0/AndroidLiquidGlass) (Apache 2.0)
+- Color schemes: [MaterialKolor](https://github.com/jordond/MaterialKolor)
+- Website: [MDUI](https://www.mdui.org) Material 3 web components
