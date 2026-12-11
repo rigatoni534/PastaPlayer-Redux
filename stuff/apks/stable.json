@@ -1,0 +1,9 @@
+{
+  "version": "0.1.0",
+  "name": "PastaPlayer 0.1.0",
+  "notes": "The first PastaPlayer build: the app's shell, ready for the music side.\n\n- Home, Library, More and Settings tabs (the first three are empty for now).\n- Settings has Pastaboard's Material 3 Expressive themes: light/dark, 24 one-tap themes, wallpaper colors, custom colors with palette styles and contrast, pure black, and any Google Font.\n- Liquid glass, with clarity, blur, refraction and rainbow edges.\n- Ultra Expressive (and the secret ULTRAEXPRESSIVE), plus Smart Expressive.\n- Seasonal snow (December 1 to February 1) that piles up and follows your phone's tilt.\n- Updates itself: from the website first, GitHub Releases if the website can't be reached.",
+  "apk": "stable.apk",
+  "file": "PastaPlayer-0.1.0.apk",
+  "sha256": "d7f928bd04f78c7c7658d420f21a6929fb45579d7f7d86f27c76801b656c5a49",
+  "page": "https://rigatoni534.github.io/PastaPlayer-Redux/"
+}
