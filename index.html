@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PastaPlayer</title>
-    <meta name="description" content="PastaPlayer is a Material 3 Expressive music player for Android 8+, with Material You colors, liquid glass and seasonal snow.">
+    <meta name="description" content="PastaPlayer is a Material 3 Expressive music player for Android 8+. It plays the music on your phone, with a player coloured from your album covers, Material You colors, liquid glass and seasonal snow.">
     <meta name="theme-color" content="#fef7ff" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#141218" media="(prefers-color-scheme: dark)">
 
@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0&icon_names=ac_unit,android,arrow_forward,auto_awesome,brightness_auto,check,code,dark_mode,download,library_music,light_mode,more_horiz,music_note,new_releases,palette,science,settings,home,water_drop&display=block">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0&icon_names=ac_unit,album,android,arrow_forward,auto_awesome,brightness_auto,check,code,dark_mode,download,headphones,home,keyboard_arrow_down,library_music,light_mode,more_horiz,more_vert,music_note,new_releases,palette,pause,person,play_arrow,queue_music,repeat,repeat_one,science,search,settings,shuffle,skip_next,skip_previous,water_drop&display=block">
 
     <style>
       :root {
@@ -170,7 +170,99 @@
       .glass .tab .ind { height: 26px; width: auto; background: none !important; }
       .glass .tab.on { color: rgb(var(--mdui-color-primary)); }
       @keyframes bounce { from { transform: scale(0.78); } to { transform: scale(1); } }
-      .snow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+      .snow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6; pointer-events: none; }
+      .page { overflow-y: auto; scrollbar-width: none; }
+      .page::-webkit-scrollbar { display: none; }
+      .has-mini .page { padding-bottom: 170px; }
+
+      /* Music bits inside the phone */
+      .art { flex: none; display: grid; place-items: center; border-radius: 10px; color: rgb(255 255 255 / 0.9);
+        background: linear-gradient(135deg, hsl(var(--h) 70% 62%), hsl(calc(var(--h) + 40) 65% 42%)); }
+      .art .msr { font-size: 20px; }
+      .shuffle-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 18px; border: 0; border-radius: 24px; cursor: pointer; text-align: left;
+        background: rgb(var(--mdui-color-tertiary-container)); color: rgb(var(--mdui-color-on-tertiary-container)); font: inherit;
+        transition: transform 300ms var(--spring); }
+      .shuffle-card:active { transform: scale(0.97); }
+      .shuffle-card strong { display: block; font-size: 20px; font-weight: 600; }
+      .shuffle-card small { font-size: 12px; }
+      .shuffle-card .cookie { margin-left: auto; width: 46px; height: 46px; flex: none; display: grid; place-items: center;
+        background: rgb(var(--mdui-color-primary)); color: rgb(var(--mdui-color-on-primary));
+        clip-path: polygon(50% 0%, 63% 12%, 80% 10%, 84% 30%, 100% 40%, 92% 58%, 98% 76%, 79% 84%, 68% 100%, 50% 92%, 32% 100%, 21% 84%, 2% 76%, 8% 58%, 0% 40%, 16% 30%, 20% 10%, 37% 12%); }
+      .heading { font-size: 16px; font-weight: 600; margin: 20px 4px 8px; }
+      .albums { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+      .albums::-webkit-scrollbar { display: none; }
+      .tile { flex: none; width: 104px; border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+      .tile .art { width: 104px; height: 104px; border-radius: 16px; }
+      .tile .art .msr { font-size: 32px; }
+      .tile strong { display: block; font-size: 12px; font-weight: 600; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .tile small { display: block; font-size: 11px; color: rgb(var(--mdui-color-on-surface-variant)); }
+      .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin-bottom: 10px; }
+      .seg button { border: 0; padding: 8px 0; font: 600 12px/1 var(--font); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
+        background: rgb(var(--mdui-color-surface-container-highest)); color: rgb(var(--mdui-color-on-surface-variant)); border-radius: 6px;
+        transition: border-radius 300ms var(--spring), background 200ms; }
+      .seg button:first-child { border-radius: 999px 6px 6px 999px; }
+      .seg button:last-child { border-radius: 6px 999px 999px 6px; }
+      .seg button.on { background: rgb(var(--mdui-color-primary)); color: rgb(var(--mdui-color-on-primary)); border-radius: 999px; }
+      .seg .msr { font-size: 16px; }
+      .row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+      .row:hover { background: rgb(var(--mdui-color-on-surface) / 0.06); }
+      .row .art { width: 40px; height: 40px; }
+      .row .art.round { border-radius: 50%; }
+      .row span.txt { min-width: 0; flex: 1; }
+      .row strong { display: block; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .row small { display: block; font-size: 11px; color: rgb(var(--mdui-color-on-surface-variant)); }
+      .row.now strong { color: rgb(var(--mdui-color-primary)); font-weight: 650; }
+      .row > .msr { color: rgb(var(--mdui-color-on-surface-variant)); font-size: 18px; }
+
+      /* Mini player over the tabs */
+      .mini { position: absolute; z-index: 3; left: 8px; right: 8px; bottom: 82px; height: 52px; padding: 0 4px 0 8px; border-radius: 16px;
+        display: flex; align-items: center; gap: 10px; cursor: pointer; overflow: hidden;
+        background: rgb(var(--mdui-color-surface-container-high)); box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+        transform: translateY(20px); opacity: 0; pointer-events: none; transition: transform 400ms var(--spring), opacity 200ms, border-radius 400ms var(--spring); }
+      .has-mini .mini { transform: none; opacity: 1; pointer-events: auto; }
+      .glass .mini { left: 12px; right: 12px; bottom: 82px; border-radius: 999px; background: rgb(var(--mdui-color-surface-container) / 0.42);
+        backdrop-filter: blur(8px) saturate(1.8); -webkit-backdrop-filter: blur(8px) saturate(1.8);
+        box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.45), 0 8px 24px rgb(0 0 0 / 0.1); }
+      .mini .art { width: 36px; height: 36px; }
+      .glass .mini .art { border-radius: 50%; }
+      .mini .txt { flex: 1; min-width: 0; }
+      .mini strong { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .mini small { display: block; font-size: 11px; color: rgb(var(--mdui-color-on-surface-variant)); }
+      .ib { border: 0; background: none; color: inherit; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; flex: none; }
+      .ib:hover { background: rgb(var(--mdui-color-on-surface) / 0.08); }
+      .ib .msr { font-size: 22px; font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24; }
+      .mini .bar { position: absolute; left: 14px; right: 14px; bottom: 0; height: 2px; border-radius: 2px; background: rgb(var(--mdui-color-on-surface) / 0.12); }
+      .bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: rgb(var(--mdui-color-primary)); }
+
+      /* Now playing: coloured from the album cover */
+      .np { position: absolute; inset: 0; z-index: 5; padding: 40px 18px 22px; display: flex; flex-direction: column; align-items: center;
+        background: linear-gradient(hsl(var(--h) 60% 62% / 0.55), rgb(var(--mdui-color-surface)) 65%), rgb(var(--mdui-color-surface));
+        transform: translateY(60%); opacity: 0; pointer-events: none; transition: transform 450ms var(--spring), opacity 250ms; }
+      .np.on { transform: none; opacity: 1; pointer-events: auto; }
+      .np .top { width: 100%; display: flex; align-items: center; }
+      .np .top div { flex: 1; text-align: center; font-size: 11px; color: rgb(var(--mdui-color-on-surface-variant)); }
+      .np .top b { display: block; font-size: 13px; color: rgb(var(--mdui-color-on-surface)); }
+      .np .big { width: 220px; height: 220px; border-radius: 28px; margin: 34px 0 26px; transition: transform 500ms var(--spring), background 400ms; }
+      .np.paused .big { transform: scale(0.86); }
+      .np .big .msr { font-size: 70px; }
+      .np h4 { margin: 0; font-size: 20px; font-weight: 650; text-align: center; }
+      .np .by { margin: 2px 0 18px; font-size: 14px; color: hsl(var(--h) 55% 50%); font-weight: 600; }
+      .np .seek { width: 100%; height: 6px; border-radius: 6px; background: hsl(var(--h) 40% 50% / 0.22); cursor: pointer; }
+      .np .seek i { background: hsl(var(--h) 55% 50%); }
+      .np .times { width: 100%; display: flex; justify-content: space-between; font-size: 11px; color: rgb(var(--mdui-color-on-surface-variant)); margin-top: 6px; }
+      .np .ctl { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
+      .np .ctl .round { width: 50px; height: 50px; background: hsl(var(--h) 45% 50% / 0.18); }
+      .np .play { width: 76px; height: 76px; border: 0; cursor: pointer; display: grid; place-items: center; border-radius: 38px;
+        background: hsl(var(--h) 55% 50%); color: #fff; transition: border-radius 300ms var(--spring), width 300ms var(--spring); }
+      .np:not(.paused) .play { border-radius: 22px; width: 88px; }
+      .np .play .msr { font-size: 38px; font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24; }
+      .np .mode { opacity: 0.55; }
+      .np .mode.on { opacity: 1; color: hsl(var(--h) 55% 50%); }
+
+      .features { display: grid; gap: 16px; margin-top: 28px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+      .feature { padding: 22px; border-radius: 28px; }
+      .feature h3 { font-size: 1.0625rem; font-weight: 650; margin: 14px 0 6px; }
+      .feature p { margin: 0; font-size: 0.9375rem; line-height: 1.5; color: rgb(var(--mdui-color-on-surface-variant)); }
 
       /* Controls next to the phone */
       .controls { display: grid; gap: 16px; }
@@ -206,6 +298,7 @@
         width: 52px; height: 52px; display: grid; place-items: center; border-radius: 18px;
         background: rgb(var(--mdui-color-primary-container)); color: rgb(var(--mdui-color-on-primary-container));
       }
+      .feature-icon .msr { font-size: 28px; }
       .feature-icon.tertiary { background: rgb(var(--mdui-color-tertiary-container)); color: rgb(var(--mdui-color-on-tertiary-container)); }
       .callout {
         margin-top: 8px; padding: 16px 20px; border-radius: 20px;
@@ -247,9 +340,10 @@
             <p class="eyebrow">Android music player · Early preview</p>
             <h1>Your music, <em>Material 3 Expressive.</em></h1>
             <p class="lead">
-              PastaPlayer is a music player for Android, built with Jetpack Compose and Google's
-              Material 3 Expressive library. It has the same look as Pastaboard: springy motion,
-              your colors, any Google Font, liquid glass, and snow in winter.
+              PastaPlayer plays the music on your phone, built with Jetpack Compose and Google's
+              Material 3 Expressive library. Browse by song, album or artist, and play it in a player
+              that takes its colours from the album cover. It has the same look as Pastaboard: springy
+              motion, your colors, any Google Font, liquid glass, and snow in winter.
             </p>
             <div class="hero-actions">
               <mdui-button variant="filled" href="#download">
@@ -263,6 +357,7 @@
             </div>
             <div class="pills">
               <span class="pill"><span class="msr">check</span>Android 8.0+</span>
+              <span class="pill"><span class="msr">headphones</span>Plays in the background</span>
               <span class="pill"><span class="msr">palette</span>Material You colors</span>
               <span class="pill"><span class="msr">water_drop</span>Liquid glass</span>
             </div>
@@ -282,8 +377,9 @@
           <p class="eyebrow">A peek at the app</p>
           <h2>Tap around. It's the real layout.</h2>
           <p class="lead">
-            Home, Library, More and Settings, with the same theme, liquid glass and snow settings as
-            Pastaboard. The music side is still being built, so the other tabs are empty for now.
+            Shuffle everything from Home, pick a song in Library, then tap the mini player to open the
+            full player. Try a theme, liquid glass or snow on the right. (No sound here: the songs are
+            made up.)
           </p>
           <div class="showcase" style="margin-top: 32px;">
             <div class="stage">
@@ -293,8 +389,23 @@
                   <div class="shapes" aria-hidden="true"><span class="shape-a"></span><span class="shape-b"></span><span class="shape-c"></span><span class="shape-d"></span></div>
                   <div class="status" aria-hidden="true"><span id="clock">12:00</span><span>● ● ●</span></div>
                   <div class="pages">
-                    <div class="page on" data-page="0"><h3>PastaPlayer</h3><div class="empty"><span class="msr">music_note</span>Nothing here yet</div></div>
-                    <div class="page" data-page="1"><h3>Library</h3><div class="empty"><span class="msr">library_music</span>Your music will show up here</div></div>
+                    <div class="page on" data-page="0">
+                      <h3>PastaPlayer</h3>
+                      <p class="sub" id="greeting">Good evening</p>
+                      <button class="shuffle-card" type="button" id="shuffle-all"><span><strong>Shuffle all</strong><small id="song-count"></small></span><span class="cookie"><span class="msr">shuffle</span></span></button>
+                      <p class="heading">Recently added</p>
+                      <div class="albums" id="recent"></div>
+                    </div>
+                    <div class="page" data-page="1">
+                      <h3>Library</h3>
+                      <p class="sub" id="lib-sub"></p>
+                      <div class="seg" id="seg">
+                        <button type="button" class="on" data-sec="songs"><span class="msr">music_note</span>Songs</button>
+                        <button type="button" data-sec="albums"><span class="msr">album</span>Albums</button>
+                        <button type="button" data-sec="artists"><span class="msr">person</span>Artists</button>
+                      </div>
+                      <div id="lib-list"></div>
+                    </div>
                     <div class="page" data-page="2"><h3>More</h3><div class="empty"><span class="msr">more_horiz</span>Nothing here yet</div></div>
                     <div class="page" data-page="3">
                       <h3>Settings</h3>
@@ -307,6 +418,13 @@
                       </div>
                     </div>
                   </div>
+                  <div class="mini" id="mini" role="button" tabindex="0" aria-label="Open the player">
+                    <span class="art" id="mini-art"><span class="msr">music_note</span></span>
+                    <span class="txt"><strong id="mini-title"></strong><small id="mini-artist"></small></span>
+                    <button class="ib" type="button" id="mini-play" aria-label="Play or pause"><span class="msr">play_arrow</span></button>
+                    <button class="ib" type="button" id="mini-next" aria-label="Next song"><span class="msr">skip_next</span></button>
+                    <span class="bar"><i id="mini-bar"></i></span>
+                  </div>
                   <nav class="nav" aria-label="App tabs">
                     <span class="pillbar" id="pillbar"></span>
                     <button class="tab on" type="button" data-tab="0"><span class="ind"><span class="msr">home</span></span>Home</button>
@@ -314,6 +432,25 @@
                     <button class="tab" type="button" data-tab="2"><span class="ind"><span class="msr">more_horiz</span></span>More</button>
                     <button class="tab" type="button" data-tab="3"><span class="ind"><span class="msr">settings</span></span>Settings</button>
                   </nav>
+                  <div class="np paused" id="np" aria-label="Now playing">
+                    <div class="top">
+                      <button class="ib" type="button" id="np-close" aria-label="Close the player"><span class="msr">keyboard_arrow_down</span></button>
+                      <div>Now playing<b id="np-album"></b></div>
+                      <button class="ib" type="button" aria-label="Up next"><span class="msr">queue_music</span></button>
+                    </div>
+                    <span class="art big" id="np-art"><span class="msr">music_note</span></span>
+                    <h4 id="np-title"></h4>
+                    <p class="by" id="np-artist"></p>
+                    <div class="seek bar" id="np-seek"><i id="np-bar"></i></div>
+                    <div class="times"><span id="np-pos">0:00</span><span id="np-dur">0:00</span></div>
+                    <div class="ctl">
+                      <button class="ib mode" type="button" id="np-shuffle" aria-label="Shuffle"><span class="msr">shuffle</span></button>
+                      <button class="ib round" type="button" id="np-prev" aria-label="Previous song"><span class="msr">skip_previous</span></button>
+                      <button class="play" type="button" id="np-play" aria-label="Play or pause"><span class="msr">play_arrow</span></button>
+                      <button class="ib round" type="button" id="np-next" aria-label="Next song"><span class="msr">skip_next</span></button>
+                      <button class="ib mode" type="button" id="np-repeat" aria-label="Repeat"><span class="msr">repeat</span></button>
+                    </div>
+                  </div>
                   <canvas class="snow" id="snow"></canvas>
                 </div>
               </div>
@@ -332,6 +469,22 @@
                 <p>In the app, liquid glass really bends the page behind it (Android 13+), and snow follows your phone's tilt and piles up at the bottom. Snow is on offer from December 1 to February 1.</p>
               </mdui-card>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- What it does -->
+      <section>
+        <div class="wrap">
+          <p class="eyebrow">What's in it</p>
+          <h2>A music player that looks like you</h2>
+          <div class="features">
+            <mdui-card variant="filled" class="feature"><div class="feature-icon"><span class="msr fill">library_music</span></div><h3>Your whole library</h3><p>Every song on your phone, sorted into songs, albums and artists, with search. New music shows up by itself.</p></mdui-card>
+            <mdui-card variant="filled" class="feature"><div class="feature-icon tertiary"><span class="msr fill">palette</span></div><h3>Coloured by the cover</h3><p>The player takes its colours from the album art, and fades to the next album's colours as the songs change.</p></mdui-card>
+            <mdui-card variant="filled" class="feature"><div class="feature-icon"><span class="msr fill">headphones</span></div><h3>Plays in the background</h3><p>Controls in the notification, on the lock screen and on your headphones. Pauses when the headphones come out.</p></mdui-card>
+            <mdui-card variant="filled" class="feature"><div class="feature-icon tertiary"><span class="msr fill">queue_music</span></div><h3>Your queue, your way</h3><p>Shuffle, repeat one or all, Play next and Add to queue, and an Up next list to jump around or take songs out.</p></mdui-card>
+            <mdui-card variant="filled" class="feature"><div class="feature-icon"><span class="msr fill">water_drop</span></div><h3>Liquid glass</h3><p>The tab bar, mini player, buttons and cards turn to glass that blurs and bends what's behind it.</p></mdui-card>
+            <mdui-card variant="filled" class="feature"><div class="feature-icon tertiary"><span class="msr fill">auto_awesome</span></div><h3>Expressive everywhere</h3><p>24 themes, Material You colors, any Google Font, springy motion, Ultra Expressive, and snow in winter.</p></mdui-card>
           </div>
         </div>
       </section>
@@ -561,6 +714,170 @@
             }
           };
         })();
+
+        /* ---------- Music: a made-up library, played without sound ---------- */
+        var albums = [
+          { t: "Parmesan Skies", a: "Rigatoni Five", h: 265, songs: ["Grated Light", "Skyward Al Dente", "Rind", "Golden Hour Crust"] },
+          { t: "The Long Boil", a: "The Noodles", h: 15, songs: ["Salted Water", "Rolling", "Two Minutes Less", "Steam Song"] },
+          { t: "Al Dente", a: "Penne Lane", h: 150, songs: ["Bite", "Firm but Kind", "Colander Blues"] },
+          { t: "Sauce Theory", a: "The Noodles", h: 340, songs: ["Simmer", "Basil Hymn", "Reduction", "Garlic Waltz"] },
+          { t: "Midnight Pasta", a: "Rigatoni Five", h: 210, songs: ["Kitchen Light", "Leftovers", "Moon over Ravioli"] }
+        ];
+        var songs = [];
+        albums.forEach(function (al) {
+          al.list = al.songs.map(function (t, i) {
+            var s = { t: t, a: al.a, al: al, d: 150 + ((t.length * 37 + i * 23) % 140) };
+            songs.push(s);
+            return s;
+          });
+        });
+        var byTitle = songs.slice().sort(function (x, y) { return x.t.localeCompare(y.t); });
+        var artists = {};
+        songs.forEach(function (s) { (artists[s.a] = artists[s.a] || []).push(s); });
+        function fmt(sec) { sec = Math.floor(sec); return Math.floor(sec / 60) + ":" + ("0" + sec % 60).slice(-2); }
+        function art(al, cls) { return '<span class="art' + (cls ? " " + cls : "") + '" style="--h:' + al.h + '"><span class="msr fill">music_note</span></span>'; }
+        function esc(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+
+        var hour = new Date().getHours();
+        document.getElementById("greeting").textContent = hour >= 5 && hour < 12 ? "Good morning" : hour < 18 && hour >= 12 ? "Good afternoon" : "Good evening";
+        document.getElementById("song-count").textContent = songs.length + " songs, in a random order";
+        document.getElementById("lib-sub").textContent = songs.length + " songs · " + albums.length + " albums";
+
+        var player = { queue: [], i: 0, pos: 0, playing: false, shuffle: false, repeat: 0 };
+        var recent = document.getElementById("recent");
+        albums.slice().reverse().forEach(function (al) {
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "tile";
+          b.innerHTML = art(al) + "<strong>" + esc(al.t) + "</strong><small>" + esc(al.a) + "</small>";
+          b.addEventListener("click", function () { play(al.list, 0, false); });
+          recent.appendChild(b);
+        });
+        document.getElementById("shuffle-all").addEventListener("click", function () { play(songs, 0, true); });
+
+        var section = "songs";
+        var list = document.getElementById("lib-list");
+        function renderList() {
+          var cur = player.queue[player.i];
+          var html = "";
+          if (section === "songs") {
+            byTitle.forEach(function (s, k) {
+              html += '<button type="button" class="row' + (s === cur ? " now" : "") + '" data-k="' + k + '">' + art(s.al) +
+                '<span class="txt"><strong>' + esc(s.t) + "</strong><small>" + esc(s.a) + " · " + fmt(s.d) + '</small></span><span class="msr">more_vert</span></button>';
+            });
+          } else if (section === "albums") {
+            albums.forEach(function (al, k) {
+              html += '<button type="button" class="row" data-k="' + k + '">' + art(al) +
+                '<span class="txt"><strong>' + esc(al.t) + "</strong><small>" + esc(al.a) + " · " + al.list.length + " songs</small></span></button>";
+            });
+          } else {
+            Object.keys(artists).sort().forEach(function (name, k) {
+              var ss = artists[name];
+              html += '<button type="button" class="row" data-k="' + esc(name) + '">' + art(ss[0].al, "round") +
+                '<span class="txt"><strong>' + esc(name) + "</strong><small>" + ss.length + " songs</small></span></button>";
+            });
+          }
+          list.innerHTML = html;
+        }
+        list.addEventListener("click", function (e) {
+          var row = e.target.closest(".row");
+          if (!row) return;
+          var k = row.getAttribute("data-k");
+          if (section === "songs") play(byTitle, +k, false);
+          else if (section === "albums") play(albums[+k].list, 0, false);
+          else play(artists[k], 0, false);
+        });
+        document.querySelectorAll("#seg button").forEach(function (b) {
+          b.addEventListener("click", function () {
+            section = b.getAttribute("data-sec");
+            document.querySelectorAll("#seg button").forEach(function (o) { o.classList.toggle("on", o === b); });
+            renderList();
+          });
+        });
+        renderList();
+
+        var mini = document.getElementById("mini"), np = document.getElementById("np");
+        function play(from, start, shuffled) {
+          var q = from.slice();
+          if (shuffled) {
+            for (var i = q.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var x = q[i]; q[i] = q[j]; q[j] = x; }
+            start = 0;
+          }
+          player.queue = q; player.i = start; player.pos = 0; player.playing = true; player.shuffle = !!shuffled;
+          screen.classList.add("has-mini");
+          show();
+        }
+        function show() {
+          var s = player.queue[player.i];
+          if (!s) return;
+          var icon = player.playing ? "pause" : "play_arrow";
+          document.getElementById("mini-art").style.setProperty("--h", s.al.h);
+          document.getElementById("mini-title").textContent = s.t;
+          document.getElementById("mini-artist").textContent = s.a;
+          document.querySelector("#mini-play .msr").textContent = icon;
+          np.style.setProperty("--h", s.al.h);
+          document.getElementById("np-art").style.setProperty("--h", s.al.h);
+          document.getElementById("np-album").textContent = s.al.t;
+          document.getElementById("np-title").textContent = s.t;
+          document.getElementById("np-artist").textContent = s.a;
+          document.getElementById("np-dur").textContent = fmt(s.d);
+          document.querySelector("#np-play .msr").textContent = icon;
+          np.classList.toggle("paused", !player.playing);
+          document.getElementById("np-shuffle").classList.toggle("on", player.shuffle);
+          var rep = document.getElementById("np-repeat");
+          rep.classList.toggle("on", player.repeat > 0);
+          rep.querySelector(".msr").textContent = player.repeat === 2 ? "repeat_one" : "repeat";
+          progress();
+          renderList();
+        }
+        function progress() {
+          var s = player.queue[player.i];
+          if (!s) return;
+          var f = Math.min(player.pos / s.d, 1) * 100 + "%";
+          document.getElementById("mini-bar").style.width = f;
+          document.getElementById("np-bar").style.width = f;
+          document.getElementById("np-pos").textContent = fmt(player.pos);
+        }
+        function step(dir) {
+          if (!player.queue.length) return;
+          if (dir < 0 && player.pos > 3) { player.pos = 0; return show(); }
+          var n = player.i + dir;
+          if (n >= player.queue.length) { if (player.repeat === 0) { player.playing = false; player.pos = 0; return show(); } n = 0; }
+          if (n < 0) n = 0;
+          player.i = n; player.pos = 0;
+          show();
+        }
+        // Songs play at ten times speed, so you can see them change.
+        setInterval(function () {
+          if (!player.playing) return;
+          var s = player.queue[player.i];
+          player.pos += 2.5;
+          if (player.pos >= s.d) { if (player.repeat === 2) { player.pos = 0; } else return step(1); }
+          progress();
+        }, 250);
+        function toggle(e) { if (e) e.stopPropagation(); player.playing = !player.playing; show(); }
+        mini.addEventListener("click", function () { np.classList.add("on"); });
+        mini.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); np.classList.add("on"); } });
+        document.getElementById("mini-play").addEventListener("click", toggle);
+        document.getElementById("mini-next").addEventListener("click", function (e) { e.stopPropagation(); step(1); });
+        document.getElementById("np-close").addEventListener("click", function () { np.classList.remove("on"); });
+        document.getElementById("np-play").addEventListener("click", toggle);
+        document.getElementById("np-next").addEventListener("click", function () { step(1); });
+        document.getElementById("np-prev").addEventListener("click", function () { step(-1); });
+        document.getElementById("np-shuffle").addEventListener("click", function () {
+          var s = player.queue[player.i];
+          player.shuffle = !player.shuffle;
+          var rest = player.queue.filter(function (x) { return x !== s; });
+          if (player.shuffle) rest.sort(function () { return Math.random() - 0.5; });
+          else rest = byTitle.filter(function (x) { return rest.indexOf(x) >= 0; });
+          player.queue = [s].concat(rest); player.i = 0;
+          show();
+        });
+        document.getElementById("np-repeat").addEventListener("click", function () { player.repeat = (player.repeat + 1) % 3; show(); });
+        document.getElementById("np-seek").addEventListener("click", function (e) {
+          var r = this.getBoundingClientRect(), s = player.queue[player.i];
+          player.pos = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * s.d;
+          progress();
+        });
 
         applyPreset(load("pastaplayer-seed") || presets[0][0]);
         // In season (Dec 1 - Feb 1), it's already snowing.
