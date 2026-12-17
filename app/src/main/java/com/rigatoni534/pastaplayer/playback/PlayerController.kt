@@ -1,0 +1,212 @@
+package com.rigatoni534.pastaplayer.playback
+
+import android.content.ComponentName
+import android.content.Context
+import android.os.Bundle
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import com.rigatoni534.pastaplayer.music.Song
+import kotlinx.coroutines.delay
+
+/** One entry in the play queue: where it sits in the player's list, and what it is. */
+data class QueueEntry(val index: Int, val item: MediaItem)
+
+/**
+ * The app's side of playback. Talks to [PlaybackService] through a Media3 controller and
+ * mirrors what's playing as Compose state, so any screen can show it or change it.
+ */
+object PlayerController {
+    private var controller: MediaController? = null
+    private var pending: ListenableFuture<MediaController>? = null
+    /** Things asked for before the connection was ready. */
+    private val waiting = ArrayList<(MediaController) -> Unit>()
+
+    var current by mutableStateOf<MediaItem?>(null)
+        private set
+    var isPlaying by mutableStateOf(false)
+        private set
+    var duration by mutableLongStateOf(0L)
+        private set
+    var shuffle by mutableStateOf(false)
+        private set
+    var repeat by mutableIntStateOf(Player.REPEAT_MODE_OFF)
+        private set
+    /** The whole queue, in the order it will play (shuffle order when shuffle is on). */
+    var queue by mutableStateOf<List<QueueEntry>>(emptyList())
+        private set
+    var currentIndex by mutableIntStateOf(C.INDEX_UNSET)
+        private set
+
+    /** The library id of the song that's on, if any. */
+    val currentSongId: Long? get() = current?.mediaId?.toLongOrNull()
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = sync(player)
+    }
+
+    /** Connects to the playback service (call when the app comes to the front). */
+    fun connect(context: Context) {
+        if (controller != null || pending != null) return
+        val app = context.applicationContext
+        val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
+        val future = MediaController.Builder(app, token).buildAsync()
+        pending = future
+        future.addListener({
+            if (pending !== future) return@addListener
+            pending = null
+            val c = runCatching { future.get() }.getOrNull() ?: return@addListener
+            controller = c
+            c.addListener(listener)
+            sync(c)
+            waiting.forEach { it(c) }
+            waiting.clear()
+        }, ContextCompat.getMainExecutor(app))
+    }
+
+    /** Lets go of the service (call when the app leaves the front); music keeps playing. */
+    fun disconnect() {
+        pending?.let { MediaController.releaseFuture(it) }
+        pending = null
+        controller?.run {
+            removeListener(listener)
+            release()
+        }
+        controller = null
+        waiting.clear()
+    }
+
+    private fun withPlayer(action: (MediaController) -> Unit) {
+        controller?.let(action) ?: waiting.add(action)
+    }
+
+    private fun sync(p: Player) {
+        current = p.currentMediaItem
+        isPlaying = p.isPlaying
+        duration = p.duration.takeIf { it != C.TIME_UNSET } ?: (current?.mediaMetadata?.durationMs ?: 0L)
+        shuffle = p.shuffleModeEnabled
+        repeat = p.repeatMode
+        currentIndex = p.currentMediaItemIndex
+        queue = orderedQueue(p)
+    }
+
+    private fun orderedQueue(p: Player): List<QueueEntry> {
+        val timeline = p.currentTimeline
+        if (timeline.isEmpty) return emptyList()
+        val out = ArrayList<QueueEntry>(timeline.windowCount)
+        var i = timeline.getFirstWindowIndex(p.shuffleModeEnabled)
+        while (i != C.INDEX_UNSET && out.size < timeline.windowCount) {
+            out += QueueEntry(i, p.getMediaItemAt(i))
+            i = timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, p.shuffleModeEnabled)
+        }
+        return out
+    }
+
+    /** Plays [songs] from [startIndex] (or in a random order, starting anywhere, when [shuffled]). */
+    fun play(songs: List<Song>, startIndex: Int = 0, shuffled: Boolean = false) {
+        if (songs.isEmpty()) return
+        val items = songs.map { it.toMediaItem() }
+        val start = if (shuffled) songs.indices.random() else startIndex.coerceIn(songs.indices)
+        withPlayer {
+            it.shuffleModeEnabled = shuffled
+            it.setMediaItems(items, start, 0L)
+            it.prepare()
+            it.play()
+        }
+    }
+
+    /** Puts [song] right after the one that's on. */
+    fun playNext(song: Song) = withPlayer {
+        if (it.mediaItemCount == 0) {
+            it.setMediaItem(song.toMediaItem())
+            it.prepare()
+        } else {
+            it.addMediaItem(it.nextMediaItemIndex.takeIf { n -> n != C.INDEX_UNSET } ?: it.mediaItemCount, song.toMediaItem())
+        }
+    }
+
+    fun addToQueue(song: Song) = withPlayer {
+        it.addMediaItem(song.toMediaItem())
+        if (it.mediaItemCount == 1) it.prepare()
+    }
+
+    fun toggle() = withPlayer {
+        if (it.isPlaying) it.pause()
+        else {
+            if (it.playbackState == Player.STATE_IDLE) it.prepare()
+            if (it.playbackState == Player.STATE_ENDED) it.seekToDefaultPosition()
+            it.play()
+        }
+    }
+
+    fun next() = withPlayer { it.seekToNext() }
+
+    /** Back to the start of the song, or to the one before if it only just began. */
+    fun previous() = withPlayer { it.seekToPrevious() }
+
+    fun seekTo(ms: Long) = withPlayer { it.seekTo(ms) }
+
+    fun skipTo(index: Int) = withPlayer {
+        it.seekToDefaultPosition(index)
+        it.play()
+    }
+
+    fun remove(index: Int) = withPlayer { it.removeMediaItem(index) }
+
+    fun toggleShuffle() = withPlayer { it.shuffleModeEnabled = !it.shuffleModeEnabled }
+
+    /** Off → all → one → off. */
+    fun cycleRepeat() = withPlayer {
+        it.repeatMode = when (it.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+    }
+
+    /** Where playback is, kept fresh a few times a second while music plays. */
+    @Composable
+    fun rememberPosition(): State<Long> = produceState(controller?.currentPosition ?: 0L, isPlaying, current) {
+        while (true) {
+            value = controller?.currentPosition ?: 0L
+            if (!isPlaying) break
+            delay(250)
+        }
+    }
+
+    private fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
+        .setMediaId(id.toString())
+        .setUri(uri)
+        // The URI travels to the service in the request metadata (see PlaybackService).
+        .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setArtist(artist)
+                .setAlbumTitle(album)
+                .setAlbumArtist(albumArtist)
+                .setArtworkUri(artUri)
+                .setDurationMs(durationMs)
+                .setTrackNumber(track.takeIf { it > 0 })
+                .setIsPlayable(true)
+                .setIsBrowsable(false)
+                .setExtras(Bundle().apply { putLong(AlbumIdKey, albumId) })
+                .build(),
+        )
+        .build()
+
+    const val AlbumIdKey = "pastaplayer.albumId"
+}

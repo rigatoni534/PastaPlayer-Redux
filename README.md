@@ -6,13 +6,20 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 0.1.0** (early preview). This is the `main` branch, the stable version of PastaPlayer.
+**Current version: 0.2.0** (early preview). This is the `main` branch, the stable version of PastaPlayer.
 New features are tried out first in [PastaPlayer Experimental](https://github.com/rigatoni534/PastaPlayer-Redux/tree/experimental),
 on the `experimental` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
 ## What's in it so far
 
-- **Home, Library, More and Settings** tabs. Home, Library and More are empty for now; the player comes next.
+- **Library**: every song on the phone (read from Android's media library), sorted into Songs, Albums and
+  Artists, with search. Album and artist pages with Play and Shuffle. Updates by itself when music is added.
+- **Home**: Shuffle all, recently added albums, and a few albums to rediscover.
+- **Playback** (Media3): plays in the background with notification, lock-screen and headphone controls;
+  pauses when headphones are unplugged. Shuffle, repeat all / one, Play next and Add to queue.
+- **Mini player and full player**: a mini player over the tabs (swipe to skip) and a full player coloured from
+  the album cover, with a seek bar and an Up next queue.
+- **More** is still empty.
 - **Look & feel** (from Pastaboard): light, dark or system; 24 one-tap themes; Material You wallpaper colors;
   a custom color with palette styles and contrast levels; pure black for OLED screens; any Google Font.
 - **Liquid glass** (from Pastaboard): cards, bars, buttons and popups turn to glass that blurs and bends what's
@@ -73,8 +80,11 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ```
 app/src/main/java/com/rigatoni534/pastaplayer/
-  MainActivity.kt   Tabs (Home / Library / More / Settings), glass tab bar, snow, update pop-up
-  home/, library/, more/   The tabs (empty for now)
+  MainActivity.kt   Tabs (Home / Library / More / Settings), glass tab bar, mini player, snow, update pop-up
+  home/, library/, more/   The tabs
+  music/            The music library (MediaStore scan, albums, artists) and shared song/album pieces
+  playback/         The playback service (Media3 ExoPlayer + MediaSession) and the app's controller for it
+  player/           Mini player, full player, Up next, album-cover colours
   settings/         Settings storage (DataStore) and the Settings screen
   extras/           Snowfall
   update/           In-app updates (website first, then GitHub Releases)

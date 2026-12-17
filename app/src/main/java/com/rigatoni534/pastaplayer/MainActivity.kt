@@ -11,7 +11,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -55,7 +60,12 @@ import com.rigatoni534.pastaplayer.extras.SnowfallOverlay
 import com.rigatoni534.pastaplayer.extras.snowCarve
 import com.rigatoni534.pastaplayer.extras.snowSeason
 import com.rigatoni534.pastaplayer.home.HomeScreen
+import com.rigatoni534.pastaplayer.library.LibraryRequests
 import com.rigatoni534.pastaplayer.library.LibraryScreen
+import com.rigatoni534.pastaplayer.music.MusicLibrary
+import com.rigatoni534.pastaplayer.playback.PlayerController
+import com.rigatoni534.pastaplayer.player.MiniPlayer
+import com.rigatoni534.pastaplayer.player.NowPlayingScreen
 import com.rigatoni534.pastaplayer.more.MoreScreen
 import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.settings.SettingsChange
@@ -113,6 +123,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Look for new music and reconnect to the player each time the app comes to the front.
+        MusicLibrary.refresh(this)
+        PlayerController.connect(this)
+    }
+
+    override fun onStop() {
+        // Music keeps playing in the service; the app just stops listening to it.
+        PlayerController.disconnect()
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)
@@ -155,9 +178,15 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun MainTabs(settings: AppSettings, change: SettingsChange) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    var nowPlaying by rememberSaveable { mutableStateOf(false) }
     fun select(t: Tab) {
         if (t != tab) SmartMotion.open()
         tab = t
+    }
+    fun openAlbum(id: Long) {
+        LibraryRequests.album = id
+        nowPlaying = false
+        select(Tab.Library)
     }
     // Every time the app opens (or comes back to the front), look for a newer release.
     val context = LocalContext.current
@@ -167,6 +196,17 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
     Box(Modifier.fillMaxSize().smartRoot()) {
         Scaffold(
             bottomBar = {
+              Column {
+                AnimatedVisibility(
+                    visible = PlayerController.current != null,
+                    enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(),
+                    exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(),
+                ) {
+                    MiniPlayer(glassPage, onOpen = {
+                        SmartMotion.open()
+                        nowPlaying = true
+                    })
+                }
                 if (glassPage != null) {
                     // Liquid glass: a floating capsule over the page.
                     GlassTabBar(glassPage, Tab.entries.size, tab.ordinal, onSelect = { select(Tab.entries[it]) }) { i, selected ->
@@ -198,6 +238,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                         }
                     }
                 }
+              }
             },
         ) { padding ->
             val motion = MaterialTheme.motionScheme
@@ -226,13 +267,20 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
             ) { t ->
                 CompositionLocalProvider(LocalBottomBarSpace provides if (glassPage != null) padding.calculateBottomPadding() else 0.dp) {
                     when (t) {
-                        Tab.Home -> HomeScreen()
+                        Tab.Home -> HomeScreen(onOpenAlbum = { openAlbum(it.id) })
                         Tab.Library -> LibraryScreen()
                         Tab.More -> MoreScreen()
                         Tab.Settings -> SettingsScreen(settings, change)
                     }
                 }
             }
+        }
+        AnimatedVisibility(
+            visible = nowPlaying && PlayerController.current != null,
+            enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 2 } + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 2 } + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+        ) {
+            NowPlayingScreen(onClose = { nowPlaying = false }, onOpenAlbum = ::openAlbum)
         }
         if (settings.snowfall && snowSeason()) {
             SnowfallOverlay(

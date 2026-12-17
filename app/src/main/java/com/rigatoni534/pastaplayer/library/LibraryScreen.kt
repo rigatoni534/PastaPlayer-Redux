@@ -1,8 +1,419 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.rigatoni534.pastaplayer.library
 
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.rigatoni534.pastaplayer.R
+import com.rigatoni534.pastaplayer.music.Album
+import com.rigatoni534.pastaplayer.music.AlbumArt
+import com.rigatoni534.pastaplayer.music.Artist
+import com.rigatoni534.pastaplayer.music.LibraryState
+import com.rigatoni534.pastaplayer.music.MessageCard
+import com.rigatoni534.pastaplayer.music.PermissionCard
+import com.rigatoni534.pastaplayer.music.Song
+import com.rigatoni534.pastaplayer.music.SongRow
+import com.rigatoni534.pastaplayer.music.formatDuration
+import com.rigatoni534.pastaplayer.music.rememberLibrary
+import com.rigatoni534.pastaplayer.playback.PlayerController
+import com.rigatoni534.pastaplayer.ui.PredictiveBackHost
+import com.rigatoni534.pastaplayer.ui.SmartMotion
 import com.rigatoni534.pastaplayer.ui.TabPage
+import com.rigatoni534.pastaplayer.ui.glass.Button
+import com.rigatoni534.pastaplayer.ui.glass.FilledTonalButton
+import com.rigatoni534.pastaplayer.ui.glass.IconButton
+import com.rigatoni534.pastaplayer.ui.glass.OutlinedTextField
+import com.rigatoni534.pastaplayer.ui.glass.ToggleButton
+import com.rigatoni534.pastaplayer.ui.smartTap
 
-/** Library: blank for now. */
+private enum class Section(val label: String, @param:DrawableRes val icon: Int) {
+    Songs("Songs", R.drawable.ms_music_note),
+    Albums("Albums", R.drawable.ms_album),
+    Artists("Artists", R.drawable.ms_person),
+}
+
+/** Which page of the library is open: the lists, an album, or an artist. */
+private sealed interface Page {
+    data object Lists : Page
+    data class OfAlbum(val id: Long) : Page
+    data class OfArtist(val name: String) : Page
+}
+
+/** Saved as text, so the open page survives rotation and the app being put away. */
+private fun Page.key(): String = when (this) {
+    Page.Lists -> ""
+    is Page.OfAlbum -> "album:$id"
+    is Page.OfArtist -> "artist:$name"
+}
+
+private fun pageOf(key: String): Page = when {
+    key.startsWith("album:") -> key.removePrefix("album:").toLongOrNull()?.let(Page::OfAlbum) ?: Page.Lists
+    key.startsWith("artist:") -> Page.OfArtist(key.removePrefix("artist:"))
+    else -> Page.Lists
+}
+
+/** Lets another tab open an album page in Library (Home's album tiles use this). */
+object LibraryRequests {
+    var album by mutableStateOf<Long?>(null)
+
+    fun take(): Long? = album.also { album = null }
+}
+
+/** Library: every song, album and artist on the phone, with search, and album and artist pages. */
 @Composable
-fun LibraryScreen() = TabPage("Library")
+fun LibraryScreen() {
+    val library = rememberLibrary()
+    var pageKey by rememberSaveable { mutableStateOf(LibraryRequests.take()?.let { "album:$it" } ?: "") }
+    // Album pages opened from an artist go back to that artist.
+    var returnTo by rememberSaveable { mutableStateOf("") }
+    val page = pageOf(pageKey)
+    fun open(p: Page) {
+        SmartMotion.open()
+        returnTo = if (p is Page.OfAlbum && page is Page.OfArtist) pageKey else ""
+        pageKey = p.key()
+    }
+    LaunchedEffect(LibraryRequests.album) {
+        LibraryRequests.take()?.let {
+            returnTo = ""
+            pageKey = "album:$it"
+        }
+    }
+    val back = pageOf(returnTo).takeIf { page is Page.OfAlbum } ?: Page.Lists
+    val motion = MaterialTheme.motionScheme
+    PredictiveBackHost(
+        current = page,
+        backTarget = back,
+        enabled = page != Page.Lists,
+        onBack = {
+            pageKey = back.key()
+            returnTo = ""
+        },
+        modifier = Modifier.fillMaxSize(),
+        label = "libraryPage",
+        transitionSpec = {
+            val deeper = targetState != Page.Lists && (initialState == Page.Lists || targetState is Page.OfAlbum)
+            (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.96f) +
+                slideInHorizontally(motion.defaultSpatialSpec()) { w -> if (deeper) w / 10 else -w / 10 })
+                .togetherWith(fadeOut(motion.fastEffectsSpec()))
+        },
+    ) { p ->
+        val ready = library as? LibraryState.Ready
+        when (p) {
+            Page.Lists -> LibraryLists(library, ::open)
+            is Page.OfAlbum -> ready?.album(p.id)?.let { AlbumPage(it, onBack = { pageKey = back.key() }, onArtist = { name -> open(Page.OfArtist(name)) }) }
+                ?: LibraryLists(library, ::open)
+            is Page.OfArtist -> ready?.artist(p.name)?.let { ArtistPage(it, onBack = { pageKey = "" }, onAlbum = { a -> open(Page.OfAlbum(a.id)) }) }
+                ?: LibraryLists(library, ::open)
+        }
+    }
+}
+
+@Composable
+private fun LibraryLists(library: LibraryState, open: (Page) -> Unit) {
+    var section by rememberSaveable { mutableStateOf(Section.Songs) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val ready = library as? LibraryState.Ready
+    val subtitle = ready?.let { "${it.songs.size} songs · ${it.albums.size} albums" }
+    TabPage("Library", subtitle) {
+        when (library) {
+            LibraryState.NeedsPermission -> item { PermissionCard() }
+            LibraryState.Loading -> item { Loading() }
+            is LibraryState.Ready -> if (library.songs.isEmpty()) {
+                item {
+                    MessageCard(
+                        "No music yet",
+                        "Songs saved on your phone show up here. Copy some music onto it (a Music folder works) and they'll appear by themselves.",
+                    )
+                }
+            } else {
+                item { SectionButtons(section) { section = it } }
+                item {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
+                        placeholder = { Text("Search ${section.label.lowercase()}") },
+                        leadingIcon = { Icon(painterResource(R.drawable.ms_search), null) },
+                        trailingIcon = if (query.isNotEmpty()) {
+                            { IconButton(onClick = { query = "" }) { Icon(painterResource(R.drawable.ms_close), "Clear search") } }
+                        } else null,
+                        singleLine = true,
+                        shape = RoundedCornerShape(28.dp),
+                    )
+                }
+                val q = query.trim()
+                when (section) {
+                    Section.Songs -> songList(library.songs.filter { it.matches(q) }, q)
+                    Section.Albums -> albumGrid(library.albums.filter { it.matches(q) }, q, open)
+                    Section.Artists -> artistList(library.artists.filter { it.name.contains(q, ignoreCase = true) }, q, open)
+                }
+            }
+        }
+    }
+}
+
+private fun Song.matches(q: String) =
+    q.isEmpty() || title.contains(q, true) || artist.contains(q, true) || album.contains(q, true)
+
+private fun Album.matches(q: String) = q.isEmpty() || title.contains(q, true) || artist.contains(q, true)
+
+@Composable
+private fun Loading() {
+    Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
+}
+
+/** Songs / Albums / Artists as one connected button group. */
+@Composable
+private fun SectionButtons(selected: Section, onSelect: (Section) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        Section.entries.forEachIndexed { i, s ->
+            ToggleButton(
+                checked = s == selected,
+                onCheckedChange = { onSelect(s) },
+                modifier = Modifier.weight(1f),
+                shapes = when (i) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    Section.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                colors = ToggleButtonDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            ) {
+                Icon(painterResource(s.icon), null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(s.label, maxLines = 1)
+            }
+        }
+    }
+}
+
+private fun LazyListScope.nothingFound(q: String) = item {
+    Text(
+        "Nothing matches \"$q\"",
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(16.dp),
+    )
+}
+
+private fun LazyListScope.songList(songs: List<Song>, q: String) {
+    if (songs.isEmpty()) return nothingFound(q)
+    item {
+        PlayButtons(
+            onPlay = { PlayerController.play(songs) },
+            onShuffle = { PlayerController.play(songs, shuffled = true) },
+            modifier = Modifier.padding(vertical = 8.dp),
+        )
+    }
+    itemsIndexed(songs, key = { _, s -> s.id }) { i, song ->
+        SongRow(song, onClick = { PlayerController.play(songs, i) })
+    }
+}
+
+private fun LazyListScope.albumGrid(albums: List<Album>, q: String, open: (Page) -> Unit) {
+    if (albums.isEmpty()) return nothingFound(q)
+    // Two to a row.
+    items(albums.chunked(2), key = { row -> row.first().id }) { row ->
+        Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            row.forEach { album -> AlbumTile(album, Modifier.weight(1f)) { open(Page.OfAlbum(album.id)) } }
+            if (row.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+private fun LazyListScope.artistList(artists: List<Artist>, q: String, open: (Page) -> Unit) {
+    if (artists.isEmpty()) return nothingFound(q)
+    items(artists, key = { it.name }) { artist ->
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .smartTap(MaterialTheme.colorScheme.secondaryContainer)
+                .clickable { open(Page.OfArtist(artist.name)) }
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // The artist's newest cover, in a circle.
+            AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(52.dp), CircleShape)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(artist.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    countText(artist.albums.size, "album") + " · " + countText(artist.songs.size, "song"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+private fun countText(n: Int, word: String) = "$n $word" + if (n == 1) "" else "s"
+
+/** An album cover with its title and artist underneath. */
+@Composable
+fun AlbumTile(album: Album, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(20.dp))
+            .smartTap(MaterialTheme.colorScheme.secondaryContainer)
+            .clickable(onClick = onClick)
+            .padding(6.dp),
+    ) {
+        AlbumArt(album.artUri, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(16.dp), iconSize = 40.dp)
+        Spacer(Modifier.height(8.dp))
+        Text(album.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            album.artist,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Play and Shuffle, side by side. */
+@Composable
+fun PlayButtons(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(onClick = onPlay, modifier = Modifier.weight(1f).height(52.dp)) {
+            Icon(painterResource(R.drawable.ms_play_arrow_fill), null)
+            Spacer(Modifier.width(8.dp))
+            Text("Play")
+        }
+        FilledTonalButton(onClick = onShuffle, modifier = Modifier.weight(1f).height(52.dp)) {
+            Icon(painterResource(R.drawable.ms_shuffle), null)
+            Spacer(Modifier.width(8.dp))
+            Text("Shuffle")
+        }
+    }
+}
+
+@Composable
+private fun BackButton(onBack: () -> Unit) {
+    IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ms_arrow_back), "Back") }
+}
+
+@Composable
+private fun AlbumPage(album: Album, onBack: () -> Unit, onArtist: (String) -> Unit) {
+    val details = listOfNotNull(
+        album.year.takeIf { it > 0 }?.toString(),
+        countText(album.songs.size, "song"),
+        formatDuration(album.durationMs),
+    ).joinToString(" · ")
+    TabPage(album.title, album.artist, navigationIcon = { BackButton(onBack) }) {
+        item {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                AlbumArt(album.artUri, Modifier.fillMaxWidth(0.72f).aspectRatio(1f), RoundedCornerShape(28.dp), iconSize = 64.dp)
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    album.artist,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onArtist(album.artist) }.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+                Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                PlayButtons(
+                    onPlay = { PlayerController.play(album.songs) },
+                    onShuffle = { PlayerController.play(album.songs, shuffled = true) },
+                    modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+                )
+            }
+        }
+        itemsIndexed(album.songs, key = { _, s -> s.id }) { i, song ->
+            SongRow(
+                song,
+                onClick = { PlayerController.play(album.songs, i) },
+                showArt = false,
+                subtitle = song.artist,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ArtistPage(artist: Artist, onBack: () -> Unit, onAlbum: (Album) -> Unit) {
+    TabPage(
+        artist.name,
+        countText(artist.albums.size, "album") + " · " + countText(artist.songs.size, "song"),
+        navigationIcon = { BackButton(onBack) },
+    ) {
+        item {
+            PlayButtons(
+                onPlay = { PlayerController.play(artist.songs) },
+                onShuffle = { PlayerController.play(artist.songs, shuffled = true) },
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        }
+        item {
+            Text(
+                "Albums",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp),
+            )
+        }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(horizontal = 0.dp)) {
+                items(artist.albums, key = { it.id }) { album ->
+                    AlbumTile(album, Modifier.width(156.dp)) { onAlbum(album) }
+                }
+            }
+        }
+        item {
+            Text(
+                "Songs",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp),
+            )
+        }
+        itemsIndexed(artist.songs, key = { _, s -> s.id }) { i, song ->
+            SongRow(song, onClick = { PlayerController.play(artist.songs, i) }, subtitle = song.album)
+        }
+    }
+}

@@ -1,0 +1,470 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+
+package com.rigatoni534.pastaplayer.player
+
+import android.net.Uri
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.highlight.Highlight
+import com.rigatoni534.pastaplayer.R
+import com.rigatoni534.pastaplayer.music.AlbumArt
+import com.rigatoni534.pastaplayer.music.formatDuration
+import com.rigatoni534.pastaplayer.playback.PlayerController
+import com.rigatoni534.pastaplayer.ui.PredictiveBackPage
+import com.rigatoni534.pastaplayer.ui.glass.FilledIconButton
+import com.rigatoni534.pastaplayer.ui.glass.FilledTonalIconButton
+import com.rigatoni534.pastaplayer.ui.glass.IconButton
+import com.rigatoni534.pastaplayer.ui.glass.ModalBottomSheet
+import com.rigatoni534.pastaplayer.ui.glass.Slider
+import com.rigatoni534.pastaplayer.ui.glass.Surface
+import com.rigatoni534.pastaplayer.ui.glassOver
+import com.rigatoni534.pastaplayer.ui.smartTap
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+private val MediaItem.title: String get() = mediaMetadata.title?.toString() ?: "Untitled"
+private val MediaItem.artist: String get() = mediaMetadata.artist?.toString() ?: ""
+private val MediaItem.cover: Uri? get() = mediaMetadata.artworkUri
+
+/** Album id of a queue item, for opening its album page. */
+val MediaItem.albumId: Long?
+    get() = mediaMetadata.extras?.getLong(PlayerController.AlbumIdKey, -1L)?.takeIf { it >= 0 }
+
+/**
+ * Swipe sideways to change song: left for the next one, right for the one before. The content
+ * follows your finger and springs back.
+ */
+private fun Modifier.swipeToSkip(threshold: Dp): Modifier = this.then(
+    Modifier.pointerInput(Unit) {
+        val limit = threshold.toPx()
+        var dx = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { dx = 0f },
+            onDragEnd = {
+                when {
+                    dx < -limit -> PlayerController.next()
+                    dx > limit -> PlayerController.previous()
+                }
+            },
+        ) { change, amount ->
+            change.consume()
+            dx += amount
+        }
+    },
+)
+
+/**
+ * The bar over the tabs while something's on: cover, title, play/pause and next, with a thin
+ * line for how far into the song it is. Tap to open the player; swipe sideways to skip.
+ * In glass mode it floats as a capsule of glass over [backdrop].
+ */
+@Composable
+fun MiniPlayer(backdrop: Backdrop?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val item = PlayerController.current ?: return
+    val c = MaterialTheme.colorScheme
+    val shape = if (backdrop != null) CircleShape else RoundedCornerShape(20.dp)
+    val surface = if (backdrop != null) {
+        Modifier.glassOver(backdrop, shape, c.surfaceContainer, tintAlpha = 0.5f, blur = 8.dp, refraction = 18.dp, highlight = Highlight(alpha = 0.3f))
+    } else {
+        Modifier.background(c.surfaceContainerHigh, shape)
+    }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = if (backdrop != null) 18.dp else 10.dp, vertical = 6.dp)
+            .height(64.dp)
+            .then(surface)
+            .clip(shape)
+            .smartTap(c.secondaryContainer)
+            .clickable(onClick = onOpen)
+            .swipeToSkip(56.dp),
+    ) {
+        Row(
+            Modifier.fillMaxSize().padding(start = 10.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AnimatedContent(item.cover, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "miniCover") { uri ->
+                AlbumArt(uri, Modifier.size(44.dp), if (backdrop != null) CircleShape else RoundedCornerShape(12.dp), iconSize = 20.dp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (item.artist.isNotEmpty()) {
+                    Text(item.artist, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            IconButton(onClick = PlayerController::toggle) {
+                PlayPauseIcon(PlayerController.isPlaying, 26.dp)
+            }
+            IconButton(onClick = PlayerController::next) {
+                Icon(painterResource(R.drawable.ms_skip_next_fill), contentDescription = "Next song")
+            }
+        }
+        MiniProgress(Modifier.align(Alignment.BottomCenter).padding(horizontal = if (backdrop != null) 28.dp else 16.dp))
+    }
+}
+
+/** Kept apart so only this line redraws as the song plays. */
+@Composable
+private fun MiniProgress(modifier: Modifier) {
+    val position by PlayerController.rememberPosition()
+    val duration = PlayerController.duration
+    val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    Box(modifier.fillMaxWidth().height(2.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))) {
+        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+    }
+}
+
+@Composable
+private fun PlayPauseIcon(playing: Boolean, size: Dp) {
+    AnimatedContent(
+        playing,
+        transitionSpec = { (scaleIn(initialScale = 0.6f) + fadeIn()) togetherWith (scaleOut(targetScale = 0.6f) + fadeOut()) },
+        label = "playPause",
+    ) { on ->
+        Icon(
+            painterResource(if (on) R.drawable.ms_pause_fill else R.drawable.ms_play_arrow_fill),
+            contentDescription = if (on) "Pause" else "Play",
+            modifier = Modifier.size(size),
+        )
+    }
+}
+
+/**
+ * The full player: big cover, title, a seek bar and the controls, all coloured from the cover.
+ * Swipe the cover sideways to skip; swipe back (or tap the arrow) to close.
+ */
+@Composable
+fun NowPlayingScreen(onClose: () -> Unit, onOpenAlbum: (Long) -> Unit) {
+    val item = PlayerController.current
+    // Close by itself if the queue is cleared.
+    LaunchedEffect(item == null) { if (item == null) onClose() }
+    if (item == null) return
+    val scheme = rememberCoverScheme(item.cover)
+    MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, motionScheme = MaterialTheme.motionScheme) {
+        PredictiveBackPage(onBack = onClose) {
+            CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
+                NowPlayingContent(item, onClose, onOpenAlbum)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NowPlayingContent(item: MediaItem, onClose: () -> Unit, onOpenAlbum: (Long) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    var showQueue by remember { mutableStateOf(false) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            // A wash of the cover's colour from the top.
+            .background(Brush.verticalGradient(0f to c.primaryContainer.copy(alpha = 0.55f), 0.65f to Color.Transparent)),
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ms_keyboard_arrow_down), "Close player") }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Now playing", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                    val album = item.mediaMetadata.albumTitle?.toString()
+                    if (album != null) {
+                        Text(
+                            album,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(enabled = item.albumId != null) { item.albumId?.let(onOpenAlbum) }
+                                .padding(horizontal = 6.dp),
+                        )
+                    }
+                }
+                IconButton(onClick = { showQueue = true }) { Icon(painterResource(R.drawable.ms_queue_music), "Up next") }
+            }
+            Spacer(Modifier.weight(0.5f))
+            Cover(item)
+            Spacer(Modifier.weight(0.5f))
+            Text(
+                item.title,
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().basicMarquee(),
+            )
+            Text(
+                item.artist,
+                style = MaterialTheme.typography.titleMedium,
+                color = c.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Spacer(Modifier.height(20.dp))
+            SeekBar()
+            Spacer(Modifier.height(12.dp))
+            Controls()
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+    if (showQueue) QueueSheet(onDismiss = { showQueue = false })
+}
+
+/** The cover: full size while playing, a little smaller when paused. Swipe to skip. */
+@Composable
+private fun Cover(item: MediaItem) {
+    val playing = PlayerController.isPlaying
+    val scale by animateFloatAsState(if (playing) 1f else 0.86f, spring(dampingRatio = 0.55f, stiffness = 300f), label = "coverScale")
+    // Follows the finger while you swipe, then springs back.
+    val drag = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val limit = with(LocalDensity.current) { 90.dp.toPx() }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .widthIn(max = 420.dp)
+            .aspectRatio(1f)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                translationX = drag.value
+                rotationZ = drag.value / 60f
+                alpha = 1f - (abs(drag.value) / (limit * 4)).coerceAtMost(0.4f)
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        val dx = drag.value
+                        if (dx < -limit) PlayerController.next() else if (dx > limit) PlayerController.previous()
+                        scope.launch { drag.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 400f)) }
+                    },
+                    onDragCancel = { scope.launch { drag.animateTo(0f) } },
+                ) { change, amount ->
+                    change.consume()
+                    scope.launch { drag.snapTo(drag.value + amount * 0.8f) }
+                }
+            },
+    ) {
+        AnimatedContent(
+            item.cover,
+            transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.92f)) togetherWith fadeOut() },
+            label = "cover",
+        ) { uri ->
+            AlbumArt(uri, Modifier.fillMaxSize(), RoundedCornerShape(36.dp), iconSize = 96.dp)
+        }
+    }
+}
+
+@Composable
+private fun SeekBar() {
+    val position by PlayerController.rememberPosition()
+    val duration = PlayerController.duration.coerceAtLeast(1L)
+    // While dragging, the bar follows the finger; the song only jumps when you let go.
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val fraction = dragging ?: (position.toFloat() / duration).coerceIn(0f, 1f)
+    Column(Modifier.fillMaxWidth()) {
+        Slider(
+            value = fraction,
+            onValueChange = { dragging = it },
+            onValueChangeFinished = {
+                dragging?.let { PlayerController.seekTo((it * duration).toLong()) }
+                dragging = null
+            },
+        )
+        Row(Modifier.fillMaxWidth()) {
+            val style = MaterialTheme.typography.labelMedium
+            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+            Text(formatDuration((fraction * duration).toLong()), style = style, color = muted)
+            Spacer(Modifier.weight(1f))
+            Text(formatDuration(PlayerController.duration), style = style, color = muted)
+        }
+    }
+}
+
+@Composable
+private fun Controls() {
+    val playing = PlayerController.isPlaying
+    // Expressive play button: a circle while paused that squares off while playing.
+    val corner by animateDpAsState(if (playing) 28.dp else 48.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "playCorner")
+    val width by animateDpAsState(if (playing) 112.dp else 96.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "playWidth")
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ModeButton(R.drawable.ms_shuffle, "Shuffle", PlayerController.shuffle, PlayerController::toggleShuffle)
+        FilledTonalIconButton(onClick = PlayerController::previous, modifier = Modifier.size(60.dp)) {
+            Icon(painterResource(R.drawable.ms_skip_previous_fill), "Previous song", Modifier.size(30.dp))
+        }
+        FilledIconButton(
+            onClick = PlayerController::toggle,
+            modifier = Modifier.width(width).height(96.dp),
+            shape = RoundedCornerShape(corner),
+        ) {
+            PlayPauseIcon(playing, 44.dp)
+        }
+        FilledTonalIconButton(onClick = PlayerController::next, modifier = Modifier.size(60.dp)) {
+            Icon(painterResource(R.drawable.ms_skip_next_fill), "Next song", Modifier.size(30.dp))
+        }
+        val repeat = PlayerController.repeat
+        ModeButton(
+            if (repeat == Player.REPEAT_MODE_ONE) R.drawable.ms_repeat_one else R.drawable.ms_repeat,
+            when (repeat) {
+                Player.REPEAT_MODE_ONE -> "Repeating this song"
+                Player.REPEAT_MODE_ALL -> "Repeating all"
+                else -> "Repeat off"
+            },
+            repeat != Player.REPEAT_MODE_OFF,
+            PlayerController::cycleRepeat,
+        )
+    }
+}
+
+/** Shuffle or repeat: accent coloured with a dot under it when on. */
+@Composable
+private fun ModeButton(@DrawableRes icon: Int, label: String, on: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    IconButton(onClick = onClick) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(painterResource(icon), label, tint = if (on) c.primary else c.onSurfaceVariant)
+            Box(
+                Modifier
+                    .padding(top = 2.dp)
+                    .size(4.dp)
+                    .clip(CircleShape)
+                    .background(if (on) c.primary else Color.Transparent),
+            )
+        }
+    }
+}
+
+/** Up next: the whole queue in play order. Tap a song to jump to it, or take it out. */
+@Composable
+private fun QueueSheet(onDismiss: () -> Unit) {
+    val queue = PlayerController.queue
+    val currentIndex = PlayerController.currentIndex
+    val at = queue.indexOfFirst { it.index == currentIndex }.coerceAtLeast(0)
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = at)
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            "Up next",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
+        )
+        Text(
+            "${queue.size} songs" + if (PlayerController.shuffle) " · shuffled" else "",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
+        )
+        LazyColumn(state = list, modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+            items(queue, key = { "${it.index}:${it.item.mediaId}" }) { entry ->
+                val current = entry.index == currentIndex
+                QueueRow(entry.item, current, onClick = { PlayerController.skipTo(entry.index) }, onRemove = { PlayerController.remove(entry.index) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun QueueRow(item: MediaItem, current: Boolean, onClick: () -> Unit, onRemove: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = if (current) c.secondaryContainer else Color.Transparent,
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            AlbumArt(item.cover, Modifier.size(44.dp), RoundedCornerShape(10.dp), iconSize = 20.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    item.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (current) FontWeight.SemiBold else null,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(item.artist, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (current) {
+                Icon(painterResource(R.drawable.ms_music_note_fill), "Playing now", tint = c.primary, modifier = Modifier.padding(12.dp))
+            } else {
+                IconButton(onClick = onRemove) { Icon(painterResource(R.drawable.ms_close), "Remove from queue") }
+            }
+        }
+    }
+}
