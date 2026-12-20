@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.material3.MotionScheme
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -85,7 +86,7 @@ object SmartMotion {
      * The transition for a page change, or null to use the usual one. [forward] is true when
      * opening (growing out of what you tapped) and false when going back (shrinking into it).
      */
-    fun <S> AnimatedContentTransitionScope<S>.smartTransform(forward: Boolean): ContentTransform? {
+    fun <S> AnimatedContentTransitionScope<S>.smartTransform(forward: Boolean, motion: MotionScheme): ContentTransform? {
         val r = from ?: return null
         if (!enabled || window.width <= 0f) return null
         // Opening only right after a tap; going back shrinks into wherever the page came from.
@@ -96,12 +97,12 @@ object SmartMotion {
         )
         val small = (r.width / window.width).coerceIn(0.12f, 0.9f)
         return if (forward) {
-            (scaleIn(spring(dampingRatio = 0.8f, stiffness = 380f), initialScale = small, transformOrigin = origin) +
-                fadeIn(tween(220, delayMillis = 60)))
-                .togetherWith(fadeOut(tween(160)) + scaleOut(tween(300, easing = FastOutSlowInEasing), targetScale = 1.08f))
+            (scaleIn(motion.defaultSpatialSpec(), initialScale = small, transformOrigin = origin) +
+                fadeIn(motion.defaultEffectsSpec()))
+                .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.defaultSpatialSpec(), targetScale = 1.08f))
         } else {
-            (fadeIn(tween(220)) + scaleIn(tween(300, easing = FastOutSlowInEasing), initialScale = 1.06f))
-                .togetherWith(scaleOut(spring(dampingRatio = 0.9f, stiffness = 420f), targetScale = small, transformOrigin = origin) + fadeOut(tween(220)))
+            (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 1.06f))
+                .togetherWith(scaleOut(motion.fastSpatialSpec(), targetScale = small, transformOrigin = origin) + fadeOut(motion.fastEffectsSpec()))
         }
     }
 }

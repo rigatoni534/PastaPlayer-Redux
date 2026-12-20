@@ -1,0 +1,242 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
+package com.rigatoni534.pastaplayer.ui
+
+import androidx.compose.animation.ContentTransform
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.material3.toShape
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.sin
+
+/*
+ * Small pieces that give the whole app Material 3 Expressive motion. Everything here springs on the
+ * theme's MotionScheme, so Ultra and Ultra Max make it bouncier without any extra work.
+ */
+
+/** Squishes a little while pressed, then springs back. */
+@Composable
+fun Modifier.pressSquish(source: InteractionSource, pressedScale: Float = 0.96f): Modifier {
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (pressed) pressedScale else 1f,
+        MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "squish",
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/** A corner size that rounds further while pressed (the expressive "shape morph" on touch). */
+@Composable
+fun pressedCorner(source: InteractionSource, rest: Dp, pressed: Dp = rest * 1.6f): Dp {
+    val down by source.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        if (down) pressed else rest,
+        MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "pressedCorner",
+    )
+    return corner
+}
+
+/** Content swapping in place (covers, icons): the new one pops in as the old one fades. */
+fun expressiveSwap(motion: MotionScheme, from: Float = 0.8f): ContentTransform =
+    (scaleIn(motion.defaultSpatialSpec(), initialScale = from) + fadeIn(motion.defaultEffectsSpec()))
+        .togetherWith(scaleOut(motion.fastSpatialSpec(), targetScale = from) + fadeOut(motion.fastEffectsSpec()))
+
+/** A slow, endless turn in degrees while [spinning]; when paused it stops where it is. */
+@Composable
+fun rememberSpin(spinning: Boolean, periodMillis: Int = 16_000): Animatable<Float, AnimationVector1D> {
+    val angle = remember { Animatable(0f) }
+    LaunchedEffect(spinning) {
+        if (spinning) {
+            while (true) {
+                angle.animateTo(angle.value + 360f, tween(periodMillis, easing = LinearEasing))
+                angle.snapTo(angle.value % 360f)
+            }
+        }
+    }
+    return angle
+}
+
+/**
+ * The seek bar from Material 3 Expressive: the played part is a squiggle that ripples along while
+ * the song plays and flattens to a line when it's paused, with a tall rounded thumb. Drag or tap
+ * anywhere on it to move; [onSeek] is called when you let go.
+ */
+@Composable
+fun WavySeekBar(
+    fraction: Float,
+    playing: Boolean,
+    onDrag: (Float) -> Unit,
+    onSeek: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    active: Color = MaterialTheme.colorScheme.primary,
+    track: Color = MaterialTheme.colorScheme.secondaryContainer,
+) {
+    val motion = MaterialTheme.motionScheme
+    val amplitude by animateFloatAsState(if (playing) 1f else 0f, motion.slowSpatialSpec(), label = "waveHeight")
+    val phase by rememberInfiniteTransition(label = "wave").animateFloat(
+        0f,
+        1f,
+        infiniteRepeatable(tween(1600, easing = LinearEasing)),
+        label = "wavePhase",
+    )
+    val thumbWidth = remember { Animatable(4f) }
+    val scope = rememberCoroutineScope()
+    val drag by rememberUpdatedState(onDrag)
+    val seek by rememberUpdatedState(onSeek)
+    val latest by rememberUpdatedState(fraction)
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                setProgress { v -> seek(v.coerceIn(0f, 1f)); true }
+            }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        scope.launch { thumbWidth.animateTo(2f, motion.fastSpatialSpec()) }
+                        tryAwaitRelease()
+                        scope.launch { thumbWidth.animateTo(4f, motion.fastSpatialSpec()) }
+                    },
+                    onTap = { seek((it.x / size.width).coerceIn(0f, 1f)) },
+                )
+            }
+            .pointerInput(Unit) {
+                var at = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        at = (it.x / size.width).coerceIn(0f, 1f)
+                        drag(at)
+                        scope.launch { thumbWidth.animateTo(2f, motion.fastSpatialSpec()) }
+                    },
+                    onDragEnd = {
+                        seek(at)
+                        scope.launch { thumbWidth.animateTo(4f, motion.fastSpatialSpec()) }
+                    },
+                    onDragCancel = {
+                        drag(latest)
+                        scope.launch { thumbWidth.animateTo(4f, motion.fastSpatialSpec()) }
+                    },
+                ) { change, dx ->
+                    change.consume()
+                    at = (at + dx / size.width).coerceIn(0f, 1f)
+                    drag(at)
+                }
+            },
+    ) {
+        val stroke = 4.dp.toPx()
+        val mid = size.height / 2
+        val gap = 6.dp.toPx()
+        val thumbW = thumbWidth.value.dp.toPx()
+        val thumbH = 28.dp.toPx()
+        val x = (fraction.coerceIn(0f, 1f) * size.width).coerceIn(thumbW / 2, size.width - thumbW / 2)
+        val wave = 3.dp.toPx() * amplitude
+        val length = 36.dp.toPx()
+
+        // The rest of the song: a flat track, with a small dot at the end.
+        val restStart = x + thumbW / 2 + gap
+        if (restStart < size.width - stroke) {
+            drawLine(track, Offset(restStart, mid), Offset(size.width - stroke / 2, mid), stroke, StrokeCap.Round)
+        }
+        drawCircle(active, stroke / 2, Offset(size.width - stroke / 2, mid))
+
+        // The part already played: the squiggle.
+        val playedEnd = x - thumbW / 2 - gap
+        if (playedEnd > stroke / 2) {
+            val path = Path()
+            val step = 2.dp.toPx()
+            var px = stroke / 2
+            path.moveTo(px, mid + wave * sin(2 * PI * (px / length - phase)).toFloat())
+            while (px < playedEnd) {
+                px = minOf(px + step, playedEnd)
+                // Settles to the line near the thumb so it meets it cleanly.
+                val ease = ((playedEnd - px) / length).coerceIn(0f, 1f)
+                path.lineTo(px, mid + wave * ease * sin(2 * PI * (px / length - phase)).toFloat())
+            }
+            drawPath(path, active, style = Stroke(stroke, cap = StrokeCap.Round))
+        }
+
+        // The thumb: a tall pill.
+        drawRoundRect(
+            active,
+            topLeft = Offset(x - thumbW / 2, mid - thumbH / 2),
+            size = Size(thumbW, thumbH),
+            cornerRadius = CornerRadius(thumbW / 2, thumbW / 2),
+        )
+    }
+}
+
+/** List items that fade and spring into place when a list changes (switching sections, searching). */
+@Composable
+fun LazyItemScope.expressiveItem(): Modifier {
+    val motion = MaterialTheme.motionScheme
+    return Modifier.animateItem(
+        fadeInSpec = motion.defaultEffectsSpec(),
+        placementSpec = motion.defaultSpatialSpec(),
+        fadeOutSpec = motion.fastEffectsSpec(),
+    )
+}
+
+/** A Material shape picked from [key], so each artist (say) always gets the same one. */
+@Composable
+fun shapeFor(key: String): Shape {
+    val all = listOf(
+        MaterialShapes.Cookie9Sided, MaterialShapes.Sunny, MaterialShapes.Clover4Leaf, MaterialShapes.Cookie6Sided,
+        MaterialShapes.Pentagon, MaterialShapes.Gem, MaterialShapes.SoftBurst, MaterialShapes.Flower,
+    )
+    return all[(key.hashCode() and Int.MAX_VALUE) % all.size].toShape()
+}

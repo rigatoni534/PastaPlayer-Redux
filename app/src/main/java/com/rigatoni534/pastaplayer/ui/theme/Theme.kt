@@ -46,10 +46,13 @@ fun googleFontFamily(name: String): FontFamily {
 /**
  * Material 3 Expressive theme driven by the user's settings: Material You wallpaper colors or a
  * picked seed color (generated with the 2025 color spec), light/dark mode, and font family.
+ * With a [songSeed] (the main colour of the playing song's cover) the colours come from the song
+ * instead, in the user's palette style, and fade over as the songs change.
  */
 @Composable
 fun PastaPlayerTheme(
     settings: AppSettings = AppSettings(),
+    songSeed: Color? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -60,8 +63,16 @@ fun PastaPlayerTheme(
     }
     val useDynamic = settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val amoled = settings.amoled && dark
-    val colorScheme: ColorScheme = remember(useDynamic, dark, amoled, settings.seedColor, settings.colorStyle, settings.contrast, settings.ultraMax) {
-        val base = if (useDynamic && !settings.ultraMax) {
+    val targetScheme: ColorScheme = remember(useDynamic, dark, amoled, settings.seedColor, settings.colorStyle, settings.contrast, settings.ultraMax, songSeed) {
+        val base = if (songSeed != null) {
+            dynamicColorScheme(
+                seedColor = songSeed,
+                isDark = dark,
+                style = if (settings.ultraMax) PaletteStyle.Rainbow else settings.colorStyle.toPaletteStyle(),
+                contrastLevel = settings.contrast.toDouble(),
+                specVersion = ColorSpec.SpecVersion.SPEC_2025,
+            )
+        } else if (useDynamic && !settings.ultraMax) {
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } else {
             dynamicColorScheme(
@@ -74,6 +85,8 @@ fun PastaPlayerTheme(
         }
         if (amoled) base.pureBlack() else base
     }
+    // Song changes (and theme changes) fade from one set of colours to the next.
+    val colorScheme = com.materialkolor.ktx.animateColorScheme(targetScheme)
     val typography = remember(settings.fontName) {
         settings.fontName?.let { Typography(fontFamily = googleFontFamily(it)) } ?: Typography()
     }
@@ -126,7 +139,10 @@ private fun ColorScheme.pureBlack(): ColorScheme = copy(
  * out without glaring. Pair it with [onAccentCard].
  */
 val ColorScheme.accentCard: Color
-    get() = if (surface.luminance() < 0.5f) androidx.compose.ui.graphics.lerp(surfaceContainerHigh, tertiary, 0.14f) else tertiaryContainer
+    get() = if (isDarkScheme) androidx.compose.ui.graphics.lerp(surfaceContainerHigh, tertiary, 0.14f) else tertiaryContainer
 
 val ColorScheme.onAccentCard: Color
-    get() = if (surface.luminance() < 0.5f) onSurface else onTertiaryContainer
+    get() = if (isDarkScheme) onSurface else onTertiaryContainer
+
+/** Dark colours (judged by the text colour, since the surface can be see-through). */
+val ColorScheme.isDarkScheme: Boolean get() = onSurface.luminance() > 0.5f

@@ -3,17 +3,21 @@
 package com.rigatoni534.pastaplayer.player
 
 import android.net.Uri
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toShape
+import com.rigatoni534.pastaplayer.ui.WavySeekBar
+import com.rigatoni534.pastaplayer.ui.expressiveSwap
+import com.rigatoni534.pastaplayer.ui.pressSquish
+import com.rigatoni534.pastaplayer.ui.pressedCorner
+import com.rigatoni534.pastaplayer.ui.rememberSpin
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -81,7 +85,6 @@ import com.rigatoni534.pastaplayer.ui.glass.FilledIconButton
 import com.rigatoni534.pastaplayer.ui.glass.FilledTonalIconButton
 import com.rigatoni534.pastaplayer.ui.glass.IconButton
 import com.rigatoni534.pastaplayer.ui.glass.ModalBottomSheet
-import com.rigatoni534.pastaplayer.ui.glass.Slider
 import com.rigatoni534.pastaplayer.ui.glass.Surface
 import com.rigatoni534.pastaplayer.ui.glass.glassActive
 import com.rigatoni534.pastaplayer.ui.glassOver
@@ -130,7 +133,10 @@ private fun Modifier.swipeToSkip(threshold: Dp): Modifier = this.then(
 fun MiniPlayer(backdrop: Backdrop?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val item = PlayerController.current ?: return
     val c = MaterialTheme.colorScheme
-    val shape = if (backdrop != null) CircleShape else RoundedCornerShape(20.dp)
+    val press = remember { MutableInteractionSource() }
+    val shape = if (backdrop != null) CircleShape else RoundedCornerShape(pressedCorner(press, 20.dp, 32.dp))
+    val motion = MaterialTheme.motionScheme
+    val spin = rememberSpin(PlayerController.isPlaying)
     val surface = if (backdrop != null) {
         Modifier.glassOver(backdrop, shape, c.surfaceContainer, tintAlpha = 0.5f, blur = 8.dp, refraction = 18.dp, highlight = Highlight(alpha = 0.3f))
     } else {
@@ -141,18 +147,25 @@ fun MiniPlayer(backdrop: Backdrop?, onOpen: () -> Unit, modifier: Modifier = Mod
             .fillMaxWidth()
             .padding(horizontal = if (backdrop != null) 18.dp else 10.dp, vertical = 6.dp)
             .height(64.dp)
+            .pressSquish(press, 0.97f)
             .then(surface)
             .clip(shape)
             .smartTap(c.secondaryContainer)
-            .clickable(onClick = onOpen)
+            .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onOpen)
             .swipeToSkip(56.dp),
     ) {
         Row(
             Modifier.fillMaxSize().padding(start = 10.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AnimatedContent(item.cover, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "miniCover") { uri ->
-                AlbumArt(uri, Modifier.size(44.dp), if (backdrop != null) CircleShape else RoundedCornerShape(12.dp), iconSize = 20.dp)
+            // The cover turns slowly in a cookie while the song plays, like a record.
+            AnimatedContent(item.cover, transitionSpec = { expressiveSwap(motion, 0.6f) }, label = "miniCover") { uri ->
+                AlbumArt(
+                    uri,
+                    Modifier.size(46.dp).graphicsLayer { rotationZ = spin.value },
+                    MaterialShapes.Cookie9Sided.toShape(),
+                    iconSize = 20.dp,
+                )
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -185,9 +198,10 @@ private fun MiniProgress(modifier: Modifier) {
 
 @Composable
 private fun PlayPauseIcon(playing: Boolean, size: Dp) {
+    val motion = MaterialTheme.motionScheme
     AnimatedContent(
         playing,
-        transitionSpec = { (scaleIn(initialScale = 0.6f) + fadeIn()) togetherWith (scaleOut(targetScale = 0.6f) + fadeOut()) },
+        transitionSpec = { expressiveSwap(motion, 0.5f) },
         label = "playPause",
     ) { on ->
         Icon(
@@ -203,12 +217,13 @@ private fun PlayPauseIcon(playing: Boolean, size: Dp) {
  * Swipe the cover sideways to skip; swipe back (or tap the arrow) to close.
  */
 @Composable
-fun NowPlayingScreen(onClose: () -> Unit, onOpenAlbum: (Long) -> Unit) {
+fun NowPlayingScreen(onClose: () -> Unit, onOpenAlbum: (Long) -> Unit, coverColors: Boolean = true) {
     val item = PlayerController.current
     // Close by itself if the queue is cleared.
     LaunchedEffect(item == null) { if (item == null) onClose() }
     if (item == null) return
-    val scheme = rememberCoverScheme(item.cover)
+    // When the whole app already follows the song's colours, the player just uses the theme.
+    val scheme = rememberCoverScheme(if (coverColors) item.cover else null)
     MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, motionScheme = MaterialTheme.motionScheme) {
         PredictiveBackPage(onBack = onClose) {
             CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
@@ -298,7 +313,10 @@ private fun NowPlayingContent(item: MediaItem, onClose: () -> Unit, onOpenAlbum:
 @Composable
 private fun Cover(item: MediaItem) {
     val playing = PlayerController.isPlaying
-    val scale by animateFloatAsState(if (playing) 1f else 0.86f, spring(dampingRatio = 0.55f, stiffness = 300f), label = "coverScale")
+    val motion = MaterialTheme.motionScheme
+    // Paused, the cover steps back and its corners round off; playing, it springs forward.
+    val scale by animateFloatAsState(if (playing) 1f else 0.86f, motion.slowSpatialSpec(), label = "coverScale")
+    val corner by animateDpAsState(if (playing) 36.dp else 72.dp, motion.slowSpatialSpec(), label = "coverCorner")
     // Follows the finger while you swipe, then springs back.
     val drag = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -320,9 +338,9 @@ private fun Cover(item: MediaItem) {
                     onDragEnd = {
                         val dx = drag.value
                         if (dx < -limit) PlayerController.next() else if (dx > limit) PlayerController.previous()
-                        scope.launch { drag.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 400f)) }
+                        scope.launch { drag.animateTo(0f, motion.defaultSpatialSpec()) }
                     },
-                    onDragCancel = { scope.launch { drag.animateTo(0f) } },
+                    onDragCancel = { scope.launch { drag.animateTo(0f, motion.defaultSpatialSpec()) } },
                 ) { change, amount ->
                     change.consume()
                     scope.launch { drag.snapTo(drag.value + amount * 0.8f) }
@@ -331,10 +349,10 @@ private fun Cover(item: MediaItem) {
     ) {
         AnimatedContent(
             item.cover,
-            transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.92f)) togetherWith fadeOut() },
+            transitionSpec = { expressiveSwap(motion, 0.85f) },
             label = "cover",
         ) { uri ->
-            AlbumArt(uri, Modifier.fillMaxSize(), RoundedCornerShape(36.dp), iconSize = 96.dp)
+            AlbumArt(uri, Modifier.fillMaxSize(), RoundedCornerShape(corner), iconSize = 96.dp)
         }
     }
 }
@@ -347,11 +365,12 @@ private fun SeekBar() {
     var dragging by remember { mutableStateOf<Float?>(null) }
     val fraction = dragging ?: (position.toFloat() / duration).coerceIn(0f, 1f)
     Column(Modifier.fillMaxWidth()) {
-        Slider(
-            value = fraction,
-            onValueChange = { dragging = it },
-            onValueChangeFinished = {
-                dragging?.let { PlayerController.seekTo((it * duration).toLong()) }
+        WavySeekBar(
+            fraction = fraction,
+            playing = PlayerController.isPlaying && dragging == null,
+            onDrag = { dragging = it },
+            onSeek = {
+                PlayerController.seekTo((it * duration).toLong())
                 dragging = null
             },
         )
@@ -382,10 +401,12 @@ private fun Controls() = BoxWithConstraints(Modifier.fillMaxWidth()) {
         FilledTonalIconButton(onClick = PlayerController::previous, modifier = Modifier.size(60.dp * k)) {
             Icon(painterResource(R.drawable.ms_skip_previous_fill), "Previous song", Modifier.size(30.dp * k))
         }
+        val press = remember { MutableInteractionSource() }
         FilledIconButton(
             onClick = PlayerController::toggle,
-            modifier = Modifier.width(width).height(96.dp * k),
+            modifier = Modifier.width(width).height(96.dp * k).pressSquish(press, 0.92f),
             shape = RoundedCornerShape(corner),
+            interactionSource = press,
         ) {
             PlayPauseIcon(playing, 44.dp * k)
         }
@@ -410,15 +431,22 @@ private fun Controls() = BoxWithConstraints(Modifier.fillMaxWidth()) {
 @Composable
 private fun ModeButton(@DrawableRes icon: Int, label: String, on: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    val dot by animateFloatAsState(if (on) 1f else 0f, motion.fastSpatialSpec(), label = "modeDot")
+    val tint by animateColorAsState(if (on) c.primary else c.onSurfaceVariant, motion.defaultEffectsSpec(), label = "modeTint")
     IconButton(onClick = onClick) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(painterResource(icon), label, tint = if (on) c.primary else c.onSurfaceVariant)
+            Icon(painterResource(icon), label, tint = tint)
             Box(
                 Modifier
                     .padding(top = 2.dp)
                     .size(4.dp)
+                    .graphicsLayer {
+                        scaleX = dot
+                        scaleY = dot
+                    }
                     .clip(CircleShape)
-                    .background(if (on) c.primary else Color.Transparent),
+                    .background(c.primary),
             )
         }
     }

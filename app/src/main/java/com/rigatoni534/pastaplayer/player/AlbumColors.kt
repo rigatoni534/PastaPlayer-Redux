@@ -24,6 +24,7 @@ import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.ktx.animateColorScheme
 import com.materialkolor.ktx.themeColorOrNull
 import com.rigatoni534.pastaplayer.ui.LocalGlassBase
+import com.rigatoni534.pastaplayer.ui.LocalSolidSurface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
@@ -45,6 +46,16 @@ private object CoverColors {
     }
 }
 
+/** The main colour of [cover], once it's worked out (null until then, or if there's no cover). */
+@Composable
+fun rememberCoverSeed(cover: Uri?): Color? {
+    val context = LocalContext.current
+    val seed by produceState<Color?>(null, cover) {
+        value = cover?.let { runCatching { CoverColors.of(context, it) }.getOrNull() }
+    }
+    return seed
+}
+
 /**
  * The app's colours, re-made from the main colour of [cover] (as Material You does from a
  * wallpaper), so the player matches the album. Light or dark, pure black and liquid glass stay
@@ -55,14 +66,13 @@ fun rememberCoverScheme(cover: Uri?): ColorScheme {
     val base = MaterialTheme.colorScheme
     val glassBase = LocalGlassBase.current
     val glass = glassBase != Color.Transparent
-    val floor = if (glass) glassBase else base.surface
+    // The real surface colour (the theme's own may be see-through over a song backdrop).
+    val floor = LocalSolidSurface.current.takeIf { it != Color.Unspecified } ?: if (glass) glassBase else base.surface
+    val see = base.surface == Color.Transparent
     val dark = floor.luminance() < 0.5f
     val amoled = floor == Color.Black
-    val context = LocalContext.current
-    val seed by produceState<Color?>(null, cover) {
-        value = cover?.let { runCatching { CoverColors.of(context, it) }.getOrNull() }
-    }
-    val scheme = remember(seed, dark, amoled, glass, base) {
+    val seed = rememberCoverSeed(cover)
+    val scheme = remember(seed, dark, amoled, glass, see, base) {
         val s = seed ?: return@remember base
         val made = dynamicColorScheme(
             seedColor = s,
@@ -72,7 +82,7 @@ fun rememberCoverScheme(cover: Uri?): ColorScheme {
         )
         when {
             // Glass shows the wallpaper through see-through surfaces; keep them clear.
-            glass -> made.copy(surface = Color.Transparent, background = Color.Transparent)
+            glass || see -> made.copy(surface = Color.Transparent, background = Color.Transparent)
             amoled -> made.copy(
                 surface = base.surface, background = base.background,
                 surfaceContainerLowest = base.surfaceContainerLowest, surfaceContainerLow = base.surfaceContainerLow,

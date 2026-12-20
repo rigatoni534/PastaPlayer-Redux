@@ -132,7 +132,7 @@ fun LiquidGlassRoot(enabled: Boolean, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().layerBackdrop(appLayer)) {
-            Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(scheme.surface).glassWallpaper())
+            Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(scheme.surface).songBackdrop().glassWallpaper())
             MaterialTheme(
                 colorScheme = scheme.copy(background = Color.Transparent, surface = Color.Transparent),
                 motionScheme = MaterialTheme.motionScheme,
@@ -195,6 +195,9 @@ fun Modifier.glassWallpaper(): Modifier {
     if (!GlassLook.style.shapes) return this
     val c = MaterialTheme.colorScheme
     val palette = listOf(c.primaryContainer, c.tertiaryContainer, c.secondaryContainer, c.primary, c.tertiary)
+    // Over a song's backdrop the shapes step back, so the cover shows through.
+    val song = LocalSongBackdrop.current?.showing == true
+    val strength by animateFloatAsState(if (song) 0.22f else 0.8f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "wallpaper")
     return drawWithCache {
         val u = minOf(size.width, size.height)
         val paths = WallpaperSpots.map { spot ->
@@ -208,7 +211,7 @@ fun Modifier.glassWallpaper(): Modifier {
                 val px = spot.size * u
                 translate(spot.x * size.width - px / 2, spot.y * size.height - px / 2) {
                     rotate(spot.rot, pivot = Offset(px / 2, px / 2)) {
-                        drawPath(paths[i], palette[spot.color].copy(alpha = 0.8f))
+                        drawPath(paths[i], palette[spot.color].copy(alpha = strength))
                     }
                 }
             }
@@ -385,8 +388,9 @@ fun GlassTabBar(
                     .fillMaxHeight()
                     .padding(5.dp)
                     .glassOver(
-                        backdrop, CircleShape, colors.onSurface,
-                        tintAlpha = 0.14f * (1f - lift * 0.6f), blur = 2.dp * (1f - lift), refraction = 12.dp + 10.dp * lift,
+                        // Tinted with primary container, so the picked tab (in primary) always stands out.
+                        backdrop, CircleShape, colors.primaryContainer,
+                        tintAlpha = 0.88f * (1f - lift * 0.5f), blur = 2.dp * (1f - lift), refraction = 12.dp + 10.dp * lift,
                         highlight = if (lift > 0.05f) Highlight(alpha = 0.5f * lift) else null,
                         layerBlock = {
                             scaleX = sx

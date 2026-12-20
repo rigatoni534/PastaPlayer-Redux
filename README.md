@@ -6,7 +6,7 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 0.2.1** (early preview). This is the `main` branch, the stable version of PastaPlayer.
+**Current version: 0.3.0 Expressive** (early preview). This is the `main` branch, the stable version of PastaPlayer.
 New features are tried out first in [PastaPlayer Experimental](https://github.com/rigatoni534/PastaPlayer-Redux/tree/experimental),
 on the `experimental` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
@@ -18,7 +18,10 @@ on the `experimental` branch. The website lives on the [`pages`](https://github.
 - **Playback** (Media3): plays in the background with notification, lock-screen and headphone controls;
   pauses when headphones are unplugged. Shuffle, repeat all / one, Play next and Add to queue.
 - **Mini player and full player**: a mini player over the tabs (swipe to skip) and a full player coloured from
-  the album cover, with a seek bar and an Up next queue.
+  the album cover, with a wavy seek bar and an Up next queue.
+- **Follows your song**: the whole app's background is the playing song's album cover, blurred to fill the
+  screen, or a gradient made from its colors (or off). The app's colors come from the cover too and change
+  smoothly with the song. Both are in Settings → Song background.
 - **More** is still empty.
 - **Look & feel** (from Pastaboard): light, dark or system; 24 one-tap themes; Material You wallpaper colors;
   a custom color with palette styles and contrast levels; pure black for OLED screens; any Google Font.
@@ -26,8 +29,9 @@ on the `experimental` branch. The website lives on the [`pages`](https://github.
   behind it, with a floating glass tab bar. Song lists, album tiles and the player's controls are glass too.
   Clarity, blur, refraction and rainbow edges can be tuned, and the shapes behind the glass can be hidden.
   Bending needs Android 13; blur needs Android 12.
-- **Expressive**: Ultra Expressive (bouncier motion, bolder type), the secret ULTRAEXPRESSIVE (toggle it five
-  times quickly), and Smart Expressive (animations grow out of what you tapped).
+- **Expressive**: every animation runs on Material 3 Expressive springs; rows, tiles and buttons squish and
+  change shape when pressed. Ultra Expressive (bouncier motion, bolder type), the secret ULTRAEXPRESSIVE
+  (toggle it five times quickly), and Smart Expressive (animations grow out of what you tapped).
 - **Snow** (December 1 – February 1): flakes follow your phone's tilt, pile up along the bottom, and fly when
   you shake it. The pile can be kept between visits.
 - **In-app updates**: PastaPlayer checks the website for a newer version every time it opens, and GitHub

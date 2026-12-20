@@ -75,7 +75,6 @@ fun <T> PredictiveBackHost(
     }
     LaunchedEffect(current) { skipTransition = false }
 
-    val surface = MaterialTheme.colorScheme.surface
     val revealing = gesturing && enabled
     Box(modifier) {
         if (revealing) {
@@ -89,7 +88,7 @@ fun <T> PredictiveBackHost(
                         scaleX = s
                         scaleY = s
                     }
-                    .background(surface),
+                    .pageFloor(),
             ) { content(backTarget) }
             Box(
                 Modifier
@@ -115,7 +114,7 @@ fun <T> PredictiveBackHost(
                     clip = true
                     shadowElevation = 16.dp.toPx() * p
                 }
-                .then(if (revealing) Modifier.background(surface) else Modifier),
+                .then(if (revealing) Modifier.pageFloor() else Modifier),
         ) {
             AnimatedContent(
                 targetState = current,
@@ -168,8 +167,8 @@ fun PredictiveBackPage(
         }
     }
 
-    // Glass mode makes the theme's surface see-through; a page on top still needs a solid floor.
-    val surface = LocalGlassBase.current.takeIf { it != Color.Transparent } ?: MaterialTheme.colorScheme.surface
+    // Glass mode (and the song backdrop) make the theme's surface see-through; a page on top
+    // still needs a solid floor, with the backdrop and wallpaper lined up with the app's own.
     Box(
         modifier
             .fillMaxSize()
@@ -187,7 +186,6 @@ fun PredictiveBackPage(
                 clip = true
                 shadowElevation = 16.dp.toPx() * p
             }
-            .background(surface)
-            .then(if (LocalGlassBase.current != Color.Transparent) Modifier.glassWallpaper() else Modifier),
+            .pageFloor(),
     ) { content() }
 }

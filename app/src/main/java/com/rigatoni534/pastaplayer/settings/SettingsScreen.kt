@@ -22,6 +22,10 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ToggleButtonDefaults
+import com.rigatoni534.pastaplayer.settings.SongBackground
+import com.rigatoni534.pastaplayer.ui.glass.ToggleButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -94,6 +98,7 @@ private enum class SettingsPage(
     @param:DrawableRes val icon: Int,
 ) {
     Look("Look & feel", "Themes, colors, font", R.drawable.ms_palette),
+    Song("Song background", "The app follows the song that's playing", R.drawable.ms_album),
     Glass("Liquid glass", "See-through glass that bends what's behind it", R.drawable.ms_water_drop),
     Expressive("Expressive", "Ultra Expressive and Smart Expressive", R.drawable.ms_auto_awesome),
     Snow("Snow", "Seasonal snowfall over the app", R.drawable.ms_ac_unit),
@@ -102,6 +107,7 @@ private enum class SettingsPage(
 /** Each category gets its own Material shape. */
 private fun SettingsPage.shape(): RoundedPolygon = when (this) {
     SettingsPage.Look -> MaterialShapes.Cookie9Sided
+    SettingsPage.Song -> MaterialShapes.Sunny
     SettingsPage.Glass -> MaterialShapes.Clover4Leaf
     SettingsPage.Expressive -> MaterialShapes.SoftBurst
     SettingsPage.Snow -> MaterialShapes.Flower
@@ -126,7 +132,7 @@ fun SettingsScreen(settings: AppSettings, onChange: SettingsChange) {
         label = "settingsPage",
         transitionSpec = {
             val forward = targetState != null
-            with(SmartMotion) { smartTransform(forward) } ?: (slideInHorizontally(motion.defaultSpatialSpec()) { if (forward) it / 3 else -it / 3 } + fadeIn(motion.defaultEffectsSpec()))
+            with(SmartMotion) { smartTransform(forward, motion) } ?: (slideInHorizontally(motion.defaultSpatialSpec()) { if (forward) it / 3 else -it / 3 } + fadeIn(motion.defaultEffectsSpec()))
                 .togetherWith(slideOutHorizontally(motion.fastSpatialSpec()) { if (forward) -it / 4 else it / 4 } + fadeOut(motion.fastEffectsSpec()))
         },
     ) { p ->
@@ -139,6 +145,7 @@ fun SettingsScreen(settings: AppSettings, onChange: SettingsChange) {
             SettingsPageScaffold(p.title, onBack = { pageName = null }) {
                 when (p) {
                     SettingsPage.Look -> lookPage(settings, onChange)
+                    SettingsPage.Song -> songPage(settings, onChange)
                     SettingsPage.Glass -> glassPage(settings, onChange)
                     SettingsPage.Expressive -> expressivePage(settings, onChange)
                     SettingsPage.Snow -> snowPage(settings, onChange)
@@ -303,6 +310,53 @@ private fun LazyListScope.lookPage(settings: AppSettings, onChange: SettingsChan
     }
     item { SectionHeader("Text") }
     item { FontItem(settings, onChange, GroupPosition.Single) }
+}
+
+private fun LazyListScope.songPage(settings: AppSettings, onChange: SettingsChange) {
+    item {
+        Group(GroupPosition.First) {
+            SettingTitle(R.drawable.ms_album, "Background")
+            SettingSubtitle("Behind the whole app while a song plays")
+            Spacer(Modifier.height(14.dp))
+            SongBackgroundButtons(settings.songBackground) { v -> onChange { it.copy(songBackground = v) } }
+        }
+    }
+    item {
+        SliderRow(GroupPosition.Middle, settings.songBackground != SongBackground.Off, R.drawable.ms_visibility, "Strength",
+            settings.songBackgroundStrength, 0f..1f,
+            { when { it < 0.25f -> "Subtle"; it < 0.6f -> "Balanced"; it < 0.85f -> "Bold"; else -> "Vivid" } }) { v -> onChange { it.copy(songBackgroundStrength = v) } }
+    }
+    item {
+        ToggleRow(GroupPosition.Last, true, R.drawable.ms_palette, "Song colors",
+            "The whole app takes its colors from the album cover, in your palette style. Off: only the player does.",
+            settings.songColors) { v -> onChange { it.copy(songColors = v) } }
+    }
+}
+
+/** Album art / Gradient / Off, as one connected button group. */
+@Composable
+private fun SongBackgroundButtons(selected: SongBackground, onSelect: (SongBackground) -> Unit) {
+    val options = SongBackground.entries
+    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        options.forEachIndexed { i, option ->
+            ToggleButton(
+                checked = option == selected,
+                onCheckedChange = { onSelect(option) },
+                modifier = Modifier.weight(1f),
+                shapes = when (i) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                colors = ToggleButtonDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            ) {
+                Text(option.label, maxLines = 1)
+            }
+        }
+    }
 }
 
 private fun LazyListScope.glassPage(settings: AppSettings, onChange: SettingsChange) {

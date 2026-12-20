@@ -1,5 +1,9 @@
 package com.rigatoni534.pastaplayer.music
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.rigatoni534.pastaplayer.ui.pressSquish
+import com.rigatoni534.pastaplayer.ui.pressedCorner
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -160,15 +164,18 @@ fun ListRow(
     content: @Composable RowScope.() -> Unit,
 ) {
     val glass = glassActive()
-    val shape = if (glass) groupedShape(index, count) else RoundedCornerShape(16.dp)
+    val press = remember { MutableInteractionSource() }
+    // Expressive: a pressed row squishes a little and its corners round off.
+    val shape = if (glass) groupedShape(index, count, small = pressedCorner(press, 6.dp, 20.dp)) else RoundedCornerShape(pressedCorner(press, 16.dp, 28.dp))
     Row(
         modifier
             .fillMaxWidth()
             .then(if (glass) Modifier.padding(vertical = 1.dp) else Modifier)
+            .pressSquish(press, 0.97f)
             .glassPane(shape)
             .clip(shape)
             .smartTap(MaterialTheme.colorScheme.secondaryContainer)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onClick)
             .padding(horizontal = if (glass) 12.dp else 8.dp, vertical = if (glass) 8.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,

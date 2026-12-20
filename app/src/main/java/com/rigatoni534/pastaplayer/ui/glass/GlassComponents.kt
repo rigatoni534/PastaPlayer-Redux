@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.ui.glass
 
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.imePadding
@@ -225,8 +226,8 @@ fun Button(
     content: @Composable RowScope.() -> Unit,
 ) {
     if (!glassActive()) {
-        if (shapes != null) M3Button(onClick = onClick, shapes = shapes, modifier = modifier, enabled = enabled, contentPadding = contentPadding, content = content)
-        else M3Button(onClick = onClick, modifier = modifier, enabled = enabled, contentPadding = contentPadding, content = content)
+        // Expressive: the corners morph when pressed.
+        M3Button(onClick = onClick, shapes = shapes ?: ButtonDefaults.shapes(), modifier = modifier, enabled = enabled, contentPadding = contentPadding, content = content)
         return
     }
     val c = MaterialTheme.colorScheme
@@ -236,7 +237,7 @@ fun Button(
 @Composable
 fun FilledTonalButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
     if (!glassActive()) {
-        M3FilledTonalButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+        M3FilledTonalButton(onClick = onClick, shapes = ButtonDefaults.shapes(), modifier = modifier, enabled = enabled, content = content)
         return
     }
     val c = MaterialTheme.colorScheme
@@ -282,17 +283,24 @@ private fun GlassIconButtonBase(onClick: () -> Unit, modifier: Modifier, enabled
 @Composable
 fun IconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
     if (!glassActive()) {
-        M3IconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+        M3IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes(), modifier = modifier, enabled = enabled, content = content)
         return
     }
     GlassIconButtonBase(onClick, modifier, enabled, MaterialTheme.colorScheme.onSurface, 0.1f, LocalContentColor.current, content)
 }
 
 @Composable
-fun FilledIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, shape: Shape? = null, content: @Composable () -> Unit) {
+fun FilledIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape? = null,
+    interactionSource: MutableInteractionSource? = null,
+    content: @Composable () -> Unit,
+) {
     if (!glassActive()) {
-        if (shape != null) M3FilledIconButton(onClick = onClick, modifier = modifier, enabled = enabled, shape = shape, content = content)
-        else M3FilledIconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+        if (shape != null) M3FilledIconButton(onClick = onClick, modifier = modifier, enabled = enabled, shape = shape, interactionSource = interactionSource, content = content)
+        else M3FilledIconButton(onClick = onClick, shapes = IconButtonDefaults.shapes(), modifier = modifier, enabled = enabled, interactionSource = interactionSource, content = content)
         return
     }
     val c = MaterialTheme.colorScheme
@@ -302,7 +310,7 @@ fun FilledIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled
 @Composable
 fun FilledTonalIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
     if (!glassActive()) {
-        M3FilledTonalIconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+        M3FilledTonalIconButton(onClick = onClick, shapes = IconButtonDefaults.shapes(), modifier = modifier, enabled = enabled, content = content)
         return
     }
     val c = MaterialTheme.colorScheme

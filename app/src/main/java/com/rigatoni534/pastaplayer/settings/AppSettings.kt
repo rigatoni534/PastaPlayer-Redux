@@ -16,6 +16,15 @@ import kotlinx.coroutines.flow.map
 
 enum class ThemeMode { System, Light, Dark }
 
+/** What's behind the whole app while a song plays. */
+enum class SongBackground(val label: String) {
+    /** The cover, blurred and stretched to fill the screen. */
+    Cover("Album art"),
+    /** A soft gradient of the cover's colours, laid out like the cover. */
+    Gradient("Gradient"),
+    Off("Off"),
+}
+
 /** Subset of MaterialKolor palette styles. The names mirror [com.materialkolor.PaletteStyle]. */
 enum class ColorStyle(val label: String) {
     Expressive("Expressive"),
@@ -59,8 +68,9 @@ val ThemePresets = listOf(
 )
 
 /**
- * The app's settings: Material 3 Expressive theming, liquid glass and seasonal snow. These are
- * the same settings (and stored under the same names) as Pastaboard's, minus the keyboard ones.
+ * The app's settings: Material 3 Expressive theming, liquid glass, the song background and
+ * seasonal snow. The theme, glass and snow ones are the same (and stored under the same names)
+ * as Pastaboard's, minus the keyboard ones.
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.System,
@@ -91,6 +101,12 @@ data class AppSettings(
     val glassRainbow: Boolean = false,
     /** The scatter of Material shapes behind the glass (off: a plain background). */
     val glassShapes: Boolean = true,
+    /** The background of the whole app follows the song that's playing. */
+    val songBackground: SongBackground = SongBackground.Cover,
+    /** How strongly the song background shows through (0 = faint, 1 = bold). */
+    val songBackgroundStrength: Float = 0.5f,
+    /** The whole app takes its colours from the cover of the song that's playing. */
+    val songColors: Boolean = true,
     /** Snow falls over the app (only in season, Dec 1 – Feb 1). */
     val snowfall: Boolean = false,
     /** Snow piles up at the bottom of the screen. */
@@ -143,6 +159,9 @@ object SettingsRepository {
     private val GLASS_BEND = floatPreferencesKey("glass_bend")
     private val GLASS_RAINBOW = booleanPreferencesKey("glass_rainbow")
     private val GLASS_SHAPES = booleanPreferencesKey("glass_shapes")
+    private val SONG_BACKGROUND = stringPreferencesKey("song_background")
+    private val SONG_BACKGROUND_STRENGTH = floatPreferencesKey("song_background_strength")
+    private val SONG_COLORS = booleanPreferencesKey("song_colors")
     private val SNOWFALL = booleanPreferencesKey("snowfall")
     private val SNOW_PILE = booleanPreferencesKey("snow_pile")
     private val SNOW_KEEP = booleanPreferencesKey("snow_keep")
@@ -169,6 +188,9 @@ object SettingsRepository {
             glassBend = p[GLASS_BEND] ?: d.glassBend,
             glassRainbow = p[GLASS_RAINBOW] ?: d.glassRainbow,
             glassShapes = p[GLASS_SHAPES] ?: d.glassShapes,
+            songBackground = p[SONG_BACKGROUND]?.let { runCatching { SongBackground.valueOf(it) }.getOrNull() } ?: d.songBackground,
+            songBackgroundStrength = p[SONG_BACKGROUND_STRENGTH] ?: d.songBackgroundStrength,
+            songColors = p[SONG_COLORS] ?: d.songColors,
             snowfall = p[SNOWFALL] ?: d.snowfall,
             snowPile = p[SNOW_PILE] ?: d.snowPile,
             snowKeep = p[SNOW_KEEP] ?: d.snowKeep,
@@ -202,6 +224,9 @@ object SettingsRepository {
             p[GLASS_BEND] = new.glassBend
             p[GLASS_RAINBOW] = new.glassRainbow
             p[GLASS_SHAPES] = new.glassShapes
+            p[SONG_BACKGROUND] = new.songBackground.name
+            p[SONG_BACKGROUND_STRENGTH] = new.songBackgroundStrength
+            p[SONG_COLORS] = new.songColors
             p[SNOWFALL] = new.snowfall
             p[SNOW_PILE] = new.snowPile
             p[SNOW_KEEP] = new.snowKeep

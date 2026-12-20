@@ -2,6 +2,13 @@
 
 package com.rigatoni534.pastaplayer.home
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
+import com.rigatoni534.pastaplayer.ui.pressSquish
+import com.rigatoni534.pastaplayer.ui.pressedCorner
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,7 +95,7 @@ private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_
 private fun Heading(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.titleLarge,
+        style = MaterialTheme.typography.titleLargeEmphasized,
         modifier = Modifier.padding(start = 8.dp, top = 24.dp, bottom = 8.dp),
     )
 }
@@ -104,10 +111,15 @@ private fun AlbumRow(albums: List<Album>, onOpen: (Album) -> Unit) {
 @Composable
 private fun ShuffleAllCard(count: Int, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    // The shuffle cookie spins a little further each time you press the card.
+    val turn by animateFloatAsState(if (pressed) 45f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "shuffleTurn")
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(32.dp),
+        modifier = Modifier.fillMaxWidth().pressSquish(press, 0.97f),
+        shape = RoundedCornerShape(pressedCorner(press, 32.dp, 48.dp)),
+        interactionSource = press,
         color = c.accentCard,
         contentColor = c.onAccentCard,
     ) {
@@ -117,7 +129,7 @@ private fun ShuffleAllCard(count: Int, onClick: () -> Unit) {
                 Spacer(Modifier.size(4.dp))
                 Text("$count songs, in a random order", style = MaterialTheme.typography.bodyMedium)
             }
-            Surface(Modifier.size(64.dp), shape = MaterialShapes.Cookie9Sided.toShape(), color = c.primary, contentColor = c.onPrimary) {
+            Surface(Modifier.size(64.dp).graphicsLayer { rotationZ = turn }, shape = MaterialShapes.Cookie9Sided.toShape(), color = c.primary, contentColor = c.onPrimary) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(painterResource(R.drawable.ms_shuffle), contentDescription = null, modifier = Modifier.size(30.dp))
                 }

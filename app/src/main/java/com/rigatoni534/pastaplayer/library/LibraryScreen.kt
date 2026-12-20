@@ -2,6 +2,12 @@
 
 package com.rigatoni534.pastaplayer.library
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.rigatoni534.pastaplayer.ui.pressSquish
+import com.rigatoni534.pastaplayer.ui.expressiveItem
+import com.rigatoni534.pastaplayer.ui.shapeFor
+import com.rigatoni534.pastaplayer.ui.pressedCorner
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,7 +32,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -38,6 +43,7 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -246,23 +252,23 @@ private fun LazyListScope.nothingFound(q: String) = item {
 
 private fun LazyListScope.songList(songs: List<Song>, q: String) {
     if (songs.isEmpty()) return nothingFound(q)
-    item {
+    item(key = "songButtons") {
         PlayButtons(
             onPlay = { PlayerController.play(songs) },
             onShuffle = { PlayerController.play(songs, shuffled = true) },
             modifier = Modifier.padding(vertical = 8.dp),
         )
     }
-    itemsIndexed(songs, key = { _, s -> s.id }) { i, song ->
-        SongRow(song, onClick = { PlayerController.play(songs, i) }, index = i, count = songs.size)
+    itemsIndexed(songs, key = { _, s -> "song:${s.id}" }) { i, song ->
+        SongRow(song, onClick = { PlayerController.play(songs, i) }, modifier = expressiveItem(), index = i, count = songs.size)
     }
 }
 
 private fun LazyListScope.albumGrid(albums: List<Album>, q: String, open: (Page) -> Unit) {
     if (albums.isEmpty()) return nothingFound(q)
     // Two to a row.
-    items(albums.chunked(2), key = { row -> row.first().id }) { row ->
-        Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    items(albums.chunked(2), key = { row -> "albums:${row.first().id}" }) { row ->
+        Row(expressiveItem().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             row.forEach { album -> AlbumTile(album, Modifier.weight(1f)) { open(Page.OfAlbum(album.id)) } }
             if (row.size == 1) Spacer(Modifier.weight(1f))
         }
@@ -271,10 +277,10 @@ private fun LazyListScope.albumGrid(albums: List<Album>, q: String, open: (Page)
 
 private fun LazyListScope.artistList(artists: List<Artist>, q: String, open: (Page) -> Unit) {
     if (artists.isEmpty()) return nothingFound(q)
-    itemsIndexed(artists, key = { _, a -> a.name }) { i, artist ->
-        ListRow(onClick = { open(Page.OfArtist(artist.name)) }, index = i, count = artists.size) {
-            // The artist's newest cover, in a circle.
-            AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(52.dp), CircleShape)
+    itemsIndexed(artists, key = { _, a -> "artist:${a.name}" }) { i, artist ->
+        ListRow(onClick = { open(Page.OfArtist(artist.name)) }, modifier = expressiveItem(), index = i, count = artists.size) {
+            // The artist's newest cover, in a shape of its own.
+            AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(54.dp), shapeFor(artist.name))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(artist.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -293,15 +299,18 @@ private fun countText(n: Int, word: String) = "$n $word" + if (n == 1) "" else "
 /** An album cover with its title and artist underneath (on a pane of glass in glass mode). */
 @Composable
 fun AlbumTile(album: Album, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    val corner = pressedCorner(press, 20.dp, 32.dp)
     Column(
         modifier
-            .glassPane(RoundedCornerShape(20.dp))
-            .clip(RoundedCornerShape(20.dp))
+            .pressSquish(press, 0.95f)
+            .glassPane(RoundedCornerShape(corner))
+            .clip(RoundedCornerShape(corner))
             .smartTap(MaterialTheme.colorScheme.secondaryContainer)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onClick)
             .padding(6.dp),
     ) {
-        AlbumArt(album.artUri, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(16.dp), iconSize = 40.dp)
+        AlbumArt(album.artUri, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(corner - 4.dp), iconSize = 40.dp)
         Spacer(Modifier.height(8.dp))
         Text(album.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
@@ -357,7 +366,7 @@ private fun AlbumPage(album: Album, onBack: () -> Unit, onArtist: (String) -> Un
                 Spacer(Modifier.height(16.dp))
                 Text(
                     album.artist,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onArtist(album.artist) }.padding(horizontal = 6.dp, vertical = 2.dp),
                 )
@@ -390,6 +399,12 @@ private fun ArtistPage(artist: Artist, onBack: () -> Unit, onAlbum: (Album) -> U
         navigationIcon = { BackButton(onBack) },
     ) {
         item {
+            // The artist in the same shape they have in the list, nice and big.
+            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(176.dp), shapeFor(artist.name), iconSize = 64.dp)
+            }
+        }
+        item {
             PlayButtons(
                 onPlay = { PlayerController.play(artist.songs) },
                 onShuffle = { PlayerController.play(artist.songs, shuffled = true) },
@@ -399,7 +414,7 @@ private fun ArtistPage(artist: Artist, onBack: () -> Unit, onAlbum: (Album) -> U
         item {
             Text(
                 "Albums",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMediumEmphasized,
                 modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp),
             )
         }
@@ -413,7 +428,7 @@ private fun ArtistPage(artist: Artist, onBack: () -> Unit, onAlbum: (Album) -> U
         item {
             Text(
                 "Songs",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMediumEmphasized,
                 modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp),
             )
         }

@@ -80,7 +80,12 @@ import com.rigatoni534.pastaplayer.ui.PredictiveBackHost
 import com.rigatoni534.pastaplayer.ui.SmartBurstOverlay
 import com.rigatoni534.pastaplayer.ui.SmartMotion
 import com.rigatoni534.pastaplayer.ui.glass.Surface
-import com.rigatoni534.pastaplayer.ui.glassWallpaper
+import com.rigatoni534.pastaplayer.player.rememberCoverSeed
+import com.rigatoni534.pastaplayer.ui.LocalSolidSurface
+import com.rigatoni534.pastaplayer.ui.LocalSongBackdrop
+import com.rigatoni534.pastaplayer.ui.SeeThroughSurfaces
+import com.rigatoni534.pastaplayer.ui.pageFloor
+import com.rigatoni534.pastaplayer.ui.rememberSongBackdrop
 import com.rigatoni534.pastaplayer.ui.smartRoot
 import com.rigatoni534.pastaplayer.ui.smartTap
 import com.rigatoni534.pastaplayer.ui.theme.PastaPlayerTheme
@@ -113,13 +118,7 @@ class MainActivity : ComponentActivity() {
                 scope.launch { SettingsRepository.update(applicationContext, transform) }
             }
 
-            PastaPlayerTheme(current) {
-                LiquidGlassRoot(current.liquidGlass) {
-                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-                        MainTabs(current, change)
-                    }
-                }
-            }
+            PastaPlayerApp(current, change)
         }
     }
 
@@ -175,6 +174,31 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** The whole app: themed (by the song that's on, if allowed), over the song's backdrop. */
+@Composable
+fun PastaPlayerApp(settings: AppSettings, change: SettingsChange) {
+    // The song that's on colours the app (if allowed) and paints its background.
+    val cover = PlayerController.current?.mediaMetadata?.artworkUri
+    val songSeed = rememberCoverSeed(if (settings.songColors) cover else null)
+    PastaPlayerTheme(settings, songSeed) {
+        val solid = MaterialTheme.colorScheme.surface
+        val backdrop = rememberSongBackdrop(settings.songBackground, settings.songBackgroundStrength, cover)
+        CompositionLocalProvider(LocalSongBackdrop provides backdrop, LocalSolidSurface provides solid) {
+            LiquidGlassRoot(settings.liquidGlass) {
+                // Without glass, pages turn see-through over the song's backdrop.
+                SeeThroughSurfaces(!settings.liquidGlass && backdrop.showing) {
+                    Surface(
+                        Modifier.fillMaxSize().then(if (settings.liquidGlass) Modifier else Modifier.pageFloor()),
+                        color = MaterialTheme.colorScheme.surface,
+                    ) {
+                        MainTabs(settings, change)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun MainTabs(settings: AppSettings, change: SettingsChange) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
@@ -211,7 +235,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                     // Liquid glass: a floating capsule over the page.
                     GlassTabBar(glassPage, Tab.entries.size, tab.ordinal, onSelect = { select(Tab.entries[it]) }) { i, selected ->
                         val t = Tab.entries[i]
-                        val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                        val tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                         Column(
                             Modifier
                                 .fillMaxSize()
@@ -250,7 +274,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                 onBack = { tab = Tab.Home },
                 modifier = if (glassPage != null) {
                     // The page runs under the glass bar (which bends it); lists leave room at the end.
-                    Modifier.fillMaxSize().layerBackdrop(glassPage).background(LocalGlassBase.current).glassWallpaper()
+                    Modifier.fillMaxSize().layerBackdrop(glassPage).pageFloor()
                 } else {
                     Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())
                 },
@@ -259,7 +283,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                 // toward the side it came from.
                 transitionSpec = {
                     val forward = targetState.ordinal > initialState.ordinal
-                    with(SmartMotion) { smartTransform(true) } ?: (fadeIn(motion.defaultEffectsSpec()) +
+                    with(SmartMotion) { smartTransform(true, motion) } ?: (fadeIn(motion.defaultEffectsSpec()) +
                         scaleIn(motion.defaultSpatialSpec(), initialScale = 0.94f) +
                         slideInHorizontally(motion.defaultSpatialSpec()) { w -> if (forward) w / 14 else -w / 14 })
                         .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.97f))
@@ -280,7 +304,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
             enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 2 } + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
             exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 2 } + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         ) {
-            NowPlayingScreen(onClose = { nowPlaying = false }, onOpenAlbum = ::openAlbum)
+            NowPlayingScreen(onClose = { nowPlaying = false }, onOpenAlbum = ::openAlbum, coverColors = !settings.songColors)
         }
         if (settings.snowfall && snowSeason()) {
             SnowfallOverlay(
