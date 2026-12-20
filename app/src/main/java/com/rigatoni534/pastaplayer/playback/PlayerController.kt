@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -187,6 +188,17 @@ object PlayerController {
         }
     }
 
+    /**
+     * Where playback is, fresh every frame while music plays: for lyrics that follow along word by
+     * word. Read it only while drawing (or through derivedStateOf) so it doesn't recompose much.
+     */
+    @Composable
+    fun rememberFramePosition(): State<Long> = produceState(controller?.currentPosition ?: 0L, isPlaying, current) {
+        value = controller?.currentPosition ?: 0L
+        // The controller works out the position between updates from the service by itself.
+        while (isPlaying) withFrameMillis { value = controller?.currentPosition ?: value }
+    }
+
     private fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
         .setMediaId(id.toString())
         .setUri(uri)
@@ -201,6 +213,8 @@ object PlayerController {
                 .setArtworkUri(artUri)
                 .setDurationMs(durationMs)
                 .setTrackNumber(track.takeIf { it > 0 })
+                .setReleaseYear(year.takeIf { it > 0 })
+                .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
                 .setIsPlayable(true)
                 .setIsBrowsable(false)
                 .setExtras(Bundle().apply { putLong(AlbumIdKey, albumId) })

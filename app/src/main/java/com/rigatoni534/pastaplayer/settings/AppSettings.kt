@@ -109,6 +109,8 @@ data class AppSettings(
     val glassTabBar: Boolean = true,
     /** Dialogs, sheets and menus as glass. */
     val glassPopups: Boolean = true,
+    /** The thin shine along glass edges (the tab bar and mini player always keep theirs). */
+    val glassHighlights: Boolean = true,
     /** Liquid glass the way Apple does it: glass only for controls and navigation, content stays solid. */
     val faithfulGlass: Boolean = false,
     /** Material 3 Expressive by the book: the stock motion and type, none of PastaPlayer's extras. */
@@ -119,6 +121,14 @@ data class AppSettings(
     val songBackgroundStrength: Float = 0.5f,
     /** The whole app takes its colours from the cover of the song that's playing. */
     val songColors: Boolean = true,
+    /** Look up lyrics on LRCLIB when a song has none of its own (sends its title, artist, album and length). */
+    val lyricsOnline: Boolean = false,
+    /** Lines further from the one being sung blur out. */
+    val lyricsBlur: Boolean = true,
+    /** The line being sung glows softly in the song's colour. */
+    val lyricsGlow: Boolean = true,
+    /** Lyrics text size (multiplier). */
+    val lyricsSize: Float = 1f,
     /** Snow falls over the app (only in season, Dec 1 – Feb 1). */
     val snowfall: Boolean = false,
     /** Snow piles up at the bottom of the screen. */
@@ -175,11 +185,16 @@ object SettingsRepository {
     private val GLASS_PAGES = booleanPreferencesKey("glass_pages")
     private val GLASS_TAB_BAR = booleanPreferencesKey("glass_tab_bar")
     private val GLASS_POPUPS = booleanPreferencesKey("glass_popups")
+    private val GLASS_HIGHLIGHTS = booleanPreferencesKey("glass_highlights")
     private val FAITHFUL_GLASS = booleanPreferencesKey("faithful_glass")
     private val FAITHFUL_EXPRESSIVE = booleanPreferencesKey("faithful_expressive")
     private val SONG_BACKGROUND = stringPreferencesKey("song_background")
     private val SONG_BACKGROUND_STRENGTH = floatPreferencesKey("song_background_strength")
     private val SONG_COLORS = booleanPreferencesKey("song_colors")
+    private val LYRICS_ONLINE = booleanPreferencesKey("lyrics_online")
+    private val LYRICS_BLUR = booleanPreferencesKey("lyrics_blur")
+    private val LYRICS_GLOW = booleanPreferencesKey("lyrics_glow")
+    private val LYRICS_SIZE = floatPreferencesKey("lyrics_size")
     private val SNOWFALL = booleanPreferencesKey("snowfall")
     private val SNOW_PILE = booleanPreferencesKey("snow_pile")
     private val SNOW_KEEP = booleanPreferencesKey("snow_keep")
@@ -210,11 +225,16 @@ object SettingsRepository {
             glassPages = p[GLASS_PAGES] ?: d.glassPages,
             glassTabBar = p[GLASS_TAB_BAR] ?: d.glassTabBar,
             glassPopups = p[GLASS_POPUPS] ?: d.glassPopups,
+            glassHighlights = p[GLASS_HIGHLIGHTS] ?: d.glassHighlights,
             faithfulGlass = p[FAITHFUL_GLASS] ?: d.faithfulGlass,
             faithfulExpressive = p[FAITHFUL_EXPRESSIVE] ?: d.faithfulExpressive,
             songBackground = p[SONG_BACKGROUND]?.let { runCatching { SongBackground.valueOf(it) }.getOrNull() } ?: d.songBackground,
             songBackgroundStrength = p[SONG_BACKGROUND_STRENGTH] ?: d.songBackgroundStrength,
             songColors = p[SONG_COLORS] ?: d.songColors,
+            lyricsOnline = p[LYRICS_ONLINE] ?: d.lyricsOnline,
+            lyricsBlur = p[LYRICS_BLUR] ?: d.lyricsBlur,
+            lyricsGlow = p[LYRICS_GLOW] ?: d.lyricsGlow,
+            lyricsSize = p[LYRICS_SIZE] ?: d.lyricsSize,
             snowfall = p[SNOWFALL] ?: d.snowfall,
             snowPile = p[SNOW_PILE] ?: d.snowPile,
             snowKeep = p[SNOW_KEEP] ?: d.snowKeep,
@@ -252,11 +272,16 @@ object SettingsRepository {
             p[GLASS_PAGES] = new.glassPages
             p[GLASS_TAB_BAR] = new.glassTabBar
             p[GLASS_POPUPS] = new.glassPopups
+            p[GLASS_HIGHLIGHTS] = new.glassHighlights
             p[FAITHFUL_GLASS] = new.faithfulGlass
             p[FAITHFUL_EXPRESSIVE] = new.faithfulExpressive
             p[SONG_BACKGROUND] = new.songBackground.name
             p[SONG_BACKGROUND_STRENGTH] = new.songBackgroundStrength
             p[SONG_COLORS] = new.songColors
+            p[LYRICS_ONLINE] = new.lyricsOnline
+            p[LYRICS_BLUR] = new.lyricsBlur
+            p[LYRICS_GLOW] = new.lyricsGlow
+            p[LYRICS_SIZE] = new.lyricsSize
             p[SNOWFALL] = new.snowfall
             p[SNOW_PILE] = new.snowPile
             p[SNOW_KEEP] = new.snowKeep

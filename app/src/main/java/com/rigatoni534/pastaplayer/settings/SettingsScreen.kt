@@ -101,6 +101,7 @@ private enum class SettingsPage(
     Song("Song background", "The app follows the song that's playing", R.drawable.ms_album),
     Glass("Liquid glass", "Glass bars, cards and popups, and where they show", R.drawable.ms_water_drop),
     Expressive("Expressive", "Faithful, Ultra and Smart Expressive", R.drawable.ms_auto_awesome),
+    Lyrics("Lyrics", "Synced lyrics, their effects, and finding them online", R.drawable.ms_lyrics),
     Snow("Snow", "Seasonal snowfall over the app", R.drawable.ms_ac_unit),
 }
 
@@ -110,6 +111,7 @@ private fun SettingsPage.shape(): RoundedPolygon = when (this) {
     SettingsPage.Song -> MaterialShapes.Sunny
     SettingsPage.Glass -> MaterialShapes.Clover4Leaf
     SettingsPage.Expressive -> MaterialShapes.SoftBurst
+    SettingsPage.Lyrics -> MaterialShapes.Puffy
     SettingsPage.Snow -> MaterialShapes.Flower
 }
 
@@ -148,6 +150,7 @@ fun SettingsScreen(settings: AppSettings, onChange: SettingsChange) {
                     SettingsPage.Song -> songPage(settings, onChange)
                     SettingsPage.Glass -> glassPage(settings, onChange)
                     SettingsPage.Expressive -> expressivePage(settings, onChange)
+                    SettingsPage.Lyrics -> lyricsPage(settings, onChange)
                     SettingsPage.Snow -> snowPage(settings, onChange)
                 }
             }
@@ -411,8 +414,13 @@ private fun LazyListScope.glassPage(settings: AppSettings, onChange: SettingsCha
             { if (it < 0.05f) "Flat" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBend = v) } }
     }
     item {
-        ToggleRow(GroupPosition.Last, tunable, R.drawable.ms_palette, "Rainbow edges",
+        ToggleRow(GroupPosition.Middle, tunable, R.drawable.ms_palette, "Rainbow edges",
             "Colors split a little where the glass bends, like a real lens", settings.glassRainbow) { v -> onChange { it.copy(glassRainbow = v) } }
+    }
+    item {
+        ToggleRow(GroupPosition.Last, glass, R.drawable.ms_light_mode, "Edge highlights",
+            "A thin shine along the edges of glass, like light catching it. Off, only the tab bar and the mini player keep theirs",
+            settings.glassHighlights) { v -> onChange { it.copy(glassHighlights = v) } }
     }
     item {
         Text(
@@ -439,6 +447,30 @@ private fun LazyListScope.expressivePage(settings: AppSettings, onChange: Settin
         ToggleRow(GroupPosition.Single, extras, R.drawable.ms_auto_awesome, "Smart Expressive",
             "Animations follow what you tap: it swells up and melts into the page it opens, and back shrinks the page into where it came from",
             settings.smartExpressive && extras) { v -> onChange { it.copy(smartExpressive = v) } }
+    }
+}
+
+private fun LazyListScope.lyricsPage(settings: AppSettings, onChange: SettingsChange) {
+    item { SectionHeader("Finding lyrics") }
+    item {
+        ToggleRow(GroupPosition.Single, true, R.drawable.ms_language, "Look them up online",
+            "When a song has no lyrics of its own (in the file, or a .lrc file beside it), ask LRCLIB, a free lyrics library. " +
+                "This sends the song's title, artist, album and length to lrclib.net. Off, you can still search for one song from the player",
+            settings.lyricsOnline) { v -> onChange { it.copy(lyricsOnline = v) } }
+    }
+    item { SectionHeader("Effects") }
+    item {
+        ToggleRow(GroupPosition.First, true, R.drawable.ms_water_drop, "Blur faraway lines",
+            "Lines further from the one being sung go out of focus. Scroll and everything sharpens. Needs Android 12 or later",
+            settings.lyricsBlur) { v -> onChange { it.copy(lyricsBlur = v) } }
+    }
+    item {
+        ToggleRow(GroupPosition.Middle, true, R.drawable.ms_light_mode, "Glow",
+            "The line being sung glows softly in the song's colour", settings.lyricsGlow) { v -> onChange { it.copy(lyricsGlow = v) } }
+    }
+    item {
+        SliderRow(GroupPosition.Last, true, R.drawable.ms_text_fields, "Text size", settings.lyricsSize, 0.8f..1.4f,
+            { "${(it * 100).toInt()}%" }) { v -> onChange { it.copy(lyricsSize = v) } }
     }
 }
 

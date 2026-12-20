@@ -2,6 +2,18 @@
 
 package com.rigatoni534.pastaplayer.ui.glass
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.IconButtonDefaults
@@ -856,6 +868,18 @@ fun ModalBottomSheet(
         M3ModalBottomSheet(onDismissRequest = onDismissRequest, modifier = modifier, sheetState = sheetState, content = content)
         return
     }
+    // A real pane of glass over the whole app (it bends and blurs the page behind it), keeping
+    // the colours of where it was opened (the player's cover colours, say).
+    val dismiss by rememberUpdatedState(onDismissRequest)
+    val scheme = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val motion = MaterialTheme.motionScheme
+    val floated = com.rigatoni534.pastaplayer.ui.glassOverlay {
+        MaterialTheme(colorScheme = scheme, typography = typography, motionScheme = motion) {
+            GlassSheet({ dismiss() }, modifier, content)
+        }
+    }
+    if (floated) return
     M3ModalBottomSheet(
         onDismissRequest = onDismissRequest, modifier = modifier, sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp),
@@ -868,6 +892,123 @@ fun ModalBottomSheet(
         InDialog {
             BlurBehindWindow()
             scope.content()
+        }
+    }
+}
+
+/**
+ * A bottom sheet made of liquid glass, floated over the whole app: it slides up on a spring,
+ * blurs and bends what's behind it, and follows your finger down when you drag it (from its
+ * handle, or from the top of its list) to close it.
+ */
+@Composable
+private fun GlassSheet(onDismissRequest: () -> Unit, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val app = com.rigatoni534.pastaplayer.ui.LocalAppBackdrop.current ?: return
+    val c = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    // 0 = hidden below the screen, 1 = up. Dragging moves [drag] (in pixels, down is positive).
+    val appear = remember { androidx.compose.animation.core.Animatable(0f) }
+    val drag = remember { androidx.compose.animation.core.Animatable(0f) }
+    var height by remember { mutableIntStateOf(0) }
+    var closing by remember { mutableStateOf(false) }
+    val enter = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    LaunchedEffect(Unit) { appear.animateTo(1f, enter) }
+    fun close() {
+        if (closing) return
+        closing = true
+        scope.launch {
+            appear.animateTo(0f, tween(220, easing = FastOutLinearInEasing))
+            onDismissRequest()
+        }
+    }
+    fun settle(velocity: Float) {
+        val far = drag.value > height * 0.3f || velocity > with(density) { 900.dp.toPx() }
+        if (far) close() else scope.launch { drag.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) }
+    }
+    androidx.activity.compose.BackHandler(onBack = ::close)
+    // Pulling down at the top of the sheet's list moves the whole sheet instead.
+    val nested = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+                // Pushing back up while the sheet is pulled down closes the gap first.
+                if (available.y < 0 && drag.value > 0f) {
+                    val used = maxOf(available.y, -drag.value)
+                    scope.launch { drag.snapTo(drag.value + used) }
+                    return Offset(0f, used)
+                }
+                return Offset.Zero
+            }
+            override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+                if (available.y > 0 && source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) {
+                    scope.launch { drag.snapTo(drag.value + available.y) }
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                if (drag.value > 0f) {
+                    settle(available.y)
+                    return available
+                }
+                return androidx.compose.ui.unit.Velocity.Zero
+            }
+        }
+    }
+    val shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
+    // Without the blur (before Android 12) the glass is nearly solid, so lists stay readable.
+    val tint = if (android.os.Build.VERSION.SDK_INT >= 31) 0.5f else 0.92f
+    Box(
+        Modifier
+            .fillMaxSize()
+            .drawBehind {
+                val shown = appear.value.coerceIn(0f, 1f) * (1f - (drag.value / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f))
+                drawRect(Color.Black.copy(alpha = 0.32f * shown))
+            }
+            .pointerInput(Unit) { detectTapGestures { close() } },
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Column(
+            modifier
+                .fillMaxWidth()
+                .widthIn(max = 640.dp)
+                .statusBarsPadding()
+                .padding(top = 48.dp)
+                .onSizeChanged { height = it.height }
+                .graphicsLayer {
+                    translationY = drag.value + (1f - appear.value) * (if (height > 0) height.toFloat() else size.height)
+                }
+                .glassOver(
+                    app, shape, com.rigatoni534.pastaplayer.ui.LocalGlassBase.current.takeIf { it != Color.Transparent } ?: c.surfaceContainerLow,
+                    tintAlpha = tint, blur = 16.dp, refraction = 26.dp, highlight = com.rigatoni534.pastaplayer.ui.PaneHighlight,
+                    respectClarity = false,
+                )
+                .pointerInput(Unit) { detectTapGestures { } }
+                .nestedScroll(nested),
+        ) {
+            // The handle: drag it (or anywhere along the top) to move the sheet.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragEnd = { settle(0f) },
+                            onDragCancel = { settle(0f) },
+                        ) { change, amount ->
+                            change.consume()
+                            scope.launch { drag.snapTo((drag.value + amount).coerceAtLeast(0f)) }
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(32.dp, 4.dp).clip(CircleShape).background(c.onSurfaceVariant.copy(alpha = 0.5f)))
+            }
+            InDialog {
+                CompositionLocalProvider(LocalContentColor provides c.onSurface) {
+                    content()
+                }
+            }
         }
     }
 }

@@ -1,5 +1,14 @@
 package com.rigatoni534.pastaplayer.playback
 
+import com.rigatoni534.pastaplayer.R
+import com.google.common.collect.ImmutableList
+import androidx.media3.session.SessionResult
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.CommandButton
+import androidx.media3.common.Player
+import android.os.Bundle
 import android.app.PendingIntent
 import android.content.Intent
 import android.media.audiofx.AudioEffect
@@ -18,6 +27,10 @@ import com.rigatoni534.pastaplayer.MainActivity
 /**
  * Plays music in the background. Media3 gives it the playback notification, lock-screen and
  * headphone controls, and keeps it running in the foreground while something plays.
+ *
+ * The notification (and what Samsung's Now Bar, the lock screen and Quick Settings show) has
+ * PastaPlayer's own icon, shuffle and repeat buttons on either side of previous / play / next,
+ * a seek bar, and opens straight into the player when tapped.
  */
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
@@ -34,15 +47,31 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+        // Tapping the notification or the Now Bar opens the full player.
         val open = PendingIntent.getActivity(
             this, 0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Intent(this, MainActivity::class.java)
+                .setAction(MainActivity.ActionOpenPlayer)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaSession.Builder(this, player)
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this)
+                .setChannelName(R.string.playback_channel)
+                .build()
+                .apply { setSmallIcon(R.drawable.ic_notification) },
+        )
+        val built = MediaSession.Builder(this, player)
             .setSessionActivity(open)
             .setCallback(Callback)
+            .setMediaButtonPreferences(buttons(player))
             .build()
+        session = built
+        // Keep the shuffle and repeat buttons showing what's on.
+        player.addListener(object : Player.Listener {
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = built.setMediaButtonPreferences(buttons(player))
+            override fun onRepeatModeChanged(repeatMode: Int) = built.setMediaButtonPreferences(buttons(player))
+        })
         SleepTimer.attach(player)
         // Let the phone's equalizer (and other sound effects apps) work on PastaPlayer's sound.
         audioSession = player.audioSessionId
@@ -75,6 +104,43 @@ class PlaybackService : MediaSessionService() {
         .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
 
     companion object {
+        private const val ShuffleAction = "pastaplayer.shuffle"
+        private const val RepeatAction = "pastaplayer.repeat"
+        private val ShuffleCommand = SessionCommand(ShuffleAction, Bundle.EMPTY)
+        private val RepeatCommand = SessionCommand(RepeatAction, Bundle.EMPTY)
+
+        /**
+         * Shuffle (before previous) and repeat (after next), each showing whether it's on. Phones
+         * put these two either side of the usual three buttons in the notification and Now Bar.
+         */
+        @OptIn(UnstableApi::class)
+        private fun buttons(player: Player): ImmutableList<CommandButton> {
+            val shuffle = player.shuffleModeEnabled
+            val shuffleButton = CommandButton.Builder(if (shuffle) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
+                .setDisplayName(if (shuffle) "Shuffle is on" else "Shuffle")
+                .setSessionCommand(ShuffleCommand)
+                .setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
+                .build()
+            val repeatButton = CommandButton.Builder(
+                when (player.repeatMode) {
+                    Player.REPEAT_MODE_ONE -> CommandButton.ICON_REPEAT_ONE
+                    Player.REPEAT_MODE_ALL -> CommandButton.ICON_REPEAT_ALL
+                    else -> CommandButton.ICON_REPEAT_OFF
+                },
+            )
+                .setDisplayName(
+                    when (player.repeatMode) {
+                        Player.REPEAT_MODE_ONE -> "Repeating this song"
+                        Player.REPEAT_MODE_ALL -> "Repeating all"
+                        else -> "Repeat"
+                    },
+                )
+                .setSessionCommand(RepeatCommand)
+                .setSlots(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW)
+                .build()
+            return ImmutableList.of(shuffleButton, repeatButton)
+        }
+
         /** The player's audio session while the service runs, for opening the phone's equalizer. */
         var audioSession: Int? = null
             private set
@@ -89,6 +155,34 @@ class PlaybackService : MediaSessionService() {
     }
 
     private object Callback : MediaSession.Callback {
+        @OptIn(UnstableApi::class)
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
+            MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(ShuffleCommand).add(RepeatCommand).build(),
+                )
+                .setMediaButtonPreferences(buttons(session.player))
+                .build()
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            val player = session.player
+            when (customCommand.customAction) {
+                ShuffleAction -> player.shuffleModeEnabled = !player.shuffleModeEnabled
+                RepeatAction -> player.repeatMode = when (player.repeatMode) {
+                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                    else -> Player.REPEAT_MODE_OFF
+                }
+                else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+            }
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
         /**
          * Items from a controller arrive without their playable address (only the request
          * metadata survives the trip), so rebuild each from the content URI it carries.

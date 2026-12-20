@@ -6,7 +6,7 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 0.4.0** (early preview). This is the `main` branch, the stable version of PastaPlayer.
+**Current version: 0.5.0** (early preview). This is the `main` branch, the stable version of PastaPlayer.
 New features are tried out first in [PastaPlayer Experimental](https://github.com/rigatoni534/PastaPlayer-Redux/tree/experimental),
 on the `experimental` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
@@ -17,7 +17,12 @@ on the `experimental` branch. The website lives on the [`pages`](https://github.
 - **Home**: Expressive shapes drifting and bouncing behind the page (like Pastaboard's), Shuffle all,
   recently added albums, Quick picks (a few songs to shuffle), your artists, and a few albums to rediscover.
 - **Playback** (Media3): plays in the background with notification, lock-screen and headphone controls;
-  pauses when headphones are unplugged. Shuffle, repeat all / one, Play next and Add to queue.
+  pauses when headphones are unplugged. Shuffle, repeat all / one, Play next and Add to queue. The
+  notification (and Samsung's Now Bar) shows the app's icon and name and has shuffle and repeat buttons too.
+- **Lyrics**: synced line by line, read from the song file (MP3, FLAC, Ogg, M4A), a `.lrc` file beside it,
+  or LRCLIB if you allow it. The line being sung fills in as it's sung and glows; the others shrink, dim and
+  blur with distance; the list glides up in a wave; instrumental breaks show music notes with a wave running
+  through them. Tap a line to jump to it. Plain lyrics scroll too.
 - **Mini player and full player**: a mini player over the tabs (swipe to skip) and a full player coloured from
   the album cover, with a wavy seek bar and an Up next queue.
 - **Follows your song**: the whole app's background is the playing song's album cover, blurred to fill the
@@ -29,7 +34,7 @@ on the `experimental` branch. The website lives on the [`pages`](https://github.
   a custom color with palette styles and contrast levels; pure black for OLED screens; any Google Font.
 - **Liquid glass** (from Pastaboard): cards, bars, buttons and popups turn to glass that blurs and bends what's
   behind it, with a floating glass tab bar. Song lists, album tiles and the player's controls are glass too.
-  Clarity, blur, refraction and rainbow edges can be tuned. **Faithful Liquid Glass** does it Apple's way:
+  Clarity, blur, refraction, rainbow edges and edge highlights can be tuned. **Faithful Liquid Glass** does it Apple's way:
   glass only for navigation and controls, songs and cards stay solid. **Where** picks the parts that turn to
   glass: Home, the other pages (and the shapes behind them), the tab bar and popups.
   Bending needs Android 13; blur needs Android 12.

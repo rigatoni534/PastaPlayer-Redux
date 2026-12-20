@@ -81,6 +81,9 @@ import androidx.media3.common.Player
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.highlight.Highlight
 import com.rigatoni534.pastaplayer.R
+import com.rigatoni534.pastaplayer.lyrics.LyricsMode
+import com.rigatoni534.pastaplayer.lyrics.LyricsPane
+import com.rigatoni534.pastaplayer.lyrics.LyricsPrefs
 import com.rigatoni534.pastaplayer.music.AlbumArt
 import com.rigatoni534.pastaplayer.music.formatDuration
 import com.rigatoni534.pastaplayer.playback.PlayerController
@@ -142,7 +145,7 @@ fun MiniPlayer(backdrop: Backdrop?, onOpen: () -> Unit, modifier: Modifier = Mod
     val motion = MaterialTheme.motionScheme
     val spin = rememberSpin(PlayerController.isPlaying)
     val surface = if (backdrop != null) {
-        Modifier.glassOver(backdrop, shape, c.surfaceContainer, tintAlpha = 0.5f, blur = 8.dp, refraction = 18.dp, highlight = Highlight(alpha = 0.3f))
+        Modifier.glassOver(backdrop, shape, c.surfaceContainer, tintAlpha = 0.5f, blur = 8.dp, refraction = 18.dp, highlight = Highlight(alpha = 0.3f), keepHighlight = true)
     } else {
         Modifier.background(c.surfaceContainerHigh, shape)
     }
@@ -178,11 +181,18 @@ fun MiniPlayer(backdrop: Backdrop?, onOpen: () -> Unit, modifier: Modifier = Mod
                     Text(item.artist, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            IconButton(onClick = PlayerController::toggle) {
-                PlayPauseIcon(PlayerController.isPlaying, 26.dp)
-            }
-            IconButton(onClick = PlayerController::next) {
-                Icon(painterResource(R.drawable.ms_skip_next_fill), contentDescription = "Next song")
+            // Play/pause and next as a pair, with the same small gap between them with or without
+            // glass (glass buttons have no touch padding around them, so they get a little more).
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(if (backdrop != null || glassActive()) 8.dp else 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilledTonalIconButton(onClick = PlayerController::toggle, modifier = Modifier.size(44.dp)) {
+                    PlayPauseIcon(PlayerController.isPlaying, 24.dp)
+                }
+                IconButton(onClick = PlayerController::next, modifier = Modifier.size(44.dp)) {
+                    Icon(painterResource(R.drawable.ms_skip_next_fill), contentDescription = "Next song")
+                }
             }
         }
         MiniProgress(Modifier.align(Alignment.BottomCenter).padding(horizontal = if (backdrop != null) 28.dp else 16.dp))
@@ -221,7 +231,7 @@ private fun PlayPauseIcon(playing: Boolean, size: Dp) {
  * Swipe the cover sideways to skip; swipe back (or tap the arrow) to close.
  */
 @Composable
-fun NowPlayingScreen(onClose: () -> Unit, onOpenAlbum: (Long) -> Unit, coverColors: Boolean = true) {
+fun NowPlayingScreen(onClose: () -> Unit, onOpenAlbum: (Long) -> Unit, coverColors: Boolean = true, lyrics: LyricsPrefs = LyricsPrefs()) {
     val item = PlayerController.current
     // Close by itself if the queue is cleared.
     LaunchedEffect(item == null) { if (item == null) onClose() }
@@ -231,14 +241,14 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenAlbum: (Long) -> Unit, coverColo
     MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, motionScheme = MaterialTheme.motionScheme) {
         PredictiveBackPage(onBack = onClose) {
             CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
-                NowPlayingContent(item, onClose, onOpenAlbum)
+                NowPlayingContent(item, onClose, onOpenAlbum, lyrics)
             }
         }
     }
 }
 
 @Composable
-private fun NowPlayingContent(item: MediaItem, onClose: () -> Unit, onOpenAlbum: (Long) -> Unit) {
+private fun NowPlayingContent(item: MediaItem, onClose: () -> Unit, onOpenAlbum: (Long) -> Unit, lyricsPrefs: LyricsPrefs) {
     val c = MaterialTheme.colorScheme
     var showQueue by remember { mutableStateOf(false) }
     Box(
@@ -273,11 +283,28 @@ private fun NowPlayingContent(item: MediaItem, onClose: () -> Unit, onOpenAlbum:
                         )
                     }
                 }
+                val lyricsOn = LyricsMode.open
+                if (lyricsOn) {
+                    FilledTonalIconButton(onClick = { LyricsMode.open = false }) { Icon(painterResource(R.drawable.ms_lyrics), "Hide lyrics") }
+                } else {
+                    IconButton(onClick = { LyricsMode.open = true }) { Icon(painterResource(R.drawable.ms_lyrics), "Show lyrics") }
+                }
                 IconButton(onClick = { showQueue = true }) { Icon(painterResource(R.drawable.ms_queue_music), "Up next") }
             }
-            Spacer(Modifier.weight(0.5f))
-            Cover(item)
-            Spacer(Modifier.weight(0.5f))
+            // The cover, or the lyrics in its place.
+            val motion = MaterialTheme.motionScheme
+            AnimatedContent(
+                LyricsMode.open,
+                transitionSpec = { expressiveSwap(motion, 0.88f) },
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp),
+                label = "coverOrLyrics",
+            ) { showLyrics ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    if (showLyrics) LyricsPane(item, lyricsPrefs, Modifier.fillMaxSize())
+                    else Cover(item)
+                }
+            }
             // In glass mode the song's details and the controls sit on one pane of glass.
             Column(
                 Modifier
@@ -436,12 +463,14 @@ private fun ModeButton(@DrawableRes icon: Int, label: String, on: Boolean, onCli
     val motion = MaterialTheme.motionScheme
     val dot by animateFloatAsState(if (on) 1f else 0f, motion.fastSpatialSpec(), label = "modeDot")
     val tint by animateColorAsState(if (on) c.primary else c.onSurfaceVariant, motion.defaultEffectsSpec(), label = "modeTint")
-    IconButton(onClick = onClick) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    IconButton(onClick = onClick, modifier = Modifier.size(44.dp)) {
+        // The icon sits dead centre; the "on" dot hangs just below it without pushing it up.
+        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), label, tint = tint)
             Box(
                 Modifier
-                    .padding(top = 2.dp)
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 4.dp)
                     .size(4.dp)
                     .graphicsLayer {
                         scaleX = dot

@@ -98,9 +98,9 @@ fun PastaPlayerTheme(
     com.rigatoni534.pastaplayer.ui.SmartMotion.enabled = settings.smartExpressive && !byTheBook
     // Faithful Liquid Glass: Apple's "regular" glass, always the same, no rainbow fringes.
     com.rigatoni534.pastaplayer.ui.GlassLook.style = if (settings.faithfulGlass) {
-        com.rigatoni534.pastaplayer.ui.GlassStyle(clarity = 0.45f, blur = 1.2f, bend = 1f, rainbow = false, faithful = true, shapes = settings.glassShapes, popups = settings.glassPopups)
+        com.rigatoni534.pastaplayer.ui.GlassStyle(clarity = 0.45f, blur = 1.2f, bend = 1f, rainbow = false, faithful = true, shapes = settings.glassShapes, popups = settings.glassPopups, highlights = settings.glassHighlights)
     } else {
-        com.rigatoni534.pastaplayer.ui.GlassStyle(settings.glassClarity, settings.glassBlur, settings.glassBend, settings.glassRainbow, shapes = settings.glassShapes, popups = settings.glassPopups)
+        com.rigatoni534.pastaplayer.ui.GlassStyle(settings.glassClarity, settings.glassBlur, settings.glassBend, settings.glassRainbow, shapes = settings.glassShapes, popups = settings.glassPopups, highlights = settings.glassHighlights)
     }
     CompositionLocalProvider(LocalUltraExpressive provides ultra, LocalUltraMax provides ultraMax) {
         MaterialExpressiveTheme(

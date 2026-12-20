@@ -107,6 +107,8 @@ data class GlassStyle(
     val shapes: Boolean = true,
     /** Dialogs, sheets and menus as glass. */
     val popups: Boolean = true,
+    /** The thin shine along glass edges. Off, only the tab bar and mini player keep it. */
+    val highlights: Boolean = true,
 )
 
 /** True while a page (the full player) covers the tabs, so hidden animations can pause. */
@@ -321,6 +323,8 @@ fun Modifier.glassOver(
     layerBlock: (androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit)? = null,
     respectClarity: Boolean = true,
     sheen: Boolean = false,
+    /** Keeps the edge shine even with Edge highlights off (the tab bar and mini player). */
+    keepHighlight: Boolean = false,
 ): Modifier {
     val look = GlassLook.style
     // The lens only knows rounded rectangles; other shapes (a cookie key, say) skip the bend.
@@ -335,7 +339,8 @@ fun Modifier.glassOver(
             if (b > 0.1f) blur(b)
             if (bends) lens(refraction.toPx() * look.bend, refraction.toPx() * 2f * look.bend, chromaticAberration = look.rainbow)
         },
-        highlight = (highlight ?: if (sheen || look.faithful) PaneHighlight else null)?.let { h -> { h } },
+        highlight = (highlight ?: if (sheen || look.faithful) PaneHighlight else null)
+            ?.takeIf { look.highlights || keepHighlight }?.let { h -> { h } },
         shadow = null,
         layerBlock = layerBlock,
         onDrawSurface = {
@@ -397,7 +402,7 @@ fun GlassTabBar(
             Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .glassOver(backdrop, CircleShape, colors.surfaceContainer, tintAlpha = 0.5f, blur = 8.dp, refraction = 20.dp, highlight = Highlight(alpha = 0.3f))
+                .glassOver(backdrop, CircleShape, colors.surfaceContainer, tintAlpha = 0.5f, blur = 8.dp, refraction = 20.dp, highlight = Highlight(alpha = 0.3f), keepHighlight = true)
                 .pointerInput(count) {
                     val tabPx = size.width / count.toFloat()
                     fun release() {
@@ -436,6 +441,7 @@ fun GlassTabBar(
                         backdrop, CircleShape, colors.primaryContainer,
                         tintAlpha = 0.88f * (1f - lift * 0.5f), blur = 2.dp * (1f - lift), refraction = 12.dp + 10.dp * lift,
                         highlight = if (lift > 0.05f) Highlight(alpha = 0.5f * lift) else null,
+                        keepHighlight = true,
                         layerBlock = {
                             scaleX = sx
                             scaleY = sy

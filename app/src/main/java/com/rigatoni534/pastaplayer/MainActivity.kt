@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaplayer
 
+import com.rigatoni534.pastaplayer.lyrics.LyricsPrefs
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInstaller
@@ -103,7 +104,17 @@ private enum class Tab(val label: String, @param:DrawableRes val icon: Int, @par
 }
 
 /** Home / Library / More / Settings, in the app's Material 3 Expressive (or liquid glass) look. */
+/** Asks the tabs to open the full player (from the notification or the Now Bar). */
+object PlayerRequests {
+    var open by androidx.compose.runtime.mutableIntStateOf(0)
+}
+
 class MainActivity : ComponentActivity() {
+    companion object {
+        /** The notification's (and Now Bar's) tap: open the full player. */
+        const val ActionOpenPlayer = "com.rigatoni534.pastaplayer.OPEN_PLAYER"
+    }
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -143,6 +154,10 @@ class MainActivity : ComponentActivity() {
 
     /** Package installer callbacks while an update installs. */
     private fun handleIntent(intent: Intent?) {
+        if (intent?.action == ActionOpenPlayer) {
+            PlayerRequests.open++
+            return
+        }
         if (intent?.action != Updater.ActionInstallStatus) return
         when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
@@ -204,6 +219,9 @@ fun PastaPlayerApp(settings: AppSettings, change: SettingsChange) {
 private fun MainTabs(settings: AppSettings, change: SettingsChange) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     var nowPlaying by rememberSaveable { mutableStateOf(false) }
+    // Tapping the notification or the Now Bar opens the player.
+    val openRequest = PlayerRequests.open
+    LaunchedEffect(openRequest) { if (openRequest > 0 && PlayerController.current != null) nowPlaying = true }
     fun select(t: Tab) {
         if (t != tab) SmartMotion.open()
         tab = t
@@ -317,7 +335,12 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
             enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 2 } + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
             exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 2 } + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         ) {
-            NowPlayingScreen(onClose = { nowPlaying = false }, onOpenAlbum = ::openAlbum, coverColors = !settings.songColors)
+            NowPlayingScreen(
+                onClose = { nowPlaying = false },
+                onOpenAlbum = ::openAlbum,
+                coverColors = !settings.songColors,
+                lyrics = LyricsPrefs(settings.lyricsOnline, settings.lyricsBlur, settings.lyricsGlow, settings.lyricsSize),
+            )
         }
         if (settings.snowfall && snowSeason()) {
             SnowfallOverlay(
