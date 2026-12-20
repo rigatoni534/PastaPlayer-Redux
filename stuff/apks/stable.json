@@ -1,9 +1,9 @@
 {
-  "version": "0.1.0",
-  "name": "PastaPlayer 0.1.0",
-  "notes": "The first PastaPlayer build: the app's shell, ready for the music side.\n\n- Home, Library, More and Settings tabs (the first three are empty for now).\n- Settings has Pastaboard's Material 3 Expressive themes: light/dark, 24 one-tap themes, wallpaper colors, custom colors with palette styles and contrast, pure black, and any Google Font.\n- Liquid glass, with clarity, blur, refraction and rainbow edges.\n- Ultra Expressive (and the secret ULTRAEXPRESSIVE), plus Smart Expressive.\n- Seasonal snow (December 1 to February 1) that piles up and follows your phone's tilt.\n- Updates itself: from the website first, GitHub Releases if the website can't be reached.",
+  "version": "0.2.0",
+  "name": "PastaPlayer 0.2.0",
+  "notes": "PastaPlayer plays music now.\n\n- Library: every song on your phone, sorted into Songs, Albums and Artists, with search. Album and artist pages have Play and Shuffle.\n- Home: Shuffle all, your recently added albums, and a few albums to rediscover.\n- A mini player above the tabs. Tap it to open the player; swipe it sideways to skip.\n- The full player is coloured from the album cover. It has a big cover (swipe it to skip), a seek bar, shuffle, repeat (all or one) and an Up next list where you can jump to a song or take it out.\n- Play next and Add to queue from any song's menu.\n- Plays in the background, with controls in the notification, on the lock screen and on headphones. Pauses when headphones are unplugged.\n- The library updates by itself when music is added or removed.\n- Everything turns to glass in liquid glass mode.",
   "apk": "stable.apk",
-  "file": "PastaPlayer-0.1.0.apk",
-  "sha256": "d7f928bd04f78c7c7658d420f21a6929fb45579d7f7d86f27c76801b656c5a49",
+  "file": "PastaPlayer-0.2.0.apk",
+  "sha256": "bc55d48187d41f21d346d8be88c13a4e19e3e279df52f03ed416b08986a53da7",
   "page": "https://rigatoni534.github.io/PastaPlayer-Redux/"
 }
