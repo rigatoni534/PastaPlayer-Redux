@@ -1,9 +1,9 @@
 {
-  "version": "0.4.0",
-  "name": "PastaPlayer 0.4.0",
-  "notes": "PastaPlayer 0.4.0: designed after Pastaboard, for both Material 3 Expressive and liquid glass.\n\n- **Bouncing shapes on Home.** Pastaboard's Expressive shapes drift and bump into each other behind Home. In liquid glass they get their own layer, so the cards on top bend and blur them as they move.\n- **Pages spring in.** Home and More rise into place row by row when they open.\n- **Library stats like Pastaboard's.** Songs, albums and artists are three tiles; the numbers count up and each shape pops in with a little turn.\n- **Grouped lists everywhere.** Song lists are rounded groups like Settings, with big corners at the ends and small ones where songs meet, with or without glass.\n- **Section headers match across tabs.** Home's sections use the same headers as More and Settings, and \"Shuffle these\" has its own icon.\n- **Faithful Liquid Glass.** Apple's way: glass only for navigation and controls (tab bar, mini player, buttons, switches), while songs and cards stay solid. Uses Apple's look instead of the sliders.\n- **Choose where glass goes.** A new Where section in Settings → Liquid glass: Home, other pages (and the shapes behind them), the tab bar (or the usual navigation bar), and popups.\n- **Faithful Expressive.** Material 3 Expressive by the book: the standard motion springs, type and colors. Ultra Expressive and Smart Expressive stay off while it's on.\n- Liquid glass costs less battery: the whole app is only copied for the glass while a popup is open.",
+  "version": "0.6.0",
+  "name": "PastaPlayer 0.6.0",
+  "notes": "PastaPlayer 0.6.0: Cool Integrations with Pastaboard.\n\n- **Your keyboard matches your music.** With Pastaboard Experimental (newer than v26), PastaPlayer tells the keyboard what's playing. Pastaboard's Song colors makes the keyboard take on the song's colors while it plays, and its Share Song button types the song into a message (with the song file if you like).\n- Nothing is used until you allow PastaPlayer in Pastaboard. A card on Home takes you straight there.\n- **Settings → Cool Integrations**: turn sharing on or off, see whether Pastaboard has allowed PastaPlayer and has Song colors and Share Song on, and see exactly what it answered.",
   "apk": "stable.apk",
-  "file": "PastaPlayer-0.4.0.apk",
-  "sha256": "dd6f3171b88db5f4e22aab64ac0738a4b72a47145ffdd215b58d61b9d2029b3b",
+  "file": "PastaPlayer-0.6.0.apk",
+  "sha256": "cb765d10898f3dc78cb83e0d34ebedaaf68caf6c9284c86fab7ecce697563c1b",
   "page": "https://rigatoni534.github.io/PastaPlayer-Redux/"
 }
