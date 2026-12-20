@@ -124,7 +124,7 @@ fun MoreScreen() {
         item(key = "about") { Box(Modifier.springIn(entrance, 6)) { AboutCard() } }
         item(key = "footer") {
             Text(
-                "Best served al dente.",
+                "Best with rigatoni carbonara.",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
