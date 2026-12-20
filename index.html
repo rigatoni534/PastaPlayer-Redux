@@ -101,6 +101,19 @@
       .status { height: 28px; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font: 600 12px/1 var(--font); }
       .shapes { position: absolute; inset: 0; z-index: 0; opacity: 0; transition: opacity 400ms ease; pointer-events: none; }
       .glass .shapes { opacity: 1; }
+      .glass.noshapes .shapes { opacity: 0; }
+      /* More of the app turns to glass: rows, tiles, cards and the player's controls. */
+      .glass .row, .glass .tile, .glass .shuffle-card, .glass .np-panel {
+        background: rgb(var(--mdui-color-surface-container) / 0.42); backdrop-filter: blur(6px) saturate(1.6); -webkit-backdrop-filter: blur(6px) saturate(1.6);
+        box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.35); }
+      .glass .row { border-radius: 6px; margin-bottom: 2px; padding: 8px; }
+      .glass .row:first-child { border-radius: 20px 20px 6px 6px; }
+      .glass .row:last-child { border-radius: 6px 6px 20px 20px; }
+      .glass .tile { padding: 5px; border-radius: 18px; width: 114px; }
+      .glass .shuffle-card { background: rgb(var(--mdui-color-tertiary-container) / 0.55); }
+      .np-panel { width: 100%; display: flex; flex-direction: column; align-items: center; border-radius: 28px; transition: padding 300ms var(--spring); }
+      .glass .np-panel { padding: 14px 12px; background: rgb(var(--mdui-color-surface-container) / 0.55); box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.5), 0 6px 20px rgb(0 0 0 / 0.06); }
+      .glass .np .big { margin-bottom: 18px; }
       .shapes span { position: absolute; display: block; }
       .shape-a { width: 170px; height: 170px; left: -40px; top: 40px; background: rgb(var(--mdui-color-primary-container)); border-radius: 42% 58% 55% 45% / 50% 40% 60% 50%; }
       .shape-b { width: 120px; height: 120px; right: -20px; top: 170px; background: rgb(var(--mdui-color-tertiary-container)); border-radius: 30%; transform: rotate(20deg); }
@@ -439,6 +452,7 @@
                       <button class="ib" type="button" aria-label="Up next"><span class="msr">queue_music</span></button>
                     </div>
                     <span class="art big" id="np-art"><span class="msr">music_note</span></span>
+                    <div class="np-panel">
                     <h4 id="np-title"></h4>
                     <p class="by" id="np-artist"></p>
                     <div class="seek bar" id="np-seek"><i id="np-bar"></i></div>
@@ -449,6 +463,7 @@
                       <button class="play" type="button" id="np-play" aria-label="Play or pause"><span class="msr">play_arrow</span></button>
                       <button class="ib round" type="button" id="np-next" aria-label="Next song"><span class="msr">skip_next</span></button>
                       <button class="ib mode" type="button" id="np-repeat" aria-label="Repeat"><span class="msr">repeat</span></button>
+                    </div>
                     </div>
                   </div>
                   <canvas class="snow" id="snow"></canvas>
@@ -464,9 +479,10 @@
               </mdui-card>
               <mdui-card variant="filled" class="control-card">
                 <div class="toggle-row"><span>Liquid glass</span><mdui-switch id="sw-glass"></mdui-switch></div>
+                <div class="toggle-row"><span>Shapes behind the glass</span><mdui-switch id="sw-shapes" checked></mdui-switch></div>
                 <div class="toggle-row"><span>Ultra Expressive</span><mdui-switch id="sw-ultra"></mdui-switch></div>
                 <div class="toggle-row"><span>Snow</span><mdui-switch id="sw-snow"></mdui-switch></div>
-                <p>In the app, liquid glass really bends the page behind it (Android 13+), and snow follows your phone's tilt and piles up at the bottom. Snow is on offer from December 1 to February 1.</p>
+                <p>In the app, liquid glass really bends the page behind it (Android 13+); turn the shapes off for a plain background. Snow follows your phone's tilt and piles up at the bottom. Snow is on offer from December 1 to February 1.</p>
               </mdui-card>
             </div>
           </div>
@@ -625,6 +641,8 @@
           if (name === "snow") snow.enable(on);
           refreshStates();
         }
+        var shapesSwitch = document.getElementById("sw-shapes");
+        shapesSwitch.addEventListener("change", function () { screen.classList.toggle("noshapes", !shapesSwitch.checked); });
         Object.keys(switches).forEach(function (n) {
           switches[n].addEventListener("change", function () { set(n, switches[n].checked); });
         });
