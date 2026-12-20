@@ -6,7 +6,7 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 0.3.1** (early preview). This is the `main` branch, the stable version of PastaPlayer.
+**Current version: 0.4.0** (early preview). This is the `main` branch, the stable version of PastaPlayer.
 New features are tried out first in [PastaPlayer Experimental](https://github.com/rigatoni534/PastaPlayer-Redux/tree/experimental),
 on the `experimental` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
@@ -14,8 +14,8 @@ on the `experimental` branch. The website lives on the [`pages`](https://github.
 
 - **Library**: every song on the phone (read from Android's media library), sorted into Songs, Albums and
   Artists, with search. Album and artist pages with Play and Shuffle. Updates by itself when music is added.
-- **Home**: Shuffle all, recently added albums, Quick picks (a few songs to shuffle), your artists, and a few
-  albums to rediscover.
+- **Home**: Expressive shapes drifting and bouncing behind the page (like Pastaboard's), Shuffle all,
+  recently added albums, Quick picks (a few songs to shuffle), your artists, and a few albums to rediscover.
 - **Playback** (Media3): plays in the background with notification, lock-screen and headphone controls;
   pauses when headphones are unplugged. Shuffle, repeat all / one, Play next and Add to queue.
 - **Mini player and full player**: a mini player over the tabs (swipe to skip) and a full player coloured from
@@ -29,11 +29,14 @@ on the `experimental` branch. The website lives on the [`pages`](https://github.
   a custom color with palette styles and contrast levels; pure black for OLED screens; any Google Font.
 - **Liquid glass** (from Pastaboard): cards, bars, buttons and popups turn to glass that blurs and bends what's
   behind it, with a floating glass tab bar. Song lists, album tiles and the player's controls are glass too.
-  Clarity, blur, refraction and rainbow edges can be tuned, and the shapes behind the glass can be hidden.
+  Clarity, blur, refraction and rainbow edges can be tuned. **Faithful Liquid Glass** does it Apple's way:
+  glass only for navigation and controls, songs and cards stay solid. **Where** picks the parts that turn to
+  glass: Home, the other pages (and the shapes behind them), the tab bar and popups.
   Bending needs Android 13; blur needs Android 12.
-- **Expressive**: every animation runs on Material 3 Expressive springs; rows, tiles and buttons squish and
+- **Expressive**: every animation runs on Material 3 Expressive springs; pages spring in row by row; rows, tiles and buttons squish and
   change shape when pressed. Ultra Expressive (bouncier motion, bolder type), the secret ULTRAEXPRESSIVE
-  (toggle it five times quickly), and Smart Expressive (animations grow out of what you tapped).
+  (toggle it five times quickly), Smart Expressive (animations grow out of what you tapped), and Faithful
+  Expressive (Material 3 Expressive by the book, none of the extras).
 - **Snow** (December 1 – February 1): flakes follow your phone's tilt, pile up along the bottom, and fly when
   you shake it. The pile can be kept between visits.
 - **In-app updates**: PastaPlayer checks the website for a newer version every time it opens, and GitHub

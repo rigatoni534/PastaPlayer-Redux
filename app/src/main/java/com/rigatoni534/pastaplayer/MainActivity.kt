@@ -73,6 +73,7 @@ import com.rigatoni534.pastaplayer.settings.SettingsRepository
 import com.rigatoni534.pastaplayer.settings.SettingsScreen
 import com.rigatoni534.pastaplayer.ui.GlassTabBar
 import com.rigatoni534.pastaplayer.ui.LiquidGlassRoot
+import com.rigatoni534.pastaplayer.ui.PlainInGlass
 import com.rigatoni534.pastaplayer.ui.LocalBottomBarSpace
 import com.rigatoni534.pastaplayer.ui.LocalGlassBase
 import com.rigatoni534.pastaplayer.ui.LocalLiquidGlass
@@ -220,8 +221,9 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
     // Every time the app opens (or comes back to the front), look for a newer release.
     val context = LocalContext.current
     LifecycleEventEffect(Lifecycle.Event.ON_START) { UpdateNotice.onAppOpened(context, AppChannel.displayVersion) }
-    // In glass mode the page is recorded for the floating tab bar to bend.
-    val glassPage = LocalLiquidGlass.current?.let { rememberLayerBackdrop() }
+    // In glass mode the page is recorded for the floating tab bar to bend (unless the tab bar is
+    // set to the usual navigation bar).
+    val glassPage = LocalLiquidGlass.current?.takeIf { settings.glassTabBar }?.let { rememberLayerBackdrop() }
     Box(Modifier.fillMaxSize().smartRoot()) {
         Scaffold(
             bottomBar = {
@@ -294,12 +296,18 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                         .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.97f))
                 },
             ) { t ->
-                CompositionLocalProvider(LocalBottomBarSpace provides if (glassPage != null) padding.calculateBottomPadding() else 0.dp) {
-                    when (t) {
-                        Tab.Home -> HomeScreen(onOpenAlbum = { openAlbum(it.id) }, onOpenArtist = { openArtist(it.name) })
-                        Tab.Library -> LibraryScreen()
-                        Tab.More -> MoreScreen()
-                        Tab.Settings -> SettingsScreen(settings, change)
+                CompositionLocalProvider(
+                    LocalBottomBarSpace provides if (glassPage != null) padding.calculateBottomPadding() else 0.dp,
+                    com.rigatoni534.pastaplayer.ui.LocalTabsCovered provides (nowPlaying && PlayerController.current != null),
+                ) {
+                    // Liquid glass → Where: Home and the other pages can each be plain Material 3.
+                    PlainInGlass(!(if (t == Tab.Home) settings.glassHome else settings.glassPages), floor = true) {
+                        when (t) {
+                            Tab.Home -> HomeScreen(onOpenAlbum = { openAlbum(it.id) }, onOpenArtist = { openArtist(it.name) })
+                            Tab.Library -> LibraryScreen()
+                            Tab.More -> MoreScreen()
+                            Tab.Settings -> SettingsScreen(settings, change)
+                        }
                     }
                 }
             }

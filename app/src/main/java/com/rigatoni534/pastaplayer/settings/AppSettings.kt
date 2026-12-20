@@ -101,6 +101,18 @@ data class AppSettings(
     val glassRainbow: Boolean = false,
     /** The scatter of Material shapes behind the glass (off: a plain background). */
     val glassShapes: Boolean = true,
+    /** Liquid glass on Home (cards over the bouncing shapes). */
+    val glassHome: Boolean = true,
+    /** Liquid glass on every other page (Library, More, Settings, albums, artists). */
+    val glassPages: Boolean = true,
+    /** The floating glass tab bar (off: the usual navigation bar). */
+    val glassTabBar: Boolean = true,
+    /** Dialogs, sheets and menus as glass. */
+    val glassPopups: Boolean = true,
+    /** Liquid glass the way Apple does it: glass only for controls and navigation, content stays solid. */
+    val faithfulGlass: Boolean = false,
+    /** Material 3 Expressive by the book: the stock motion and type, none of PastaPlayer's extras. */
+    val faithfulExpressive: Boolean = false,
     /** The background of the whole app follows the song that's playing. */
     val songBackground: SongBackground = SongBackground.Cover,
     /** How strongly the song background shows through (0 = faint, 1 = bold). */
@@ -159,6 +171,12 @@ object SettingsRepository {
     private val GLASS_BEND = floatPreferencesKey("glass_bend")
     private val GLASS_RAINBOW = booleanPreferencesKey("glass_rainbow")
     private val GLASS_SHAPES = booleanPreferencesKey("glass_shapes")
+    private val GLASS_HOME = booleanPreferencesKey("glass_home")
+    private val GLASS_PAGES = booleanPreferencesKey("glass_pages")
+    private val GLASS_TAB_BAR = booleanPreferencesKey("glass_tab_bar")
+    private val GLASS_POPUPS = booleanPreferencesKey("glass_popups")
+    private val FAITHFUL_GLASS = booleanPreferencesKey("faithful_glass")
+    private val FAITHFUL_EXPRESSIVE = booleanPreferencesKey("faithful_expressive")
     private val SONG_BACKGROUND = stringPreferencesKey("song_background")
     private val SONG_BACKGROUND_STRENGTH = floatPreferencesKey("song_background_strength")
     private val SONG_COLORS = booleanPreferencesKey("song_colors")
@@ -188,6 +206,12 @@ object SettingsRepository {
             glassBend = p[GLASS_BEND] ?: d.glassBend,
             glassRainbow = p[GLASS_RAINBOW] ?: d.glassRainbow,
             glassShapes = p[GLASS_SHAPES] ?: d.glassShapes,
+            glassHome = p[GLASS_HOME] ?: d.glassHome,
+            glassPages = p[GLASS_PAGES] ?: d.glassPages,
+            glassTabBar = p[GLASS_TAB_BAR] ?: d.glassTabBar,
+            glassPopups = p[GLASS_POPUPS] ?: d.glassPopups,
+            faithfulGlass = p[FAITHFUL_GLASS] ?: d.faithfulGlass,
+            faithfulExpressive = p[FAITHFUL_EXPRESSIVE] ?: d.faithfulExpressive,
             songBackground = p[SONG_BACKGROUND]?.let { runCatching { SongBackground.valueOf(it) }.getOrNull() } ?: d.songBackground,
             songBackgroundStrength = p[SONG_BACKGROUND_STRENGTH] ?: d.songBackgroundStrength,
             songColors = p[SONG_COLORS] ?: d.songColors,
@@ -224,6 +248,12 @@ object SettingsRepository {
             p[GLASS_BEND] = new.glassBend
             p[GLASS_RAINBOW] = new.glassRainbow
             p[GLASS_SHAPES] = new.glassShapes
+            p[GLASS_HOME] = new.glassHome
+            p[GLASS_PAGES] = new.glassPages
+            p[GLASS_TAB_BAR] = new.glassTabBar
+            p[GLASS_POPUPS] = new.glassPopups
+            p[FAITHFUL_GLASS] = new.faithfulGlass
+            p[FAITHFUL_EXPRESSIVE] = new.faithfulExpressive
             p[SONG_BACKGROUND] = new.songBackground.name
             p[SONG_BACKGROUND_STRENGTH] = new.songBackgroundStrength
             p[SONG_COLORS] = new.songColors

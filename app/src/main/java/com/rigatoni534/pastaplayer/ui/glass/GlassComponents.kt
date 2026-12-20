@@ -218,6 +218,21 @@ private fun GlassButtonBase(
 
 // ---- Buttons ----
 
+/**
+ * A control's coloured part (switch track, radio, checkbox, slider track): glass normally, but
+ * solid in Faithful Liquid Glass, where only the moving knob turns to glass, while you hold it.
+ */
+@Composable
+private fun Modifier.controlFill(shape: Shape, tint: Color, tintAlpha: Float, lift: Float = 0f, refraction: Dp = 8.dp): Modifier =
+    if (GlassLook.style.faithful) clip(shape).background(tint.copy(alpha = tint.alpha * tintAlpha.coerceIn(0f, 1f)))
+    else glassFill(shape, tint, tintAlpha, lift, refraction = refraction)
+
+/** A knob: solid white at rest in Faithful Liquid Glass, a clear lens while held. */
+@Composable
+private fun Modifier.knobFill(alpha: Float, lift: Float, refraction: Dp): Modifier =
+    if (GlassLook.style.faithful && lift < 0.02f) clip(CircleShape).background(Color.White.copy(alpha = alpha.coerceIn(0f, 1f)))
+    else glassFill(CircleShape, Color.White, alpha, lift, blur = 1.dp, refraction = refraction)
+
 @Composable
 fun Button(
     onClick: () -> Unit,
@@ -413,13 +428,13 @@ fun Switch(
             Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .glassFill(CircleShape, lerp(c.onSurface, c.primary, on), (0.14f + 0.7f * on) * dim, refraction = 8.dp),
+                .controlFill(CircleShape, lerp(c.onSurface, c.primary, on), (if (GlassLook.style.faithful) 0.22f + 0.78f * on else 0.14f + 0.7f * on) * dim),
         )
         Box(
             Modifier
                 .offset(x = 3.dp + travel * on, y = 3.dp)
                 .size(knobW, 26.dp)
-                .glassFill(CircleShape, Color.White, (0.92f - 0.6f * lift) * dim, lift, blur = 1.dp, refraction = 9.dp),
+                .knobFill((0.92f - 0.6f * lift) * dim, lift, 9.dp),
         )
     }
 }
@@ -438,7 +453,7 @@ fun RadioButton(selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier = 
         modifier
             .padding(8.dp)
             .size(24.dp)
-            .glassFill(CircleShape, lerp(c.onSurface, c.primary, on), 0.14f + 0.7f * on, lift, refraction = 6.dp)
+            .controlFill(CircleShape, lerp(c.onSurface, c.primary, on), 0.14f + 0.7f * on, lift, refraction = 6.dp)
             .then(if (onClick != null) Modifier.selectable(selected, source, null, enabled, Role.RadioButton, onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -461,7 +476,7 @@ fun Checkbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: 
         modifier
             .padding(8.dp)
             .size(24.dp)
-            .glassFill(shape, lerp(c.onSurface, c.primary, on), 0.14f + 0.7f * on, lift, refraction = 6.dp)
+            .controlFill(shape, lerp(c.onSurface, c.primary, on), 0.14f + 0.7f * on, lift, refraction = 6.dp)
             .then(if (onCheckedChange != null) Modifier.toggleable(checked, source, null, enabled, Role.Checkbox) { onCheckedChange(it) } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -477,7 +492,7 @@ private fun GlassThumb(source: MutableInteractionSource, enabled: Boolean) {
     Box(
         Modifier
             .size(36.dp + 10.dp * lift, 24.dp + 4.dp * lift)
-            .glassFill(CircleShape, Color.White, (0.92f - 0.62f * lift) * (if (enabled) 1f else 0.5f), lift, blur = 1.dp, refraction = 10.dp),
+            .knobFill((0.92f - 0.62f * lift) * (if (enabled) 1f else 0.5f), lift, 10.dp),
     )
 }
 
@@ -486,7 +501,7 @@ private fun GlassTrack(state: SliderState, enabled: Boolean) {
     val c = MaterialTheme.colorScheme
     val range = state.trackRange
     val f = if (range.endInclusive > range.start) ((state.value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f) else 0f
-    Box(Modifier.fillMaxWidth().height(8.dp).glassFill(CircleShape, c.onSurface, 0.14f, blur = 2.dp, refraction = 3.dp)) {
+    Box(Modifier.fillMaxWidth().height(8.dp).controlFill(CircleShape, c.onSurface, 0.14f, refraction = 3.dp)) {
         Box(Modifier.fillMaxWidth(f).fillMaxHeight().clip(CircleShape).background(c.primary.copy(alpha = if (enabled) 0.9f else 0.4f)))
     }
 }
@@ -541,7 +556,7 @@ fun Surface(
     contentColor: Color = contentColorFor(color),
     content: @Composable () -> Unit,
 ) {
-    if (!glassActive() || color.alpha < 0.02f) {
+    if (!glassActive() || color.alpha < 0.02f || GlassLook.style.faithful) {
         M3Surface(modifier = modifier, shape = shape, color = color, contentColor = contentColor, content = content)
         return
     }
@@ -559,7 +574,7 @@ fun Surface(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
-    if (!glassActive() || color.alpha < 0.02f) {
+    if (!glassActive() || color.alpha < 0.02f || GlassLook.style.faithful) {
         M3Surface(onClick = onClick, modifier = modifier, enabled = enabled, shape = shape, color = color, contentColor = contentColor, interactionSource = interactionSource, content = content)
         return
     }
@@ -593,7 +608,7 @@ fun OutlinedTextField(
     minLines: Int = 1,
     shape: Shape? = null,
 ) {
-    if (!glassActive()) {
+    if (!glassActive() || GlassLook.style.faithful) {
         M3OutlinedTextField(
             value = value, onValueChange = onValueChange, modifier = modifier, enabled = enabled, readOnly = readOnly,
             textStyle = textStyle, label = label, placeholder = placeholder, leadingIcon = leadingIcon, trailingIcon = trailingIcon,
@@ -721,7 +736,7 @@ fun AlertDialog(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
 ) {
-    if (!glassActive()) {
+    if (!glassActive() || !GlassLook.style.popups) {
         M3AlertDialog(
             onDismissRequest = onDismissRequest, confirmButton = confirmButton, modifier = modifier,
             dismissButton = dismissButton, icon = icon, title = title, text = text,
@@ -837,7 +852,7 @@ fun ModalBottomSheet(
     sheetState: SheetState = rememberModalBottomSheetState(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (!glassActive()) {
+    if (!glassActive() || !GlassLook.style.popups) {
         M3ModalBottomSheet(onDismissRequest = onDismissRequest, modifier = modifier, sheetState = sheetState, content = content)
         return
     }
@@ -859,7 +874,7 @@ fun ModalBottomSheet(
 
 @Composable
 fun DropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    if (!glassActive()) {
+    if (!glassActive() || !GlassLook.style.popups) {
         M3DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, modifier = modifier, content = content)
         return
     }
@@ -890,7 +905,7 @@ fun DatePickerDialog(
     dismissButton: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (!glassActive()) {
+    if (!glassActive() || !GlassLook.style.popups) {
         androidx.compose.material3.DatePickerDialog(onDismissRequest = onDismissRequest, confirmButton = confirmButton, dismissButton = dismissButton, content = content)
         return
     }

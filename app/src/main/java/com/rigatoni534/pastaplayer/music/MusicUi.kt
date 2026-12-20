@@ -84,7 +84,7 @@ fun AlbumArt(
     iconSize: Dp = 24.dp,
 ) {
     // In glass mode a missing cover is a tinted lens instead of a flat square.
-    val fill = if (glassActive()) {
+    val fill = if (glassActive() && !com.rigatoni534.pastaplayer.ui.GlassLook.style.faithful) {
         Modifier.glassFill(shape, MaterialTheme.colorScheme.secondaryContainer, 0.6f, refraction = 10.dp).clip(shape)
     } else {
         Modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer)
@@ -186,17 +186,18 @@ fun ListRow(
     val glass = glassActive()
     val press = remember { MutableInteractionSource() }
     // Expressive: a pressed row squishes a little and its corners round off.
-    val shape = if (glass) groupedShape(index, count, small = pressedCorner(press, 6.dp, 20.dp)) else RoundedCornerShape(pressedCorner(press, 16.dp, 28.dp))
+    // Grouped like Settings (and Pastaboard): big corners at the ends of a list, small where rows meet.
+    val shape = groupedShape(index, count, small = pressedCorner(press, 6.dp, 20.dp))
     Row(
         modifier
             .fillMaxWidth()
-            .then(if (glass) Modifier.padding(vertical = 1.dp) else Modifier)
+            .padding(vertical = 1.dp)
             .pressSquish(press, 0.97f)
-            .glassPane(shape)
+            .then(if (glass) Modifier.glassPane(shape) else Modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainer))
             .clip(shape)
             .smartTap(MaterialTheme.colorScheme.secondaryContainer)
             .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onClick)
-            .padding(horizontal = if (glass) 12.dp else 8.dp, vertical = if (glass) 8.dp else 6.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )

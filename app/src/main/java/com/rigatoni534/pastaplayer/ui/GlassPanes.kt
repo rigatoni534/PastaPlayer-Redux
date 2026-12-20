@@ -1,5 +1,7 @@
 package com.rigatoni534.pastaplayer.ui
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,10 +24,16 @@ fun groupedShape(index: Int, count: Int, big: Dp = 24.dp, small: Dp = 6.dp): Sha
     else -> RoundedCornerShape(small)
 }
 
-/** In liquid glass mode, a pane of glass in [shape] (clipped to it); otherwise nothing. */
+/**
+ * In liquid glass mode, a pane of glass in [shape] (clipped to it); otherwise nothing. In Faithful
+ * Liquid Glass, content stays solid, so the pane is a plain card instead.
+ */
 @Composable
-fun Modifier.glassPane(shape: Shape): Modifier =
-    if (glassActive()) with(LiquidGlassShapes) { this@glassPane.glass(shape) }.clip(shape) else this
+fun Modifier.glassPane(shape: Shape): Modifier = when {
+    !glassActive() -> this
+    GlassLook.style.faithful -> clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)
+    else -> with(LiquidGlassShapes) { this@glassPane.glass(shape) }.clip(shape)
+}
 
 /** A box that's a pane of glass in liquid glass mode, and plain otherwise. */
 @Composable

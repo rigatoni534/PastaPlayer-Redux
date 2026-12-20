@@ -99,8 +99,8 @@ private enum class SettingsPage(
 ) {
     Look("Look & feel", "Themes, colors, font", R.drawable.ms_palette),
     Song("Song background", "The app follows the song that's playing", R.drawable.ms_album),
-    Glass("Liquid glass", "See-through glass that bends what's behind it", R.drawable.ms_water_drop),
-    Expressive("Expressive", "Ultra Expressive and Smart Expressive", R.drawable.ms_auto_awesome),
+    Glass("Liquid glass", "Glass bars, cards and popups, and where they show", R.drawable.ms_water_drop),
+    Expressive("Expressive", "Faithful, Ultra and Smart Expressive", R.drawable.ms_auto_awesome),
     Snow("Snow", "Seasonal snowfall over the app", R.drawable.ms_ac_unit),
 }
 
@@ -360,43 +360,85 @@ private fun SongBackgroundButtons(selected: SongBackground, onSelect: (SongBackg
 }
 
 private fun LazyListScope.glassPage(settings: AppSettings, onChange: SettingsChange) {
+    val glass = settings.liquidGlass
+    val tunable = glass && !settings.faithfulGlass
     item {
         ToggleRow(GroupPosition.First, true, R.drawable.ms_water_drop, "Liquid glass",
             "Cards, bars, buttons and popups turn to glass that bends and blurs what's behind it. Bending needs Android 13 or newer.",
             settings.liquidGlass) { v -> onChange { it.copy(liquidGlass = v) } }
     }
-    val glass = settings.liquidGlass
     item {
-        SliderRow(GroupPosition.Middle, glass, R.drawable.ms_visibility, "Clarity", settings.glassClarity, 0f..1f,
+        ToggleRow(GroupPosition.Last, glass, R.drawable.ms_verified, "Faithful Liquid Glass",
+            "Like Apple does it: glass only for navigation and controls, songs and cards stay solid, with Apple's look instead of the sliders below",
+            settings.faithfulGlass) { v -> onChange { it.copy(faithfulGlass = v) } }
+    }
+
+    item { SectionHeader("Where") }
+    item {
+        ToggleRow(GroupPosition.First, glass, R.drawable.ms_home, "Home",
+            "Glass cards over the bouncing shapes", settings.glassHome) { v -> onChange { it.copy(glassHome = v) } }
+    }
+    item {
+        ToggleRow(GroupPosition.Middle, glass, R.drawable.ms_library_music, "Other pages",
+            "Library, More, Settings, albums and artists. Off, they're the usual solid Material 3, without the shapes behind",
+            settings.glassPages) { v -> onChange { it.copy(glassPages = v) } }
+    }
+    item {
+        ToggleRow(GroupPosition.Middle, glass && settings.glassPages && !settings.faithfulGlass, R.drawable.ms_interests, "Shapes behind pages",
+            "Still Material shapes behind the other pages, so the glass always has something to bend",
+            settings.glassShapes) { v -> onChange { it.copy(glassShapes = v) } }
+    }
+    item {
+        ToggleRow(GroupPosition.Middle, glass, R.drawable.ms_more_horiz, "Tab bar",
+            "A floating glass capsule. Off, it's the usual navigation bar", settings.glassTabBar) { v -> onChange { it.copy(glassTabBar = v) } }
+    }
+    item {
+        ToggleRow(GroupPosition.Last, glass, R.drawable.ms_chat_bubble, "Popups",
+            "Dialogs, sheets and menus as glass", settings.glassPopups) { v -> onChange { it.copy(glassPopups = v) } }
+    }
+
+    item { SectionHeader("Look") }
+    item {
+        SliderRow(GroupPosition.First, tunable, R.drawable.ms_visibility, "Clarity", settings.glassClarity, 0f..1f,
             { when { it < 0.25f -> "Frosted"; it < 0.6f -> "Balanced"; it < 0.85f -> "Clear"; else -> "Crystal" } }) { v -> onChange { it.copy(glassClarity = v) } }
     }
     item {
-        SliderRow(GroupPosition.Middle, glass, R.drawable.ms_cloud, "Blur", settings.glassBlur, 0f..3f,
+        SliderRow(GroupPosition.Middle, tunable, R.drawable.ms_cloud, "Blur", settings.glassBlur, 0f..3f,
             { if (it < 0.05f) "None" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBlur = v) } }
     }
     item {
-        SliderRow(GroupPosition.Middle, glass, R.drawable.ms_brightness_auto, "Refraction", settings.glassBend, 0f..2.5f,
+        SliderRow(GroupPosition.Middle, tunable, R.drawable.ms_brightness_auto, "Refraction", settings.glassBend, 0f..2.5f,
             { if (it < 0.05f) "Flat" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBend = v) } }
     }
     item {
-        ToggleRow(GroupPosition.Middle, glass, R.drawable.ms_palette, "Rainbow edges",
+        ToggleRow(GroupPosition.Last, tunable, R.drawable.ms_palette, "Rainbow edges",
             "Colors split a little where the glass bends, like a real lens", settings.glassRainbow) { v -> onChange { it.copy(glassRainbow = v) } }
     }
     item {
-        ToggleRow(GroupPosition.Last, glass, R.drawable.ms_interests, "Shapes background",
-            "Colorful shapes behind the glass, so there's always something to bend. Turn off for a plain background.",
-            settings.glassShapes) { v -> onChange { it.copy(glassShapes = v) } }
+        Text(
+            "Bending and blurring what's behind the glass needs Android 13 or newer. On older versions the glass is a flat tint.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp, top = 12.dp, end = 8.dp),
+        )
     }
 }
 
 private fun LazyListScope.expressivePage(settings: AppSettings, onChange: SettingsChange) {
+    val extras = !settings.faithfulExpressive
+    item { SectionHeader("Style") }
+    item {
+        SwitchRow(GroupPosition.Single, R.drawable.ms_verified, "Faithful Expressive",
+            "Material 3 Expressive by the book: the standard motion springs, type and colors. Ultra Expressive and Smart Expressive stay off while this is on.",
+            settings.faithfulExpressive) { v -> onChange { it.copy(faithfulExpressive = v) } }
+    }
     item { SectionHeader("Just for fun") }
-    item { UltraCard(settings, onChange) }
+    item { UltraCard(settings, onChange, enabled = extras) }
     item { Spacer(Modifier.height(8.dp)) }
     item {
-        SwitchRow(GroupPosition.Single, R.drawable.ms_auto_awesome, "Smart Expressive",
+        ToggleRow(GroupPosition.Single, extras, R.drawable.ms_auto_awesome, "Smart Expressive",
             "Animations follow what you tap: it swells up and melts into the page it opens, and back shrinks the page into where it came from",
-            settings.smartExpressive) { v -> onChange { it.copy(smartExpressive = v) } }
+            settings.smartExpressive && extras) { v -> onChange { it.copy(smartExpressive = v) } }
     }
 }
 
@@ -460,9 +502,9 @@ private fun LazyListScope.snowPage(settings: AppSettings, onChange: SettingsChan
 
 /** The featured Ultra Expressive switch: a hero shape that morphs and spins when it's on. */
 @Composable
-private fun UltraCard(settings: AppSettings, onChange: SettingsChange) {
-    val on = settings.ultraExpressive || settings.ultraMax
-    val max = settings.ultraMax
+private fun UltraCard(settings: AppSettings, onChange: SettingsChange, enabled: Boolean = true) {
+    val on = (settings.ultraExpressive || settings.ultraMax) && enabled
+    val max = settings.ultraMax && enabled
     val context = LocalContext.current
     // Five toggles within a few seconds unlocks ULTRAEXPRESSIVE.
     val toggles = remember { ArrayList<Long>() }
@@ -493,9 +535,10 @@ private fun UltraCard(settings: AppSettings, onChange: SettingsChange) {
     val progress by animateFloatAsState(if (on) wobble else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "ultraProgress")
     Surface(
         onClick = { onToggle(!on) },
+        enabled = enabled,
         shape = RoundedCornerShape(28.dp),
         color = if (on) colors.tertiaryContainer else colors.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f),
     ) {
         Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -523,7 +566,7 @@ private fun UltraCard(settings: AppSettings, onChange: SettingsChange) {
                 )
             }
             Spacer(Modifier.width(8.dp))
-            ExpressiveSwitch(on, onToggle)
+            ExpressiveSwitch(on, onToggle.takeIf { enabled }, enabled)
         }
     }
 }

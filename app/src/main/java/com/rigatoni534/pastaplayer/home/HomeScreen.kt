@@ -2,6 +2,22 @@
 
 package com.rigatoni534.pastaplayer.home
 
+import com.rigatoni534.pastaplayer.ui.songBackdrop
+import com.rigatoni534.pastaplayer.ui.LocalTabsCovered
+import com.rigatoni534.pastaplayer.ui.LocalSongBackdrop
+import com.rigatoni534.pastaplayer.ui.LocalLiquidGlass
+import com.rigatoni534.pastaplayer.ui.LocalGlassBase
+import com.rigatoni534.pastaplayer.settings.springIn
+import com.rigatoni534.pastaplayer.settings.rememberEntrance
+import com.rigatoni534.pastaplayer.settings.SectionHeader
+import com.rigatoni534.pastaplayer.settings.Entrance
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.annotation.DrawableRes
 import com.rigatoni534.pastaplayer.music.LoadingMusic
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
@@ -68,7 +84,46 @@ fun HomeScreen(onOpenAlbum: (Album) -> Unit, onOpenArtist: (Artist) -> Unit = {}
     val library = rememberLibrary()
     // A handful of songs, picked again each time the library changes or the app restarts.
     val picks = remember(library) { (library as? LibraryState.Ready)?.songs?.shuffled()?.take(5).orEmpty() }
-    TabPage("PastaPlayer", greeting()) {
+    val rediscover = remember(library) {
+        val ready = library as? LibraryState.Ready
+        if (ready == null || ready.albums.size <= 12) emptyList() else {
+            val recent = ready.recentAlbums.take(12).mapTo(HashSet()) { it.id }
+            ready.albums.filter { it.id !in recent }.shuffled().take(10)
+        }
+    }
+    val entrance = rememberEntrance()
+    // Like Pastaboard: Expressive shapes drift behind Home. In glass mode they get their own layer,
+    // so the cards on top bend and blur them.
+    val outerGlass = LocalLiquidGlass.current
+    val homeLayer = outerGlass?.let { rememberLayerBackdrop() }
+    val song = LocalSongBackdrop.current?.showing == true
+    val running = !LocalTabsCovered.current
+    Box(Modifier.fillMaxSize()) {
+        if (homeLayer != null) {
+            Box(Modifier.fillMaxSize().layerBackdrop(homeLayer).background(LocalGlassBase.current).songBackdrop()) {
+                // Under glass the shapes are the point: full colour, all the way down the page
+                // (quieter over a song's cover, so it still shows).
+                BouncingShapes(Modifier.fillMaxSize(), config = ExpressiveConfig.Home.copy(opacity = if (song) 0.7f else 1.6f), running = running)
+            }
+        } else {
+            BouncingShapes(Modifier.fillMaxSize(), fadeFrom = 0.18f, config = ExpressiveConfig.Home.copy(opacity = if (song) 0.6f else 1f), running = running)
+        }
+        CompositionLocalProvider(LocalLiquidGlass provides (homeLayer ?: outerGlass)) {
+            HomeList(library, picks, rediscover, entrance, onOpenAlbum, onOpenArtist)
+        }
+    }
+}
+
+@Composable
+private fun HomeList(
+    library: LibraryState,
+    picks: List<Song>,
+    rediscover: List<Album>,
+    entrance: Entrance,
+    onOpenAlbum: (Album) -> Unit,
+    onOpenArtist: (Artist) -> Unit,
+) {
+    TabPage("PastaPlayer", greeting(), transparent = true) {
         when (library) {
             LibraryState.NeedsPermission -> item { PermissionCard() }
             LibraryState.Loading -> item { LoadingMusic() }
@@ -83,29 +138,28 @@ fun HomeScreen(onOpenAlbum: (Album) -> Unit, onOpenArtist: (Artist) -> Unit = {}
                     )
                 }
             } else {
-                item { ShuffleAllCard(library.songs.size) { PlayerController.play(library.songs, shuffled = true) } }
-                item { Heading("Recently added") }
-                item { AlbumRow(library.recentAlbums.take(12), onOpenAlbum) }
+                item { Box(Modifier.springIn(entrance, 0)) { ShuffleAllCard(library.songs.size) { PlayerController.play(library.songs, shuffled = true) } } }
+                item { Box(Modifier.springIn(entrance, 1)) { Heading("Recently added") } }
+                item { Box(Modifier.springIn(entrance, 2)) { AlbumRow(library.recentAlbums.take(12), onOpenAlbum) } }
                 if (picks.size >= 3) {
-                    item { Heading("Quick picks", action = "Shuffle these" to { PlayerController.play(picks, shuffled = true) }) }
+                    item {
+                        Box(Modifier.springIn(entrance, 3)) {
+                            Heading("Quick picks", HeadingAction("Shuffle these", R.drawable.ms_shuffle) { PlayerController.play(picks, shuffled = true) })
+                        }
+                    }
                     itemsIndexed(picks, key = { _, s -> "pick:${s.id}" }) { i, song ->
-                        SongRow(song, onClick = { PlayerController.play(picks, i) }, index = i, count = picks.size)
+                        Box(Modifier.springIn(entrance, 4 + i)) {
+                            SongRow(song, onClick = { PlayerController.play(picks, i) }, index = i, count = picks.size)
+                        }
                     }
                 }
                 if (library.artists.size > 1) {
-                    item { Heading("Your artists") }
-                    item { ArtistRow(library.artists, onOpenArtist) }
+                    item { Box(Modifier.springIn(entrance, 9)) { Heading("Your artists") } }
+                    item { Box(Modifier.springIn(entrance, 10)) { ArtistRow(library.artists, onOpenArtist) } }
                 }
-                if (library.albums.size > 12) {
+                if (rediscover.isNotEmpty()) {
                     item { Heading("Rediscover") }
-                    item {
-                        // A different handful each time the library changes or the app restarts.
-                        val picks = remember(library) {
-                            val recent = library.recentAlbums.take(12).mapTo(HashSet()) { it.id }
-                            library.albums.filter { it.id !in recent }.shuffled().take(10)
-                        }
-                        AlbumRow(picks, onOpenAlbum)
-                    }
+                    item { AlbumRow(rediscover, onOpenAlbum) }
                 }
             }
         }
@@ -118,15 +172,20 @@ private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_
     else -> "Good evening"
 }
 
+private class HeadingAction(val label: String, @param:DrawableRes val icon: Int, val onClick: () -> Unit)
+
+/** A section's name (as in Settings and More), with an optional button on the right, like Pastaboard's. */
 @Composable
-private fun Heading(text: String, action: Pair<String, () -> Unit>? = null) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 8.dp, top = 24.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.weight(1f))
+private fun Heading(text: String, action: HeadingAction? = null) {
+    // Bottom-aligned so the button lines up with the header text, not its top padding.
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
+        Box(Modifier.weight(1f)) { SectionHeader(text) }
         if (action != null) {
-            TextButton(onClick = action.second) { Text(action.first) }
+            TextButton(onClick = action.onClick, modifier = Modifier.offset(y = 2.dp).smartTap()) {
+                Icon(painterResource(action.icon), null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(action.label)
+            }
         }
     }
 }

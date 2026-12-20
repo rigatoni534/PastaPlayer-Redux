@@ -63,22 +63,25 @@ fun PastaPlayerTheme(
     }
     val useDynamic = settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val amoled = settings.amoled && dark
-    val targetScheme: ColorScheme = remember(useDynamic, dark, amoled, settings.seedColor, settings.colorStyle, settings.contrast, settings.ultraMax, songSeed) {
+    // Faithful Expressive: Material 3 Expressive by the book, none of PastaPlayer's own extras.
+    val byTheBook = settings.faithfulExpressive
+    val ultraMax = settings.ultraMax && !byTheBook
+    val targetScheme: ColorScheme = remember(useDynamic, dark, amoled, settings.seedColor, settings.colorStyle, settings.contrast, ultraMax, songSeed) {
         val base = if (songSeed != null) {
             dynamicColorScheme(
                 seedColor = songSeed,
                 isDark = dark,
-                style = songStyle(settings),
+                style = songStyle(settings, ultraMax),
                 contrastLevel = settings.contrast.toDouble(),
                 specVersion = ColorSpec.SpecVersion.SPEC_2025,
             )
-        } else if (useDynamic && !settings.ultraMax) {
+        } else if (useDynamic && !ultraMax) {
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } else {
             dynamicColorScheme(
                 seedColor = Color(settings.seedColor),
                 isDark = dark,
-                style = if (settings.ultraMax) PaletteStyle.Rainbow else settings.colorStyle.toPaletteStyle(),
+                style = if (ultraMax) PaletteStyle.Rainbow else settings.colorStyle.toPaletteStyle(),
                 contrastLevel = settings.contrast.toDouble(),
                 specVersion = ColorSpec.SpecVersion.SPEC_2025,
             )
@@ -91,20 +94,23 @@ fun PastaPlayerTheme(
         settings.fontName?.let { Typography(fontFamily = googleFontFamily(it)) } ?: Typography()
     }
 
-    val ultra = settings.ultraExpressive || settings.ultraMax
-    com.rigatoni534.pastaplayer.ui.SmartMotion.enabled = settings.smartExpressive
-    com.rigatoni534.pastaplayer.ui.GlassLook.style = com.rigatoni534.pastaplayer.ui.GlassStyle(
-        settings.glassClarity, settings.glassBlur, settings.glassBend, settings.glassRainbow, settings.glassShapes,
-    )
-    CompositionLocalProvider(LocalUltraExpressive provides ultra, LocalUltraMax provides settings.ultraMax) {
+    val ultra = (settings.ultraExpressive || settings.ultraMax) && !byTheBook
+    com.rigatoni534.pastaplayer.ui.SmartMotion.enabled = settings.smartExpressive && !byTheBook
+    // Faithful Liquid Glass: Apple's "regular" glass, always the same, no rainbow fringes.
+    com.rigatoni534.pastaplayer.ui.GlassLook.style = if (settings.faithfulGlass) {
+        com.rigatoni534.pastaplayer.ui.GlassStyle(clarity = 0.45f, blur = 1.2f, bend = 1f, rainbow = false, faithful = true, shapes = settings.glassShapes, popups = settings.glassPopups)
+    } else {
+        com.rigatoni534.pastaplayer.ui.GlassStyle(settings.glassClarity, settings.glassBlur, settings.glassBend, settings.glassRainbow, shapes = settings.glassShapes, popups = settings.glassPopups)
+    }
+    CompositionLocalProvider(LocalUltraExpressive provides ultra, LocalUltraMax provides ultraMax) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = when {
-                settings.ultraMax -> UltraMaxMotionScheme
+                ultraMax -> UltraMaxMotionScheme
                 ultra -> UltraMotionScheme
                 else -> MotionScheme.expressive()
             },
-            typography = if (settings.ultraMax) typography.allEmphasized() else typography,
+            typography = if (ultraMax) typography.allEmphasized() else typography,
             content = content,
         )
     }
@@ -115,8 +121,8 @@ fun PastaPlayerTheme(
  * accents stay close to the cover's own colours, where the others can rotate them far away (a
  * purple cover with lime buttons). The quiet styles are kept as chosen, and Ultra Max stays Rainbow.
  */
-private fun songStyle(settings: AppSettings): PaletteStyle = when {
-    settings.ultraMax -> PaletteStyle.Rainbow
+private fun songStyle(settings: AppSettings, ultraMax: Boolean): PaletteStyle = when {
+    ultraMax -> PaletteStyle.Rainbow
     settings.colorStyle == ColorStyle.Monochrome -> PaletteStyle.Monochrome
     settings.colorStyle == ColorStyle.Neutral -> PaletteStyle.Neutral
     else -> PaletteStyle.Content

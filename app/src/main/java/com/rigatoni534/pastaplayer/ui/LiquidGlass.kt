@@ -101,9 +101,50 @@ data class GlassStyle(
     val bend: Float = 1f,
     /** Rainbow fringes where the glass bends. */
     val rainbow: Boolean = false,
+    /** Apple's rules: glass only for navigation and controls; content (cards, lists, fields) stays solid. */
+    val faithful: Boolean = false,
     /** The scatter of shapes behind the glass; off leaves a plain background. */
     val shapes: Boolean = true,
+    /** Dialogs, sheets and menus as glass. */
+    val popups: Boolean = true,
 )
+
+/** True while a page (the full player) covers the tabs, so hidden animations can pause. */
+val LocalTabsCovered = compositionLocalOf { false }
+
+/**
+ * Part of the app with liquid glass turned off (Liquid glass → Where): the usual solid Material 3
+ * look, no glass and no shapes behind it, while the rest of the app stays glass.
+ */
+@Composable
+fun PlainInGlass(plain: Boolean, floor: Boolean = false, content: @Composable () -> Unit) {
+    if (!plain || LocalLiquidGlass.current == null) {
+        content()
+        return
+    }
+    val base = LocalGlassBase.current
+    // Over a song's backdrop the page stays see-through (as it is with glass off), so the cover shows.
+    val song = LocalSongBackdrop.current?.showing == true
+    val page = if (song) Color.Transparent else base
+    MaterialTheme(
+        colorScheme = MaterialTheme.colorScheme.copy(surface = page, background = page),
+        motionScheme = MaterialTheme.motionScheme,
+        shapes = MaterialTheme.shapes,
+        typography = MaterialTheme.typography,
+    ) {
+        CompositionLocalProvider(
+            LocalLiquidGlass provides null,
+            com.rigatoni534.pastaplayer.ui.glass.LocalGlassFallback provides false,
+            LocalGlassBase provides Color.Transparent,
+        ) {
+            // A solid floor (with the song's backdrop, if one is showing), so the glass wallpaper
+            // and anything else behind can't show through.
+            if (floor) androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.fillMaxSize().pageFloor(),
+            ) { content() } else content()
+        }
+    }
+}
 
 object GlassLook {
     var style by mutableStateOf(GlassStyle())
@@ -131,7 +172,9 @@ fun LiquidGlassRoot(enabled: Boolean, content: @Composable () -> Unit) {
     val overlays = remember { GlassOverlayHost() }
     val scheme = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(appLayer)) {
+        // Copying the whole app every frame is costly, so it's only recorded while a popup needs it.
+        val recordApp = overlays.entries.isNotEmpty()
+        Box(Modifier.fillMaxSize().then(if (recordApp) Modifier.layerBackdrop(appLayer) else Modifier)) {
             Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(scheme.surface).songBackdrop().glassWallpaper())
             MaterialTheme(
                 colorScheme = scheme.copy(background = Color.Transparent, surface = Color.Transparent),
@@ -174,7 +217,7 @@ val LocalAppBackdrop = compositionLocalOf<Backdrop?> { null }
 @Composable
 fun glassOverlay(content: @Composable () -> Unit): Boolean {
     val host = LocalGlassOverlay.current ?: return false
-    if (LocalLiquidGlass.current == null) return false
+    if (LocalLiquidGlass.current == null || !GlassLook.style.popups) return false
     val entry = remember { GlassOverlayEntry() }
     val latest by androidx.compose.runtime.rememberUpdatedState(content)
     androidx.compose.runtime.SideEffect { entry.content = { latest() } }
@@ -192,7 +235,8 @@ fun glassOverlay(content: @Composable () -> Unit): Boolean {
 @Composable
 fun Modifier.glassWallpaper(): Modifier {
     // Hidden in settings: the page stays plain and the glass only bends what's on it.
-    if (!GlassLook.style.shapes) return this
+    // Apple's apps keep their own plain backgrounds; and the shapes can be turned off.
+    if (GlassLook.style.faithful || !GlassLook.style.shapes) return this
     val c = MaterialTheme.colorScheme
     val palette = listOf(c.primaryContainer, c.tertiaryContainer, c.secondaryContainer, c.primary, c.tertiary)
     // Over a song's backdrop the shapes step back, so the cover shows through.
@@ -240,7 +284,7 @@ val liquidGlassOn: Boolean @Composable get() = LocalLiquidGlass.current != null
 
 /** A surface's color in liquid glass mode: clear, since [liquidGlass] paints it. */
 @Composable
-fun glassColor(color: Color): Color = if (com.rigatoni534.pastaplayer.ui.glass.glassActive()) Color.Transparent else color
+fun glassColor(color: Color): Color = if (com.rigatoni534.pastaplayer.ui.glass.glassActive() && !GlassLook.style.faithful) Color.Transparent else color
 
 /** The light catching a pane's rim from the top left, like iOS glass: specular, not an outline. */
 val PaneHighlight = Highlight(width = 1.dp, alpha = 0.6f)
@@ -291,7 +335,7 @@ fun Modifier.glassOver(
             if (b > 0.1f) blur(b)
             if (bends) lens(refraction.toPx() * look.bend, refraction.toPx() * 2f * look.bend, chromaticAberration = look.rainbow)
         },
-        highlight = (highlight ?: if (sheen) PaneHighlight else null)?.let { h -> { h } },
+        highlight = (highlight ?: if (sheen || look.faithful) PaneHighlight else null)?.let { h -> { h } },
         shadow = null,
         layerBlock = layerBlock,
         onDrawSurface = {
@@ -318,7 +362,7 @@ object LiquidGlassShapes {
     /** A card or grouped row. */
     @Composable
     fun Modifier.glass(shape: Shape): Modifier =
-        if (com.rigatoni534.pastaplayer.ui.glass.glassActive()) {
+        if (com.rigatoni534.pastaplayer.ui.glass.glassActive() && !GlassLook.style.faithful) {
             paneTint(MaterialTheme.colorScheme.surfaceContainer).let { (t, a) -> glassFill(shape, t, a, refraction = 22.dp, semantic = false) }
         } else this
 }

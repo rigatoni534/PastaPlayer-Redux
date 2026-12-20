@@ -2,6 +2,16 @@
 
 package com.rigatoni534.pastaplayer.more
 
+import androidx.compose.material3.Surface
+import com.rigatoni534.pastaplayer.settings.springIn
+import com.rigatoni534.pastaplayer.settings.rememberEntrance
+import com.rigatoni534.pastaplayer.ui.glass.glassBackground
+import com.rigatoni534.pastaplayer.ui.LiquidGlassShapes
+import com.rigatoni534.pastaplayer.ui.glassColor
+import kotlin.math.roundToInt
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
 import com.rigatoni534.pastaplayer.ui.pressedCorner
 import com.rigatoni534.pastaplayer.ui.pressSquish
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -80,13 +90,14 @@ private const val GitHub = "https://github.com/rigatoni534/PastaPlayer-Redux"
 fun MoreScreen() {
     val library = rememberLibrary()
     val context = LocalContext.current
+    val entrance = rememberEntrance()
     TabPage("More", "Tools and the little extras") {
         (library as? LibraryState.Ready)?.takeIf { it.songs.isNotEmpty() }?.let { ready ->
-            item(key = "stats") { LibraryStats(ready) }
+            item(key = "stats") { Box(Modifier.springIn(entrance, 0)) { LibraryStats(ready) } }
         }
-        item(key = "listening") { SectionHeader("Listening") }
-        item(key = "sleep") { SleepTimerCard() }
-        item(key = "eq") {
+        item(key = "listening") { Box(Modifier.springIn(entrance, 1)) { SectionHeader("Listening") } }
+        item(key = "sleep") { Box(Modifier.springIn(entrance, 2)) { SleepTimerCard() } }
+        item(key = "eq") { Box(Modifier.springIn(entrance, 3)) {
             CategoryRow(
                 position = GroupPosition.Middle,
                 icon = R.drawable.ms_equalizer,
@@ -95,8 +106,8 @@ fun MoreScreen() {
                 summary = "Tune the sound with your phone's equalizer",
                 index = 1,
             ) { openEqualizer(context) }
-        }
-        item(key = "rescan") {
+        } }
+        item(key = "rescan") { Box(Modifier.springIn(entrance, 4)) {
             CategoryRow(
                 position = GroupPosition.Last,
                 icon = R.drawable.ms_sync,
@@ -108,21 +119,33 @@ fun MoreScreen() {
                 MusicLibrary.refresh(context)
                 Toast.makeText(context, "Looking for new music", Toast.LENGTH_SHORT).show()
             }
+        } }
+        item(key = "aboutHeader") { Box(Modifier.springIn(entrance, 5)) { SectionHeader("About") } }
+        item(key = "about") { Box(Modifier.springIn(entrance, 6)) { AboutCard() } }
+        item(key = "footer") {
+            Text(
+                "Best served al dente.",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+            )
         }
-        item(key = "aboutHeader") { SectionHeader("About") }
-        item(key = "about") { AboutCard() }
     }
 }
 
-/** Songs, albums and artists as three big numbers, each in its own shape, and the total time. */
+/**
+ * Songs, albums and artists as three tiles (like Pastaboard's typing stats): the numbers count up
+ * and each shape pops in with a little turn. Under them, the total time.
+ */
 @Composable
 private fun LibraryStats(ready: LibraryState.Ready) {
     val hours = ready.songs.sumOf { it.durationMs } / 3_600_000.0
-    Group(GroupPosition.Single) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            Stat(ready.songs.size, "songs", MaterialShapes.Cookie9Sided, R.drawable.ms_music_note)
-            Stat(ready.albums.size, "albums", MaterialShapes.Sunny, R.drawable.ms_album)
-            Stat(ready.artists.size, "artists", MaterialShapes.Clover4Leaf, R.drawable.ms_person)
+    Column {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatTile(ready.songs.size, "songs", MaterialShapes.Cookie9Sided, R.drawable.ms_music_note, 0, Modifier.weight(1f))
+            StatTile(ready.albums.size, "albums", MaterialShapes.Sunny, R.drawable.ms_album, 1, Modifier.weight(1f))
+            StatTile(ready.artists.size, "artists", MaterialShapes.Clover4Leaf, R.drawable.ms_person, 2, Modifier.weight(1f))
         }
         Text(
             when {
@@ -130,27 +153,61 @@ private fun LibraryStats(ready: LibraryState.Ready) {
                 hours >= 1 -> "About an hour of music"
                 else -> "About ${(hours * 60).toInt().coerceAtLeast(1)} minutes of music"
             },
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp),
         )
     }
 }
 
+/** A number that counts up from zero when it first shows, then rolls to each new value. */
 @Composable
-private fun Stat(count: Int, label: String, shape: RoundedPolygon, @DrawableRes icon: Int) {
+private fun rememberCountUp(target: Int, delayMillis: Long): Int {
+    val value = remember { Animatable(0f) }
+    LaunchedEffect(target) {
+        if (value.value == 0f && delayMillis > 0) delay(delayMillis)
+        value.animateTo(target.toFloat(), tween(900, easing = FastOutSlowInEasing))
+    }
+    return value.value.roundToInt()
+}
+
+@Composable
+private fun StatTile(count: Int, label: String, shape: RoundedPolygon, @DrawableRes icon: Int, index: Int, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(56.dp).clip(shape.toShape()).background(c.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(icon), null, tint = c.onPrimaryContainer, modifier = Modifier.size(24.dp))
+    val shown = rememberCountUp(count, 150L + index * 90L)
+    // The icon's shape pops in and settles with a little turn.
+    val pop = remember { Animatable(0f) }
+    val spatial = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    LaunchedEffect(Unit) {
+        delay(100L + index * 90L)
+        pop.animateTo(1f, spatial)
+    }
+    val tile = RoundedCornerShape(24.dp)
+    val iconShape = shape.toShape()
+    Surface(
+        shape = tile,
+        color = glassColor(c.surfaceContainer),
+        modifier = modifier.then(with(LiquidGlassShapes) { Modifier.glass(tile) }),
+    ) {
+        Column(Modifier.padding(vertical = 18.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .graphicsLayer {
+                        scaleX = 0.4f + 0.6f * pop.value
+                        scaleY = 0.4f + 0.6f * pop.value
+                        rotationZ = (1f - pop.value) * -60f
+                    }
+                    .clip(iconShape)
+                    .glassBackground(c.primaryContainer, iconShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(icon), null, tint = c.onPrimaryContainer, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("$shown", style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 1, textAlign = TextAlign.Center)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
         }
-        Spacer(Modifier.height(8.dp))
-        Text("$count", style = MaterialTheme.typography.headlineSmallEmphasized, color = c.onSurface)
-        Text(label, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
     }
 }
 
