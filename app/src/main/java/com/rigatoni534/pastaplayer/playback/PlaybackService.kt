@@ -2,6 +2,7 @@ package com.rigatoni534.pastaplayer.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.media.audiofx.AudioEffect
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -42,6 +43,10 @@ class PlaybackService : MediaSessionService() {
             .setSessionActivity(open)
             .setCallback(Callback)
             .build()
+        SleepTimer.attach(player)
+        // Let the phone's equalizer (and other sound effects apps) work on PastaPlayer's sound.
+        audioSession = player.audioSessionId
+        sendBroadcast(effectsIntent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION, player.audioSessionId))
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -53,12 +58,34 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        SleepTimer.detach()
+        session?.player?.let { sendBroadcast(effectsIntent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION, (it as ExoPlayer).audioSessionId)) }
+        audioSession = null
         session?.run {
             player.release()
             release()
         }
         session = null
         super.onDestroy()
+    }
+
+    private fun effectsIntent(action: String, id: Int) = Intent(action)
+        .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, id)
+        .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
+        .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+
+    companion object {
+        /** The player's audio session while the service runs, for opening the phone's equalizer. */
+        var audioSession: Int? = null
+            private set
+
+        /** The phone's equalizer screen for PastaPlayer's sound, or null if music hasn't started yet. */
+        fun equalizerIntent(packageName: String): Intent? = audioSession?.let { id ->
+            Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
+                .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, id)
+                .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
+                .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+        }
     }
 
     private object Callback : MediaSession.Callback {

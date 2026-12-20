@@ -6,7 +6,7 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 0.3.0 Expressive** (early preview). This is the `main` branch, the stable version of PastaPlayer.
+**Current version: 0.3.1** (early preview). This is the `main` branch, the stable version of PastaPlayer.
 New features are tried out first in [PastaPlayer Experimental](https://github.com/rigatoni534/PastaPlayer-Redux/tree/experimental),
 on the `experimental` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
@@ -14,7 +14,8 @@ on the `experimental` branch. The website lives on the [`pages`](https://github.
 
 - **Library**: every song on the phone (read from Android's media library), sorted into Songs, Albums and
   Artists, with search. Album and artist pages with Play and Shuffle. Updates by itself when music is added.
-- **Home**: Shuffle all, recently added albums, and a few albums to rediscover.
+- **Home**: Shuffle all, recently added albums, Quick picks (a few songs to shuffle), your artists, and a few
+  albums to rediscover.
 - **Playback** (Media3): plays in the background with notification, lock-screen and headphone controls;
   pauses when headphones are unplugged. Shuffle, repeat all / one, Play next and Add to queue.
 - **Mini player and full player**: a mini player over the tabs (swipe to skip) and a full player coloured from
@@ -22,7 +23,8 @@ on the `experimental` branch. The website lives on the [`pages`](https://github.
 - **Follows your song**: the whole app's background is the playing song's album cover, blurred to fill the
   screen, or a gradient made from its colors (or off). The app's colors come from the cover too and change
   smoothly with the song. Both are in Settings → Song background.
-- **More** is still empty.
+- **More**: library stats, a sleep timer (15 min, 30 min, 1 hour or the end of the song, fading out gently),
+  your phone's equalizer, a button to look for new music, and About with links to the website and source.
 - **Look & feel** (from Pastaboard): light, dark or system; 24 one-tap themes; Material You wallpaper colors;
   a custom color with palette styles and contrast levels; pure black for OLED screens; any Google Font.
 - **Liquid glass** (from Pastaboard): cards, bars, buttons and popups turn to glass that blurs and bends what's

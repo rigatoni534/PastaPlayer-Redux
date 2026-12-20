@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.player
 
+import com.rigatoni534.pastaplayer.ui.MarqueeText
 import android.net.Uri
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.LocalIndication
@@ -9,6 +10,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
 import com.rigatoni534.pastaplayer.ui.WavySeekBar
+import com.rigatoni534.pastaplayer.ui.PlayingBars
+import com.rigatoni534.pastaplayer.ui.expressiveItem
 import com.rigatoni534.pastaplayer.ui.expressiveSwap
 import com.rigatoni534.pastaplayer.ui.pressSquish
 import com.rigatoni534.pastaplayer.ui.pressedCorner
@@ -41,6 +44,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -282,13 +286,11 @@ private fun NowPlayingContent(item: MediaItem, onClose: () -> Unit, onOpenAlbum:
                     .then(if (glassActive()) Modifier.padding(horizontal = 16.dp, vertical = 18.dp) else Modifier),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(
+                MarqueeText(
                     item.title,
                     style = MaterialTheme.typography.headlineSmallEmphasized,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().basicMarquee(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
                     item.artist,
@@ -462,30 +464,40 @@ private fun QueueSheet(onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Text(
             "Up next",
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
+            style = MaterialTheme.typography.headlineSmallEmphasized,
+            modifier = Modifier.padding(start = 24.dp),
         )
+        val left = (queue.size - at - 1).coerceAtLeast(0)
         Text(
-            "${queue.size} songs" + if (PlayerController.shuffle) " · shuffled" else "",
+            (if (left == 0) "This is the last song" else if (left == 1) "1 more song" else "$left more songs") +
+                if (PlayerController.shuffle) " · shuffled" else "",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
         )
         LazyColumn(state = list, modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
-            items(queue, key = { "${it.index}:${it.item.mediaId}" }) { entry ->
+            itemsIndexed(queue, key = { _, it -> "${it.index}:${it.item.mediaId}" }) { i, entry ->
                 val current = entry.index == currentIndex
-                QueueRow(entry.item, current, onClick = { PlayerController.skipTo(entry.index) }, onRemove = { PlayerController.remove(entry.index) })
+                QueueRow(
+                    entry.item,
+                    current,
+                    played = i < at,
+                    onClick = { PlayerController.skipTo(entry.index) },
+                    onRemove = { PlayerController.remove(entry.index) },
+                    modifier = expressiveItem(),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun QueueRow(item: MediaItem, current: Boolean, onClick: () -> Unit, onRemove: () -> Unit) {
+private fun QueueRow(item: MediaItem, current: Boolean, played: Boolean, onClick: () -> Unit, onRemove: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+        // Songs already played are faded back.
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).graphicsLayer { alpha = if (played) 0.55f else 1f },
         shape = RoundedCornerShape(16.dp),
         color = if (current) c.secondaryContainer else Color.Transparent,
     ) {
@@ -503,7 +515,7 @@ private fun QueueRow(item: MediaItem, current: Boolean, onClick: () -> Unit, onR
                 Text(item.artist, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (current) {
-                Icon(painterResource(R.drawable.ms_music_note_fill), "Playing now", tint = c.primary, modifier = Modifier.padding(12.dp))
+                PlayingBars(PlayerController.isPlaying, c.primary, Modifier.padding(14.dp).size(20.dp))
             } else {
                 IconButton(onClick = onRemove) { Icon(painterResource(R.drawable.ms_close), "Remove from queue") }
             }

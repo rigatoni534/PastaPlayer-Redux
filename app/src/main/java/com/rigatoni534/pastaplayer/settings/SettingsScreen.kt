@@ -414,8 +414,8 @@ private fun LazyListScope.snowPage(settings: AppSettings, onChange: SettingsChan
                         else "Only available from December 1 to February 1",
                     )
                 }
-                if (season) ExpressiveSwitch(on) { v -> onChange { it.copy(snowfall = v) } }
-                else Switch(checked = false, onCheckedChange = null, enabled = false)
+                Spacer(Modifier.width(12.dp))
+                ExpressiveSwitch(on, { v: Boolean -> onChange { it.copy(snowfall = v) } }.takeIf { season }, season)
             }
         }
     }
@@ -564,8 +564,8 @@ private fun ToggleRow(
                 SettingTitle(icon, title)
                 SettingSubtitle(subtitle)
             }
-            if (enabled) ExpressiveSwitch(checked, onChange)
-            else Switch(checked = checked, onCheckedChange = null, enabled = false)
+            Spacer(Modifier.width(12.dp))
+            ExpressiveSwitch(checked, onChange.takeIf { enabled }, enabled)
         }
     }
 }

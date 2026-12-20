@@ -2,6 +2,10 @@
 
 package com.rigatoni534.pastaplayer.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.animation.ContentTransform
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.toShape
@@ -50,6 +54,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -240,3 +245,77 @@ fun shapeFor(key: String): Shape {
     )
     return all[(key.hashCode() and Int.MAX_VALUE) % all.size].toShape()
 }
+
+/**
+ * Three little bars that bounce to the music while [playing] (and settle low when paused): marks
+ * the song that's on in lists.
+ */
+@Composable
+fun PlayingBars(playing: Boolean, color: Color, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "bars")
+    val beats = listOf(520, 380, 610).map { period ->
+        transition.animateFloat(
+            0.25f,
+            1f,
+            infiniteRepeatable(tween(period, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "bar",
+        )
+    }
+    val motion = MaterialTheme.motionScheme
+    val live by animateFloatAsState(if (playing) 1f else 0f, motion.defaultSpatialSpec(), label = "barsLive")
+    Canvas(modifier.semantics { contentDescription = if (playing) "Playing" else "Paused" }) {
+        val w = size.width / 5
+        beats.forEachIndexed { i, beat ->
+            val rest = 0.3f
+            val h = size.height * (rest + (beat.value - rest).coerceAtLeast(0f) * live).coerceIn(0.2f, 1f)
+            drawRoundRect(
+                color,
+                topLeft = Offset(w * (i * 2), size.height - h),
+                size = Size(w, h),
+                cornerRadius = CornerRadius(w / 2, w / 2),
+            )
+        }
+    }
+}
+
+/** Fades the left and right edges of what's drawn, so scrolling text slides in and out softly. */
+fun Modifier.fadeEdges(width: Dp = 20.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val w = width.toPx().coerceAtMost(size.width / 2)
+        drawRect(
+            androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), endX = w),
+            size = Size(w, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+        drawRect(
+            androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - w, endX = size.width),
+            topLeft = Offset(size.width - w, 0f), size = Size(w, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+    }
+
+/** One centred line that scrolls (with soft edges) only when it's too long to fit. */
+@Composable
+fun MarqueeText(
+    text: String,
+    style: androidx.compose.ui.text.TextStyle,
+    modifier: Modifier = Modifier,
+    fontWeight: androidx.compose.ui.text.font.FontWeight? = null,
+) {
+    var full by remember(text) { androidx.compose.runtime.mutableIntStateOf(0) }
+    var box by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val long = box > 0 && full > box
+    androidx.compose.material3.Text(
+        text,
+        style = style,
+        fontWeight = fontWeight,
+        maxLines = 1,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        onTextLayout = { full = it.size.width },
+        modifier = modifier
+            .onSizeChanged { box = it.width }
+            .then(if (long) Modifier.fadeEdges() else Modifier)
+            .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1600, repeatDelayMillis = 2400, velocity = 36.dp),
+    )
+}
+

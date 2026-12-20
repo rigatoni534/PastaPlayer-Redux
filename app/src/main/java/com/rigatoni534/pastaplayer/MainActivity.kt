@@ -212,6 +212,11 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
         nowPlaying = false
         select(Tab.Library)
     }
+    fun openArtist(name: String) {
+        LibraryRequests.artist(name)
+        nowPlaying = false
+        select(Tab.Library)
+    }
     // Every time the app opens (or comes back to the front), look for a newer release.
     val context = LocalContext.current
     LifecycleEventEffect(Lifecycle.Event.ON_START) { UpdateNotice.onAppOpened(context, AppChannel.displayVersion) }
@@ -291,7 +296,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
             ) { t ->
                 CompositionLocalProvider(LocalBottomBarSpace provides if (glassPage != null) padding.calculateBottomPadding() else 0.dp) {
                     when (t) {
-                        Tab.Home -> HomeScreen(onOpenAlbum = { openAlbum(it.id) })
+                        Tab.Home -> HomeScreen(onOpenAlbum = { openAlbum(it.id) }, onOpenArtist = { openArtist(it.name) })
                         Tab.Library -> LibraryScreen()
                         Tab.More -> MoreScreen()
                         Tab.Settings -> SettingsScreen(settings, change)

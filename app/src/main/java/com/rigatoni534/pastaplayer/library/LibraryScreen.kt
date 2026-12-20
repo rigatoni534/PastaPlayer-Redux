@@ -2,6 +2,10 @@
 
 package com.rigatoni534.pastaplayer.library
 
+import com.rigatoni534.pastaplayer.music.LoadingMusic
+import androidx.compose.material3.toShape
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.rigatoni534.pastaplayer.ui.pressSquish
@@ -51,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rigatoni534.pastaplayer.R
@@ -104,18 +109,28 @@ private fun pageOf(key: String): Page = when {
     else -> Page.Lists
 }
 
-/** Lets another tab open an album page in Library (Home's album tiles use this). */
+/** Lets another tab open an album or artist page in Library (Home's tiles use this). */
 object LibraryRequests {
-    var album by mutableStateOf<Long?>(null)
+    /** A page to open, as a page key ("album:12", "artist:Name"). */
+    var page by mutableStateOf<String?>(null)
+        private set
 
-    fun take(): Long? = album.also { album = null }
+    var album: Long?
+        get() = page?.takeIf { it.startsWith("album:") }?.removePrefix("album:")?.toLongOrNull()
+        set(value) { page = value?.let { "album:$it" } }
+
+    fun artist(name: String) {
+        page = "artist:$name"
+    }
+
+    fun take(): String? = page.also { page = null }
 }
 
 /** Library: every song, album and artist on the phone, with search, and album and artist pages. */
 @Composable
 fun LibraryScreen() {
     val library = rememberLibrary()
-    var pageKey by rememberSaveable { mutableStateOf(LibraryRequests.take()?.let { "album:$it" } ?: "") }
+    var pageKey by rememberSaveable { mutableStateOf(LibraryRequests.take() ?: "") }
     // Album pages opened from an artist go back to that artist.
     var returnTo by rememberSaveable { mutableStateOf("") }
     val page = pageOf(pageKey)
@@ -124,10 +139,10 @@ fun LibraryScreen() {
         returnTo = if (p is Page.OfAlbum && page is Page.OfArtist) pageKey else ""
         pageKey = p.key()
     }
-    LaunchedEffect(LibraryRequests.album) {
+    LaunchedEffect(LibraryRequests.page) {
         LibraryRequests.take()?.let {
             returnTo = ""
-            pageKey = "album:$it"
+            pageKey = it
         }
     }
     val back = pageOf(returnTo).takeIf { page is Page.OfAlbum } ?: Page.Lists
@@ -165,7 +180,7 @@ private fun LibraryLists(library: LibraryState, open: (Page) -> Unit) {
     var section by rememberSaveable { mutableStateOf(Section.Songs) }
     var query by rememberSaveable { mutableStateOf("") }
     val ready = library as? LibraryState.Ready
-    val subtitle = ready?.let { "${it.songs.size} songs · ${it.albums.size} albums" }
+    val subtitle = ready?.takeIf { it.songs.isNotEmpty() }?.let { countText(it.songs.size, "song") + " · " + countText(it.albums.size, "album") }
     TabPage("Library", subtitle) {
         when (library) {
             LibraryState.NeedsPermission -> item { PermissionCard() }
@@ -173,7 +188,10 @@ private fun LibraryLists(library: LibraryState, open: (Page) -> Unit) {
             is LibraryState.Ready -> if (library.songs.isEmpty()) {
                 item {
                     MessageCard(
-                        "No music yet",
+                        icon = R.drawable.ms_music_note,
+                        shape = MaterialShapes.Flower,
+                        title = "No music yet",
+                        body =
                         "Songs saved on your phone show up here. Copy some music onto it (a Music folder works) and they'll appear by themselves.",
                     )
                 }
@@ -211,7 +229,7 @@ private fun Album.matches(q: String) = q.isEmpty() || title.contains(q, true) ||
 
 @Composable
 private fun Loading() {
-    Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
+    LoadingMusic()
 }
 
 /** Songs / Albums / Artists as one connected button group. */
@@ -241,13 +259,25 @@ private fun SectionButtons(selected: Section, onSelect: (Section) -> Unit) {
     }
 }
 
-private fun LazyListScope.nothingFound(q: String) = item {
-    Text(
-        "Nothing matches \"$q\"",
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(16.dp),
-    )
+/** In place of the list when a search finds nothing. */
+private fun LazyListScope.nothingFound(q: String) = item(key = "nothing") {
+    val c = MaterialTheme.colorScheme
+    Column(
+        expressiveItem().fillMaxWidth().padding(vertical = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(72.dp).clip(MaterialShapes.Ghostish.toShape()).background(c.secondaryContainer), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ms_search), null, tint = c.onSecondaryContainer, modifier = Modifier.size(30.dp))
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("Nothing matches \"$q\"", style = MaterialTheme.typography.titleMediumEmphasized, textAlign = TextAlign.Center)
+        Text(
+            "Try fewer letters, or another tab",
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
 }
 
 private fun LazyListScope.songList(songs: List<Song>, q: String) {
@@ -352,7 +382,7 @@ private fun AlbumPage(album: Album, onBack: () -> Unit, onArtist: (String) -> Un
         countText(album.songs.size, "song"),
         formatDuration(album.durationMs),
     ).joinToString(" · ")
-    TabPage(album.title, album.artist, navigationIcon = { BackButton(onBack) }) {
+    TabPage(album.title, details, navigationIcon = { BackButton(onBack) }) {
         item {
             Column(
                 Modifier
@@ -364,13 +394,19 @@ private fun AlbumPage(album: Album, onBack: () -> Unit, onArtist: (String) -> Un
             ) {
                 AlbumArt(album.artUri, Modifier.fillMaxWidth(0.72f).aspectRatio(1f), RoundedCornerShape(28.dp), iconSize = 64.dp)
                 Spacer(Modifier.height(16.dp))
+                // The artist, as a link to their page.
                 Text(
                     album.artist,
                     style = MaterialTheme.typography.titleMediumEmphasized,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onArtist(album.artist) }.padding(horizontal = 6.dp, vertical = 2.dp),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onArtist(album.artist) }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
-                Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 PlayButtons(
                     onPlay = { PlayerController.play(album.songs) },
                     onShuffle = { PlayerController.play(album.songs, shuffled = true) },
@@ -383,7 +419,8 @@ private fun AlbumPage(album: Album, onBack: () -> Unit, onArtist: (String) -> Un
                 song,
                 onClick = { PlayerController.play(album.songs, i) },
                 showArt = false,
-                subtitle = song.artist,
+                // The album's artist is already at the top; only mention guests.
+                subtitle = song.artist.takeIf { it != album.artist },
                 index = i,
                 count = album.songs.size,
             )

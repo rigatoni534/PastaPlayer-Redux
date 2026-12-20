@@ -77,7 +77,7 @@ fun rememberCoverScheme(cover: Uri?): ColorScheme {
         val made = dynamicColorScheme(
             seedColor = s,
             isDark = dark,
-            style = PaletteStyle.TonalSpot,
+            style = PaletteStyle.Content,
             specVersion = ColorSpec.SpecVersion.SPEC_2025,
         )
         when {

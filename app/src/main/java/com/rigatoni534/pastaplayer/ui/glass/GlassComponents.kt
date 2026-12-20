@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaplayer.ui.glass
 
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -383,7 +385,12 @@ fun Switch(
     enabled: Boolean = true,
 ) {
     if (!glassActive()) {
-        M3Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, thumbContent = thumbContent, enabled = enabled)
+        // The default disabled "on" knob is the surface colour, which is see-through over a song's backdrop.
+        val solid = MaterialTheme.colorScheme.surfaceContainerLowest
+        M3Switch(
+            checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, thumbContent = thumbContent, enabled = enabled,
+            colors = SwitchDefaults.colors(disabledCheckedThumbColor = solid, disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f).compositeOver(solid)),
+        )
         return
     }
     val c = MaterialTheme.colorScheme
@@ -837,7 +844,9 @@ fun ModalBottomSheet(
     M3ModalBottomSheet(
         onDismissRequest = onDismissRequest, modifier = modifier, sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.78f),
+        // Nearly solid: the blur behind is off on some phones (and in battery saver), and lists
+        // in a sheet mustn't mix with the text underneath.
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.93f),
         tonalElevation = 0.dp,
     ) {
         val scope = this
@@ -857,7 +866,7 @@ fun DropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modi
     M3DropdownMenu(
         expanded = expanded, onDismissRequest = onDismissRequest, modifier = modifier,
         shape = RoundedCornerShape(22.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
         tonalElevation = 0.dp,
     ) {
         val scope = this

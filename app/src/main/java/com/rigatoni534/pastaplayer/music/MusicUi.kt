@@ -1,5 +1,16 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.rigatoni534.pastaplayer.music
 
+import com.rigatoni534.pastaplayer.ui.rememberSpin
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.compose.material3.toShape
+import androidx.compose.material3.MaterialShapes
+import androidx.annotation.DrawableRes
+import androidx.compose.ui.graphics.Color
+import com.rigatoni534.pastaplayer.ui.PlayingBars
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.rigatoni534.pastaplayer.ui.pressSquish
@@ -107,7 +118,8 @@ fun SongRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     showArt: Boolean = true,
-    subtitle: String = song.artist,
+    /** Shown before the length (the artist, by default); null for just the length. */
+    subtitle: String? = song.artist,
     index: Int = 0,
     count: Int = 1,
 ) {
@@ -115,11 +127,19 @@ fun SongRow(
     val accent = MaterialTheme.colorScheme.primary
     ListRow(onClick, modifier, index, count) {
         if (showArt) {
-            AlbumArt(song.artUri, Modifier.size(48.dp))
+            Box(contentAlignment = Alignment.Center) {
+                AlbumArt(song.artUri, Modifier.size(48.dp))
+                // The song that's on gets little dancing bars over its cover.
+                if (playing) {
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.38f)), contentAlignment = Alignment.Center) {
+                        PlayingBars(PlayerController.isPlaying, Color.White, Modifier.size(20.dp))
+                    }
+                }
+            }
         } else {
             Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
                 if (playing) {
-                    Icon(painterResource(R.drawable.ms_music_note_fill), null, tint = accent, modifier = Modifier.size(20.dp))
+                    PlayingBars(PlayerController.isPlaying, accent, Modifier.size(18.dp))
                 } else {
                     Text(
                         if (song.track > 0) song.track.toString() else "–",
@@ -140,7 +160,7 @@ fun SongRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "$subtitle · ${formatDuration(song.durationMs)}",
+                listOfNotNull(subtitle, formatDuration(song.durationMs)).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -210,24 +230,46 @@ private fun SongMenu(song: Song) {
     }
 }
 
-/** A rounded card for messages in place of a list (no permission, no music, nothing found). */
+/**
+ * A card for messages in place of a list (no permission, no music): a big, slowly turning
+ * Material shape with an [icon] in it, then the title, the message and an optional action.
+ */
 @Composable
 fun MessageCard(
     title: String,
     body: String,
     modifier: Modifier = Modifier,
+    @DrawableRes icon: Int = R.drawable.ms_library_music,
+    shape: RoundedPolygon = MaterialShapes.Cookie9Sided,
     action: (@Composable () -> Unit)? = null,
 ) {
+    val c = MaterialTheme.colorScheme
+    val spin = rememberSpin(true, periodMillis = 30_000)
     Surface(
-        modifier = modifier.fillMaxWidth().glassPane(RoundedCornerShape(28.dp)),
-        shape = RoundedCornerShape(28.dp),
-        color = glassColor(MaterialTheme.colorScheme.surfaceContainer),
+        modifier = modifier.fillMaxWidth().glassPane(RoundedCornerShape(32.dp)),
+        shape = RoundedCornerShape(32.dp),
+        color = glassColor(c.surfaceContainer),
     ) {
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .size(112.dp)
+                        .graphicsLayer { rotationZ = spin.value }
+                        .clip(shape.toShape())
+                        .background(c.primaryContainer),
+                )
+                Icon(painterResource(icon), null, tint = c.onPrimaryContainer, modifier = Modifier.size(44.dp))
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(title, style = MaterialTheme.typography.headlineSmallEmphasized, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(8.dp))
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
             if (action != null) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(20.dp))
                 action()
             }
         }
@@ -243,6 +285,8 @@ fun PermissionCard(modifier: Modifier = Modifier) {
         if (granted) MusicLibrary.refresh(context) else refused = true
     }
     MessageCard(
+        icon = R.drawable.ms_lock,
+        shape = MaterialShapes.Sunny,
         title = "Find your music",
         body = if (refused) {
             "PastaPlayer needs to see the music on your phone. Allow \"Music and audio\" in the app's settings, then come back."
@@ -251,7 +295,7 @@ fun PermissionCard(modifier: Modifier = Modifier) {
         },
         modifier = modifier,
     ) {
-        Button(onClick = {
+        Button(modifier = Modifier.height(52.dp), onClick = {
             if (refused) {
                 context.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
@@ -263,5 +307,22 @@ fun PermissionCard(modifier: Modifier = Modifier) {
         }) {
             Text(if (refused) "Open settings" else "Allow access")
         }
+    }
+}
+
+/** The spinner shown while the library is being read, with a word about what's happening. */
+@Composable
+fun LoadingMusic() {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 56.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        androidx.compose.material3.LoadingIndicator(Modifier.size(56.dp))
+        Spacer(Modifier.height(14.dp))
+        Text(
+            "Finding your music…",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

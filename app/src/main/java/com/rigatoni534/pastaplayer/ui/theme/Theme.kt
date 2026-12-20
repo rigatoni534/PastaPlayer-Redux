@@ -68,7 +68,7 @@ fun PastaPlayerTheme(
             dynamicColorScheme(
                 seedColor = songSeed,
                 isDark = dark,
-                style = if (settings.ultraMax) PaletteStyle.Rainbow else settings.colorStyle.toPaletteStyle(),
+                style = songStyle(settings),
                 contrastLevel = settings.contrast.toDouble(),
                 specVersion = ColorSpec.SpecVersion.SPEC_2025,
             )
@@ -108,6 +108,18 @@ fun PastaPlayerTheme(
             content = content,
         )
     }
+}
+
+/**
+ * How song colours are made. Content is the style made for colours taken from pictures: its
+ * accents stay close to the cover's own colours, where the others can rotate them far away (a
+ * purple cover with lime buttons). The quiet styles are kept as chosen, and Ultra Max stays Rainbow.
+ */
+private fun songStyle(settings: AppSettings): PaletteStyle = when {
+    settings.ultraMax -> PaletteStyle.Rainbow
+    settings.colorStyle == ColorStyle.Monochrome -> PaletteStyle.Monochrome
+    settings.colorStyle == ColorStyle.Neutral -> PaletteStyle.Neutral
+    else -> PaletteStyle.Content
 }
 
 private fun ColorStyle.toPaletteStyle(): PaletteStyle = when (this) {

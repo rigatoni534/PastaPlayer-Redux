@@ -2,6 +2,20 @@
 
 package com.rigatoni534.pastaplayer.home
 
+import com.rigatoni534.pastaplayer.music.LoadingMusic
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import com.rigatoni534.pastaplayer.music.Artist
+import com.rigatoni534.pastaplayer.music.Song
+import com.rigatoni534.pastaplayer.music.SongRow
+import com.rigatoni534.pastaplayer.music.AlbumArt
+import com.rigatoni534.pastaplayer.ui.shapeFor
+import com.rigatoni534.pastaplayer.ui.smartTap
+import com.rigatoni534.pastaplayer.ui.glass.TextButton
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -48,20 +62,23 @@ import com.rigatoni534.pastaplayer.ui.theme.accentCard
 import com.rigatoni534.pastaplayer.ui.theme.onAccentCard
 import java.util.Calendar
 
-/** Home: shuffle everything, the newest albums, and a few to rediscover. */
+/** Home: shuffle everything, the newest albums, a few songs to play, your artists, and albums to rediscover. */
 @Composable
-fun HomeScreen(onOpenAlbum: (Album) -> Unit) {
+fun HomeScreen(onOpenAlbum: (Album) -> Unit, onOpenArtist: (Artist) -> Unit = {}) {
     val library = rememberLibrary()
+    // A handful of songs, picked again each time the library changes or the app restarts.
+    val picks = remember(library) { (library as? LibraryState.Ready)?.songs?.shuffled()?.take(5).orEmpty() }
     TabPage("PastaPlayer", greeting()) {
         when (library) {
             LibraryState.NeedsPermission -> item { PermissionCard() }
-            LibraryState.Loading -> item {
-                Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
-            }
+            LibraryState.Loading -> item { LoadingMusic() }
             is LibraryState.Ready -> if (library.songs.isEmpty()) {
                 item {
                     MessageCard(
-                        "No music yet",
+                        icon = R.drawable.ms_music_note,
+                        shape = MaterialShapes.Flower,
+                        title = "No music yet",
+                        body =
                         "Copy some music onto your phone and it'll show up here, ready to play.",
                     )
                 }
@@ -69,6 +86,16 @@ fun HomeScreen(onOpenAlbum: (Album) -> Unit) {
                 item { ShuffleAllCard(library.songs.size) { PlayerController.play(library.songs, shuffled = true) } }
                 item { Heading("Recently added") }
                 item { AlbumRow(library.recentAlbums.take(12), onOpenAlbum) }
+                if (picks.size >= 3) {
+                    item { Heading("Quick picks", action = "Shuffle these" to { PlayerController.play(picks, shuffled = true) }) }
+                    itemsIndexed(picks, key = { _, s -> "pick:${s.id}" }) { i, song ->
+                        SongRow(song, onClick = { PlayerController.play(picks, i) }, index = i, count = picks.size)
+                    }
+                }
+                if (library.artists.size > 1) {
+                    item { Heading("Your artists") }
+                    item { ArtistRow(library.artists, onOpenArtist) }
+                }
                 if (library.albums.size > 12) {
                     item { Heading("Rediscover") }
                     item {
@@ -92,12 +119,48 @@ private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_
 }
 
 @Composable
-private fun Heading(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleLargeEmphasized,
-        modifier = Modifier.padding(start = 8.dp, top = 24.dp, bottom = 8.dp),
-    )
+private fun Heading(text: String, action: Pair<String, () -> Unit>? = null) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 8.dp, top = 24.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.weight(1f))
+        if (action != null) {
+            TextButton(onClick = action.second) { Text(action.first) }
+        }
+    }
+}
+
+
+/** Artists in their own shapes, side by side. */
+@Composable
+private fun ArtistRow(artists: List<Artist>, onOpen: (Artist) -> Unit) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        items(artists, key = { it.name }) { artist ->
+            val press = remember { MutableInteractionSource() }
+            Column(
+                Modifier
+                    .width(104.dp)
+                    .pressSquish(press, 0.92f)
+                    .clip(RoundedCornerShape(20.dp))
+                    .smartTap(MaterialTheme.colorScheme.secondaryContainer)
+                    .clickable(interactionSource = press, indication = LocalIndication.current) { onOpen(artist) }
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(84.dp), shapeFor(artist.name), iconSize = 32.dp)
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    artist.name,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
+            }
+        }
+    }
 }
 
 @Composable

@@ -367,6 +367,7 @@ internal fun SwitchRow(
                 SettingTitle(icon, title)
                 SettingSubtitle(subtitle)
             }
+            Spacer(Modifier.width(12.dp))
             ExpressiveSwitch(checked, onCheckedChange)
         }
     }
@@ -374,10 +375,11 @@ internal fun SwitchRow(
 
 /** M3 switch with a check / close icon in the thumb. */
 @Composable
-internal fun ExpressiveSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+internal fun ExpressiveSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, enabled: Boolean = true) {
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
+        enabled = enabled,
         thumbContent = {
             Icon(
                 painterResource(if (checked) R.drawable.ms_check else R.drawable.ms_close),
