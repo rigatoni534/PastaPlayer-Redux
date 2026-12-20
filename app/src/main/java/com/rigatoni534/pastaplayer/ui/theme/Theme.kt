@@ -81,7 +81,7 @@ fun PastaPlayerTheme(
     val ultra = settings.ultraExpressive || settings.ultraMax
     com.rigatoni534.pastaplayer.ui.SmartMotion.enabled = settings.smartExpressive
     com.rigatoni534.pastaplayer.ui.GlassLook.style = com.rigatoni534.pastaplayer.ui.GlassStyle(
-        settings.glassClarity, settings.glassBlur, settings.glassBend, settings.glassRainbow,
+        settings.glassClarity, settings.glassBlur, settings.glassBend, settings.glassRainbow, settings.glassShapes,
     )
     CompositionLocalProvider(LocalUltraExpressive provides ultra, LocalUltraMax provides settings.ultraMax) {
         MaterialExpressiveTheme(

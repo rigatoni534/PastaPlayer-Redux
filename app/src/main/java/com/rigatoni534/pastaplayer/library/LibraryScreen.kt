@@ -52,6 +52,7 @@ import com.rigatoni534.pastaplayer.music.Album
 import com.rigatoni534.pastaplayer.music.AlbumArt
 import com.rigatoni534.pastaplayer.music.Artist
 import com.rigatoni534.pastaplayer.music.LibraryState
+import com.rigatoni534.pastaplayer.music.ListRow
 import com.rigatoni534.pastaplayer.music.MessageCard
 import com.rigatoni534.pastaplayer.music.PermissionCard
 import com.rigatoni534.pastaplayer.music.Song
@@ -67,6 +68,8 @@ import com.rigatoni534.pastaplayer.ui.glass.FilledTonalButton
 import com.rigatoni534.pastaplayer.ui.glass.IconButton
 import com.rigatoni534.pastaplayer.ui.glass.OutlinedTextField
 import com.rigatoni534.pastaplayer.ui.glass.ToggleButton
+import com.rigatoni534.pastaplayer.ui.glass.glassActive
+import com.rigatoni534.pastaplayer.ui.glassPane
 import com.rigatoni534.pastaplayer.ui.smartTap
 
 private enum class Section(val label: String, @param:DrawableRes val icon: Int) {
@@ -251,7 +254,7 @@ private fun LazyListScope.songList(songs: List<Song>, q: String) {
         )
     }
     itemsIndexed(songs, key = { _, s -> s.id }) { i, song ->
-        SongRow(song, onClick = { PlayerController.play(songs, i) })
+        SongRow(song, onClick = { PlayerController.play(songs, i) }, index = i, count = songs.size)
     }
 }
 
@@ -268,16 +271,8 @@ private fun LazyListScope.albumGrid(albums: List<Album>, q: String, open: (Page)
 
 private fun LazyListScope.artistList(artists: List<Artist>, q: String, open: (Page) -> Unit) {
     if (artists.isEmpty()) return nothingFound(q)
-    items(artists, key = { it.name }) { artist ->
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .smartTap(MaterialTheme.colorScheme.secondaryContainer)
-                .clickable { open(Page.OfArtist(artist.name)) }
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    itemsIndexed(artists, key = { _, a -> a.name }) { i, artist ->
+        ListRow(onClick = { open(Page.OfArtist(artist.name)) }, index = i, count = artists.size) {
             // The artist's newest cover, in a circle.
             AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(52.dp), CircleShape)
             Spacer(Modifier.width(14.dp))
@@ -295,11 +290,12 @@ private fun LazyListScope.artistList(artists: List<Artist>, q: String, open: (Pa
 
 private fun countText(n: Int, word: String) = "$n $word" + if (n == 1) "" else "s"
 
-/** An album cover with its title and artist underneath. */
+/** An album cover with its title and artist underneath (on a pane of glass in glass mode). */
 @Composable
 fun AlbumTile(album: Album, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
         modifier
+            .glassPane(RoundedCornerShape(20.dp))
             .clip(RoundedCornerShape(20.dp))
             .smartTap(MaterialTheme.colorScheme.secondaryContainer)
             .clickable(onClick = onClick)
@@ -349,7 +345,14 @@ private fun AlbumPage(album: Album, onBack: () -> Unit, onArtist: (String) -> Un
     ).joinToString(" · ")
     TabPage(album.title, album.artist, navigationIcon = { BackButton(onBack) }) {
         item {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
+                    .glassPane(RoundedCornerShape(32.dp))
+                    .then(if (glassActive()) Modifier.padding(16.dp) else Modifier),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 AlbumArt(album.artUri, Modifier.fillMaxWidth(0.72f).aspectRatio(1f), RoundedCornerShape(28.dp), iconSize = 64.dp)
                 Spacer(Modifier.height(16.dp))
                 Text(
@@ -372,6 +375,8 @@ private fun AlbumPage(album: Album, onBack: () -> Unit, onArtist: (String) -> Un
                 onClick = { PlayerController.play(album.songs, i) },
                 showArt = false,
                 subtitle = song.artist,
+                index = i,
+                count = album.songs.size,
             )
         }
     }
@@ -413,7 +418,7 @@ private fun ArtistPage(artist: Artist, onBack: () -> Unit, onAlbum: (Album) -> U
             )
         }
         itemsIndexed(artist.songs, key = { _, s -> s.id }) { i, song ->
-            SongRow(song, onClick = { PlayerController.play(artist.songs, i) }, subtitle = song.album)
+            SongRow(song, onClick = { PlayerController.play(artist.songs, i) }, subtitle = song.album, index = i, count = artist.songs.size)
         }
     }
 }

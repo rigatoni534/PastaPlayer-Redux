@@ -101,6 +101,8 @@ data class GlassStyle(
     val bend: Float = 1f,
     /** Rainbow fringes where the glass bends. */
     val rainbow: Boolean = false,
+    /** The scatter of shapes behind the glass; off leaves a plain background. */
+    val shapes: Boolean = true,
 )
 
 object GlassLook {
@@ -189,6 +191,8 @@ fun glassOverlay(content: @Composable () -> Unit): Boolean {
  */
 @Composable
 fun Modifier.glassWallpaper(): Modifier {
+    // Hidden in settings: the page stays plain and the glass only bends what's on it.
+    if (!GlassLook.style.shapes) return this
     val c = MaterialTheme.colorScheme
     val palette = listOf(c.primaryContainer, c.tertiaryContainer, c.secondaryContainer, c.primary, c.tertiary)
     return drawWithCache {

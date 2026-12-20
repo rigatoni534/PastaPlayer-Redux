@@ -6,7 +6,7 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 0.2.0** (early preview). This is the `main` branch, the stable version of PastaPlayer.
+**Current version: 0.2.1** (early preview). This is the `main` branch, the stable version of PastaPlayer.
 New features are tried out first in [PastaPlayer Experimental](https://github.com/rigatoni534/PastaPlayer-Redux/tree/experimental),
 on the `experimental` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
@@ -23,7 +23,8 @@ on the `experimental` branch. The website lives on the [`pages`](https://github.
 - **Look & feel** (from Pastaboard): light, dark or system; 24 one-tap themes; Material You wallpaper colors;
   a custom color with palette styles and contrast levels; pure black for OLED screens; any Google Font.
 - **Liquid glass** (from Pastaboard): cards, bars, buttons and popups turn to glass that blurs and bends what's
-  behind it, with a floating glass tab bar. Clarity, blur, refraction and rainbow edges can be tuned.
+  behind it, with a floating glass tab bar. Song lists, album tiles and the player's controls are glass too.
+  Clarity, blur, refraction and rainbow edges can be tuned, and the shapes behind the glass can be hidden.
   Bending needs Android 13; blur needs Android 12.
 - **Expressive**: Ultra Expressive (bouncier motion, bolder type), the secret ULTRAEXPRESSIVE (toggle it five
   times quickly), and Smart Expressive (animations grow out of what you tapped).

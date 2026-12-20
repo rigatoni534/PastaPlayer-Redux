@@ -325,8 +325,13 @@ private fun LazyListScope.glassPage(settings: AppSettings, onChange: SettingsCha
             { if (it < 0.05f) "Flat" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBend = v) } }
     }
     item {
-        ToggleRow(GroupPosition.Last, glass, R.drawable.ms_palette, "Rainbow edges",
+        ToggleRow(GroupPosition.Middle, glass, R.drawable.ms_palette, "Rainbow edges",
             "Colors split a little where the glass bends, like a real lens", settings.glassRainbow) { v -> onChange { it.copy(glassRainbow = v) } }
+    }
+    item {
+        ToggleRow(GroupPosition.Last, glass, R.drawable.ms_interests, "Shapes background",
+            "Colorful shapes behind the glass, so there's always something to bend. Turn off for a plain background.",
+            settings.glassShapes) { v -> onChange { it.copy(glassShapes = v) } }
     }
 }
 

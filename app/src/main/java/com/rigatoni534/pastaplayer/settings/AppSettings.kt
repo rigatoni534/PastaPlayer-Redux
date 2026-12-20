@@ -89,6 +89,8 @@ data class AppSettings(
     val glassBend: Float = 1f,
     /** Rainbow fringes where the glass bends. */
     val glassRainbow: Boolean = false,
+    /** The scatter of Material shapes behind the glass (off: a plain background). */
+    val glassShapes: Boolean = true,
     /** Snow falls over the app (only in season, Dec 1 – Feb 1). */
     val snowfall: Boolean = false,
     /** Snow piles up at the bottom of the screen. */
@@ -140,6 +142,7 @@ object SettingsRepository {
     private val GLASS_BLUR = floatPreferencesKey("glass_blur")
     private val GLASS_BEND = floatPreferencesKey("glass_bend")
     private val GLASS_RAINBOW = booleanPreferencesKey("glass_rainbow")
+    private val GLASS_SHAPES = booleanPreferencesKey("glass_shapes")
     private val SNOWFALL = booleanPreferencesKey("snowfall")
     private val SNOW_PILE = booleanPreferencesKey("snow_pile")
     private val SNOW_KEEP = booleanPreferencesKey("snow_keep")
@@ -165,6 +168,7 @@ object SettingsRepository {
             glassBlur = p[GLASS_BLUR] ?: d.glassBlur,
             glassBend = p[GLASS_BEND] ?: d.glassBend,
             glassRainbow = p[GLASS_RAINBOW] ?: d.glassRainbow,
+            glassShapes = p[GLASS_SHAPES] ?: d.glassShapes,
             snowfall = p[SNOWFALL] ?: d.snowfall,
             snowPile = p[SNOW_PILE] ?: d.snowPile,
             snowKeep = p[SNOW_KEEP] ?: d.snowKeep,
@@ -197,6 +201,7 @@ object SettingsRepository {
             p[GLASS_BLUR] = new.glassBlur
             p[GLASS_BEND] = new.glassBend
             p[GLASS_RAINBOW] = new.glassRainbow
+            p[GLASS_SHAPES] = new.glassShapes
             p[SNOWFALL] = new.snowfall
             p[SNOW_PILE] = new.snowPile
             p[SNOW_KEEP] = new.snowKeep

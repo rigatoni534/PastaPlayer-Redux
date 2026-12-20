@@ -48,7 +48,12 @@ import com.rigatoni534.pastaplayer.ui.glass.Button
 import com.rigatoni534.pastaplayer.ui.glass.DropdownMenu
 import com.rigatoni534.pastaplayer.ui.glass.IconButton
 import com.rigatoni534.pastaplayer.ui.glass.Surface
+import androidx.compose.foundation.layout.RowScope
+import com.rigatoni534.pastaplayer.ui.glass.glassActive
+import com.rigatoni534.pastaplayer.ui.glass.glassFill
 import com.rigatoni534.pastaplayer.ui.glassColor
+import com.rigatoni534.pastaplayer.ui.glassPane
+import com.rigatoni534.pastaplayer.ui.groupedShape
 import com.rigatoni534.pastaplayer.ui.smartTap
 
 /** The library as it is now, for a screen to show. */
@@ -63,10 +68,13 @@ fun AlbumArt(
     shape: Shape = RoundedCornerShape(12.dp),
     iconSize: Dp = 24.dp,
 ) {
-    Box(
-        modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer),
-        contentAlignment = Alignment.Center,
-    ) {
+    // In glass mode a missing cover is a tinted lens instead of a flat square.
+    val fill = if (glassActive()) {
+        Modifier.glassFill(shape, MaterialTheme.colorScheme.secondaryContainer, 0.6f, refraction = 10.dp).clip(shape)
+    } else {
+        Modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer)
+    }
+    Box(modifier.then(fill), contentAlignment = Alignment.Center) {
         Icon(
             painterResource(R.drawable.ms_music_note),
             contentDescription = null,
@@ -87,6 +95,7 @@ fun AlbumArt(
 /**
  * A song in a list: cover (or track number), title, artist and length, with a menu for
  * Play next and Add to queue. The song that's on is drawn in the accent colour.
+ * In glass mode it's a pane of glass, grouped with its neighbours ([index] of [count]).
  */
 @Composable
 fun SongRow(
@@ -95,18 +104,12 @@ fun SongRow(
     modifier: Modifier = Modifier,
     showArt: Boolean = true,
     subtitle: String = song.artist,
+    index: Int = 0,
+    count: Int = 1,
 ) {
     val playing = PlayerController.currentSongId == song.id
     val accent = MaterialTheme.colorScheme.primary
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .smartTap(MaterialTheme.colorScheme.secondaryContainer)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    ListRow(onClick, modifier, index, count) {
         if (showArt) {
             AlbumArt(song.artUri, Modifier.size(48.dp))
         } else {
@@ -142,6 +145,34 @@ fun SongRow(
         }
         SongMenu(song)
     }
+}
+
+/**
+ * A tappable row in a list. Plain normally; in glass mode each row is a pane of glass, with big
+ * corners at the ends of its group and small ones between rows.
+ */
+@Composable
+fun ListRow(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    index: Int = 0,
+    count: Int = 1,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val glass = glassActive()
+    val shape = if (glass) groupedShape(index, count) else RoundedCornerShape(16.dp)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .then(if (glass) Modifier.padding(vertical = 1.dp) else Modifier)
+            .glassPane(shape)
+            .clip(shape)
+            .smartTap(MaterialTheme.colorScheme.secondaryContainer)
+            .clickable(onClick = onClick)
+            .padding(horizontal = if (glass) 12.dp else 8.dp, vertical = if (glass) 8.dp else 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }
 
 @Composable
@@ -181,7 +212,7 @@ fun MessageCard(
     action: (@Composable () -> Unit)? = null,
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().glassPane(RoundedCornerShape(28.dp)),
         shape = RoundedCornerShape(28.dp),
         color = glassColor(MaterialTheme.colorScheme.surfaceContainer),
     ) {

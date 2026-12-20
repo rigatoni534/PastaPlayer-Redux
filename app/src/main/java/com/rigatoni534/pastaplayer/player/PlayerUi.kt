@@ -20,6 +20,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -82,7 +83,9 @@ import com.rigatoni534.pastaplayer.ui.glass.IconButton
 import com.rigatoni534.pastaplayer.ui.glass.ModalBottomSheet
 import com.rigatoni534.pastaplayer.ui.glass.Slider
 import com.rigatoni534.pastaplayer.ui.glass.Surface
+import com.rigatoni534.pastaplayer.ui.glass.glassActive
 import com.rigatoni534.pastaplayer.ui.glassOver
+import com.rigatoni534.pastaplayer.ui.glassPane
 import com.rigatoni534.pastaplayer.ui.smartTap
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -256,26 +259,35 @@ private fun NowPlayingContent(item: MediaItem, onClose: () -> Unit, onOpenAlbum:
             Spacer(Modifier.weight(0.5f))
             Cover(item)
             Spacer(Modifier.weight(0.5f))
-            Text(
-                item.title,
-                style = MaterialTheme.typography.headlineSmallEmphasized,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().basicMarquee(),
-            )
-            Text(
-                item.artist,
-                style = MaterialTheme.typography.titleMedium,
-                color = c.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            Spacer(Modifier.height(20.dp))
-            SeekBar()
-            Spacer(Modifier.height(12.dp))
-            Controls()
+            // In glass mode the song's details and the controls sit on one pane of glass.
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .glassPane(RoundedCornerShape(36.dp))
+                    .then(if (glassActive()) Modifier.padding(horizontal = 16.dp, vertical = 18.dp) else Modifier),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    item.title,
+                    style = MaterialTheme.typography.headlineSmallEmphasized,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().basicMarquee(),
+                )
+                Text(
+                    item.artist,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = c.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                Spacer(Modifier.height(20.dp))
+                SeekBar()
+                Spacer(Modifier.height(12.dp))
+                Controls()
+            }
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -354,29 +366,31 @@ private fun SeekBar() {
 }
 
 @Composable
-private fun Controls() {
+private fun Controls() = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // Everything shrinks a little on narrow phones (and inside the glass pane) so the row fits.
+    val k = (maxWidth / 340.dp).coerceIn(0.72f, 1f)
     val playing = PlayerController.isPlaying
     // Expressive play button: a circle while paused that squares off while playing.
-    val corner by animateDpAsState(if (playing) 28.dp else 48.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "playCorner")
-    val width by animateDpAsState(if (playing) 112.dp else 96.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "playWidth")
+    val corner by animateDpAsState(if (playing) 28.dp * k else 48.dp * k, MaterialTheme.motionScheme.fastSpatialSpec(), label = "playCorner")
+    val width by animateDpAsState(if (playing) 112.dp * k else 96.dp * k, MaterialTheme.motionScheme.fastSpatialSpec(), label = "playWidth")
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ModeButton(R.drawable.ms_shuffle, "Shuffle", PlayerController.shuffle, PlayerController::toggleShuffle)
-        FilledTonalIconButton(onClick = PlayerController::previous, modifier = Modifier.size(60.dp)) {
-            Icon(painterResource(R.drawable.ms_skip_previous_fill), "Previous song", Modifier.size(30.dp))
+        FilledTonalIconButton(onClick = PlayerController::previous, modifier = Modifier.size(60.dp * k)) {
+            Icon(painterResource(R.drawable.ms_skip_previous_fill), "Previous song", Modifier.size(30.dp * k))
         }
         FilledIconButton(
             onClick = PlayerController::toggle,
-            modifier = Modifier.width(width).height(96.dp),
+            modifier = Modifier.width(width).height(96.dp * k),
             shape = RoundedCornerShape(corner),
         ) {
-            PlayPauseIcon(playing, 44.dp)
+            PlayPauseIcon(playing, 44.dp * k)
         }
-        FilledTonalIconButton(onClick = PlayerController::next, modifier = Modifier.size(60.dp)) {
-            Icon(painterResource(R.drawable.ms_skip_next_fill), "Next song", Modifier.size(30.dp))
+        FilledTonalIconButton(onClick = PlayerController::next, modifier = Modifier.size(60.dp * k)) {
+            Icon(painterResource(R.drawable.ms_skip_next_fill), "Next song", Modifier.size(30.dp * k))
         }
         val repeat = PlayerController.repeat
         ModeButton(
