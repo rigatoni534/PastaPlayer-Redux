@@ -23,6 +23,11 @@ import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.rigatoni534.pastaplayer.MainActivity
+import com.rigatoni534.pastaplayer.integrations.NowPlayingLink
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 /**
  * Plays music in the background. Media3 gives it the playback notification, lock-screen and
@@ -34,6 +39,9 @@ import com.rigatoni534.pastaplayer.MainActivity
  */
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** Tells Pastaboard what's playing (Cool Integrations). */
+    private var pastaboard: NowPlayingLink? = null
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -73,6 +81,7 @@ class PlaybackService : MediaSessionService() {
             override fun onRepeatModeChanged(repeatMode: Int) = built.setMediaButtonPreferences(buttons(player))
         })
         SleepTimer.attach(player)
+        pastaboard = NowPlayingLink(this, player, scope).also { it.start() }
         // Let the phone's equalizer (and other sound effects apps) work on PastaPlayer's sound.
         audioSession = player.audioSessionId
         sendBroadcast(effectsIntent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION, player.audioSessionId))
@@ -88,6 +97,9 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         SleepTimer.detach()
+        pastaboard?.stop()
+        pastaboard = null
+        scope.cancel()
         session?.player?.let { sendBroadcast(effectsIntent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION, (it as ExoPlayer).audioSessionId)) }
         audioSession = null
         session?.run {

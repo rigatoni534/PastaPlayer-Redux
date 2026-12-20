@@ -129,6 +129,8 @@ data class AppSettings(
     val lyricsGlow: Boolean = true,
     /** Lyrics text size (multiplier). */
     val lyricsSize: Float = 1f,
+    /** Cool Integrations: tell Pastaboard (the keyboard) which song is playing, for its Song colors and Share Song. */
+    val coolNowPlaying: Boolean = true,
     /** Snow falls over the app (only in season, Dec 1 – Feb 1). */
     val snowfall: Boolean = false,
     /** Snow piles up at the bottom of the screen. */
@@ -195,6 +197,7 @@ object SettingsRepository {
     private val LYRICS_BLUR = booleanPreferencesKey("lyrics_blur")
     private val LYRICS_GLOW = booleanPreferencesKey("lyrics_glow")
     private val LYRICS_SIZE = floatPreferencesKey("lyrics_size")
+    private val COOL_NOW_PLAYING = booleanPreferencesKey("cool_now_playing")
     private val SNOWFALL = booleanPreferencesKey("snowfall")
     private val SNOW_PILE = booleanPreferencesKey("snow_pile")
     private val SNOW_KEEP = booleanPreferencesKey("snow_keep")
@@ -235,6 +238,7 @@ object SettingsRepository {
             lyricsBlur = p[LYRICS_BLUR] ?: d.lyricsBlur,
             lyricsGlow = p[LYRICS_GLOW] ?: d.lyricsGlow,
             lyricsSize = p[LYRICS_SIZE] ?: d.lyricsSize,
+            coolNowPlaying = p[COOL_NOW_PLAYING] ?: d.coolNowPlaying,
             snowfall = p[SNOWFALL] ?: d.snowfall,
             snowPile = p[SNOW_PILE] ?: d.snowPile,
             snowKeep = p[SNOW_KEEP] ?: d.snowKeep,
@@ -282,6 +286,7 @@ object SettingsRepository {
             p[LYRICS_BLUR] = new.lyricsBlur
             p[LYRICS_GLOW] = new.lyricsGlow
             p[LYRICS_SIZE] = new.lyricsSize
+            p[COOL_NOW_PLAYING] = new.coolNowPlaying
             p[SNOWFALL] = new.snowfall
             p[SNOW_PILE] = new.snowPile
             p[SNOW_KEEP] = new.snowKeep

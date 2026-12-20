@@ -13,8 +13,8 @@ android {
         applicationId = "com.rigatoni534.pastaplayer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.5.0"
+        versionCode = 8
+        versionName = "0.6.0"
         buildConfigField("String", "CHANNEL", "\"stable\"")
     }
 
@@ -57,6 +57,7 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.common)
+    implementation(libs.androidx.palette)
     implementation(libs.coil.compose)
 
     implementation(platform(libs.androidx.compose.bom))

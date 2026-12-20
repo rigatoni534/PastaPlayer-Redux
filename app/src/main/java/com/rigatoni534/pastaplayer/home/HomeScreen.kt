@@ -2,6 +2,9 @@
 
 package com.rigatoni534.pastaplayer.home
 
+import com.rigatoni534.pastaplayer.integrations.CoolIntegrations
+import com.rigatoni534.pastaplayer.integrations.PastaboardAllowCard
+import com.rigatoni534.pastaplayer.integrations.PastaboardCard
 import com.rigatoni534.pastaplayer.ui.songBackdrop
 import com.rigatoni534.pastaplayer.ui.LocalTabsCovered
 import com.rigatoni534.pastaplayer.ui.LocalSongBackdrop
@@ -80,7 +83,7 @@ import java.util.Calendar
 
 /** Home: shuffle everything, the newest albums, a few songs to play, your artists, and albums to rediscover. */
 @Composable
-fun HomeScreen(onOpenAlbum: (Album) -> Unit, onOpenArtist: (Artist) -> Unit = {}) {
+fun HomeScreen(onOpenAlbum: (Album) -> Unit, onOpenArtist: (Artist) -> Unit = {}, pastaboard: Boolean = false) {
     val library = rememberLibrary()
     // A handful of songs, picked again each time the library changes or the app restarts.
     val picks = remember(library) { (library as? LibraryState.Ready)?.songs?.shuffled()?.take(5).orEmpty() }
@@ -109,7 +112,7 @@ fun HomeScreen(onOpenAlbum: (Album) -> Unit, onOpenArtist: (Artist) -> Unit = {}
             BouncingShapes(Modifier.fillMaxSize(), fadeFrom = 0.18f, config = ExpressiveConfig.Home.copy(opacity = if (song) 0.6f else 1f), running = running)
         }
         CompositionLocalProvider(LocalLiquidGlass provides (homeLayer ?: outerGlass)) {
-            HomeList(library, picks, rediscover, entrance, onOpenAlbum, onOpenArtist)
+            HomeList(library, picks, rediscover, entrance, onOpenAlbum, onOpenArtist, pastaboard)
         }
     }
 }
@@ -122,8 +125,12 @@ private fun HomeList(
     entrance: Entrance,
     onOpenAlbum: (Album) -> Unit,
     onOpenArtist: (Artist) -> Unit,
+    pastaboard: Boolean,
 ) {
+    // Cool Integrations: Pastaboard is waiting for the user to allow PastaPlayer.
+    val allow = CoolIntegrations.needsAllowing?.takeIf { pastaboard && !PastaboardCard.dismissed }
     TabPage("PastaPlayer", greeting(), transparent = true) {
+        if (allow != null) item(key = "pastaboard") { PastaboardAllowCard(allow, Modifier.animateItem().padding(bottom = 8.dp)) }
         when (library) {
             LibraryState.NeedsPermission -> item { PermissionCard() }
             LibraryState.Loading -> item { LoadingMusic() }

@@ -53,6 +53,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import com.rigatoni534.pastaplayer.integrations.CoolIntegrations
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -139,6 +141,10 @@ class MainActivity : ComponentActivity() {
         // Look for new music and reconnect to the player each time the app comes to the front.
         MusicLibrary.refresh(this)
         PlayerController.connect(this)
+        // Cool Integrations: say hello to Pastaboard (which lists PastaPlayer there the first time),
+        // and find out whether it's been allowed since we last looked.
+        val app = applicationContext
+        lifecycleScope.launch { if (SettingsRepository.current(app).coolNowPlaying) CoolIntegrations.hello(app) }
     }
 
     override fun onStop() {
@@ -321,7 +327,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                     // Liquid glass → Where: Home and the other pages can each be plain Material 3.
                     PlainInGlass(!(if (t == Tab.Home) settings.glassHome else settings.glassPages), floor = true) {
                         when (t) {
-                            Tab.Home -> HomeScreen(onOpenAlbum = { openAlbum(it.id) }, onOpenArtist = { openArtist(it.name) })
+                            Tab.Home -> HomeScreen(onOpenAlbum = { openAlbum(it.id) }, onOpenArtist = { openArtist(it.name) }, pastaboard = settings.coolNowPlaying)
                             Tab.Library -> LibraryScreen()
                             Tab.More -> MoreScreen()
                             Tab.Settings -> SettingsScreen(settings, change)

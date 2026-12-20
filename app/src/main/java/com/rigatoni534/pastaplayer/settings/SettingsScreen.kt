@@ -2,6 +2,9 @@
 
 package com.rigatoni534.pastaplayer.settings
 
+import com.rigatoni534.pastaplayer.integrations.CoolIntegrations
+import com.rigatoni534.pastaplayer.integrations.PastaboardDetails
+import com.rigatoni534.pastaplayer.integrations.PastaboardStatus
 import android.os.Build
 import android.widget.Toast
 import androidx.annotation.DrawableRes
@@ -103,6 +106,7 @@ private enum class SettingsPage(
     Expressive("Expressive", "Faithful, Ultra and Smart Expressive", R.drawable.ms_auto_awesome),
     Lyrics("Lyrics", "Synced lyrics, their effects, and finding them online", R.drawable.ms_lyrics),
     Snow("Snow", "Seasonal snowfall over the app", R.drawable.ms_ac_unit),
+    Cool("Cool Integrations", "Match Pastaboard, the keyboard, to your music", R.drawable.ms_keyboard),
 }
 
 /** Each category gets its own Material shape. */
@@ -113,6 +117,7 @@ private fun SettingsPage.shape(): RoundedPolygon = when (this) {
     SettingsPage.Expressive -> MaterialShapes.SoftBurst
     SettingsPage.Lyrics -> MaterialShapes.Puffy
     SettingsPage.Snow -> MaterialShapes.Flower
+    SettingsPage.Cool -> MaterialShapes.Pentagon
 }
 
 /**
@@ -152,6 +157,7 @@ fun SettingsScreen(settings: AppSettings, onChange: SettingsChange) {
                     SettingsPage.Expressive -> expressivePage(settings, onChange)
                     SettingsPage.Lyrics -> lyricsPage(settings, onChange)
                     SettingsPage.Snow -> snowPage(settings, onChange)
+                    SettingsPage.Cool -> coolPage(settings, onChange)
                 }
             }
         }
@@ -471,6 +477,33 @@ private fun LazyListScope.lyricsPage(settings: AppSettings, onChange: SettingsCh
     item {
         SliderRow(GroupPosition.Last, true, R.drawable.ms_text_fields, "Text size", settings.lyricsSize, 0.8f..1.4f,
             { "${(it * 100).toInt()}%" }) { v -> onChange { it.copy(lyricsSize = v) } }
+    }
+}
+
+private fun LazyListScope.coolPage(settings: AppSettings, onChange: SettingsChange) {
+    item { SectionHeader("Pastaboard") }
+    item {
+        val context = LocalContext.current
+        ToggleRow(GroupPosition.First, true, R.drawable.ms_music_note, "Share what's playing with Pastaboard",
+            "Pastaboard, the keyboard, can take on the colors of the song you're playing (Song colors) and type it into a " +
+                "message with its Share Song button, with the song's file if you like. Only once you allow PastaPlayer in Pastaboard.",
+            settings.coolNowPlaying) { v ->
+            onChange { it.copy(coolNowPlaying = v) }
+            // On: say hello (so PastaPlayer shows up in Pastaboard). Off: the keyboard forgets the song now.
+            if (v) CoolIntegrations.helloLater(context) else CoolIntegrations.clearLater(context)
+        }
+    }
+    item { PastaboardStatus(settings.coolNowPlaying) }
+    item { SectionHeader("Details") }
+    item { PastaboardDetails(settings.coolNowPlaying) }
+    item {
+        Text(
+            "Pastaboard keeps what PastaPlayer sends in memory only, and only uses it on your phone. You can turn PastaPlayer " +
+                "off there at any time (More → Experimental → Cool Integrations → Apps).",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        )
     }
 }
 

@@ -6,7 +6,7 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 0.5.0** (early preview). This is the `main` branch, the stable version of PastaPlayer.
+**Current version: 0.6.0** (early preview). This is the `main` branch, the stable version of PastaPlayer.
 New features are tried out first in [PastaPlayer Experimental](https://github.com/rigatoni534/PastaPlayer-Redux/tree/experimental),
 on the `experimental` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
@@ -42,6 +42,8 @@ on the `experimental` branch. The website lives on the [`pages`](https://github.
   change shape when pressed. Ultra Expressive (bouncier motion, bolder type), the secret ULTRAEXPRESSIVE
   (toggle it five times quickly), Smart Expressive (animations grow out of what you tapped), and Faithful
   Expressive (Material 3 Expressive by the book, none of the extras).
+- **Cool Integrations**: tells Pastaboard (the keyboard) which song is playing, so it can take on the song's
+  colors and share the song from its toolbar. Turn it on or off in Settings → Cool Integrations.
 - **Snow** (December 1 – February 1): flakes follow your phone's tilt, pile up along the bottom, and fly when
   you shake it. The pile can be kept between visits.
 - **In-app updates**: PastaPlayer checks the website for a newer version every time it opens, and GitHub

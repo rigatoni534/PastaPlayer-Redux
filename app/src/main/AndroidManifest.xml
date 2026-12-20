@@ -12,8 +12,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- To find the phone's equalizer, and the browser for links. -->
+    <!-- To find the phone's equalizer, the browser for links, and Pastaboard (Cool Integrations). -->
     <queries>
+        <intent>
+            <action android:name="com.rigatoni534.coolintegration.HOST" />
+        </intent>
         <intent>
             <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
         </intent>
