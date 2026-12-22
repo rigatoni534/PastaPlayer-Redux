@@ -1,9 +1,9 @@
 {
-  "version": "0.6.2",
-  "name": "PastaPlayer 0.6.2",
-  "notes": "PastaPlayer 0.6.2: lyrics inside your MP3s, found.\n\n- **Lyrics in MP3 tags show up now.** Many taggers (iTunes among them) write ID3v2.4 tags slightly off-spec, which threw PastaPlayer's tag reader off before it reached the lyrics. It now reads those tags either way.\n- **A second reader.** As a song starts, the player reads its tags too, and any lyrics it finds go straight to the lyrics view, even if the first look came up empty.\n- No new permission needed: the \"Music and audio\" permission PastaPlayer already has lets it read whole song files, lyrics included.",
+  "version": "0.6.3",
+  "name": "PastaPlayer 0.6.3",
+  "notes": "PastaPlayer 0.6.3: synced lyrics that showed as \"Not synced\", synced.\n\n- **Synced lyrics timed in MP3 frames.** Some lyrics apps save the synced copy (ID3 \"SYLT\") with times counted in MP3 frames instead of milliseconds, next to a plain copy. PastaPlayer only understood milliseconds, so it fell back to the plain copy and said \"Not synced\". It now works out how long a frame lasts and lines them up.\n- **iTunes-style tags with big covers.** 0.6.2's fix for these could still be fooled by blank bytes inside the cover art. Now it can't.\n- **More timestamp styles.** `[00:12,34]`, `[00:12.3456]`, `[ 00:12.34 ]`, `[1:02:03.45]` for long tracks, and lines that start with invisible characters all count as synced now.",
   "apk": "stable.apk",
-  "file": "PastaPlayer-0.6.2.apk",
-  "sha256": "5cc4b6956141c718a249965e2899ec6ec027e53e31ec96526030bcffdc5167a4",
+  "file": "PastaPlayer-0.6.3.apk",
+  "sha256": "abbeb478b54c04b5d70fc86e417de469dc40e14bf3a96af2acdb210d855298de",
   "page": "https://rigatoni534.github.io/PastaPlayer-Redux/"
 }
