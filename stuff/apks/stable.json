@@ -1,9 +1,9 @@
 {
-  "version": "0.6.3",
-  "name": "PastaPlayer 0.6.3",
-  "notes": "PastaPlayer 0.6.3: synced lyrics that showed as \"Not synced\", synced.\n\n- **Synced lyrics timed in MP3 frames.** Some lyrics apps save the synced copy (ID3 \"SYLT\") with times counted in MP3 frames instead of milliseconds, next to a plain copy. PastaPlayer only understood milliseconds, so it fell back to the plain copy and said \"Not synced\". It now works out how long a frame lasts and lines them up.\n- **iTunes-style tags with big covers.** 0.6.2's fix for these could still be fooled by blank bytes inside the cover art. Now it can't.\n- **More timestamp styles.** `[00:12,34]`, `[00:12.3456]`, `[ 00:12.34 ]`, `[1:02:03.45]` for long tracks, and lines that start with invisible characters all count as synced now.",
+  "version": "0.6.4",
+  "name": "PastaPlayer 0.6.4",
+  "notes": "PastaPlayer 0.6.4: synced lyrics for everything.\n\n- **Get synced lyrics**, in More: one tap goes through your whole library and fetches timed lyrics from LRCLIB for every song that doesn't have them yet, and keeps them on your phone. It keeps going if you leave the screen; tap it again to stop.\n- **Synced always wins.** Many MP3s carry plain lyrics inside, and before this they hid any synced version you had: a `.lrc` in your lyrics folder, or one found online. Now PastaPlayer keeps looking until it finds a timed version, and shows the plain lyrics only if there isn't one.\n- **The app icon isn't zoomed in any more.** Launchers crop the edges of an icon, so the art now sits a bit further in.",
   "apk": "stable.apk",
-  "file": "PastaPlayer-0.6.3.apk",
-  "sha256": "abbeb478b54c04b5d70fc86e417de469dc40e14bf3a96af2acdb210d855298de",
+  "file": "PastaPlayer-0.6.4.apk",
+  "sha256": "9fe81af7a1573b2318f2526f75ae82087276b527e773ce9b8bcfaf25560e1570",
   "page": "https://rigatoni534.github.io/PastaPlayer-Redux/"
 }
