@@ -6,7 +6,9 @@
 #   2. GitHub Releases is the backup: a draft release with the same APK is made. Nothing is
 #      published there until someone presses Publish on GitHub.
 #
-# Run it from Actions > Release > Run workflow, with the branch set to "main" or "experimental".
+# It runs by itself on every push to main or experimental: it always builds and tests, and it
+# publishes (website + draft release) when the version isn't on the website yet. It can also be run
+# by hand from Actions > Release > Run workflow, with the branch set to "main" or "experimental".
 # The version comes from versionName in app/build.gradle.kts, and the notes from
 # release-notes/<tag>.md (tag "v1.2.0" on main, "experimental-v3" on experimental).
 #
@@ -17,6 +19,8 @@
 name: Release
 
 on:
+  push:
+    branches: [main, experimental]
   workflow_dispatch:
     inputs:
       website:
@@ -57,7 +61,7 @@ jobs:
             tag="v$version"
             name="PastaPlayer $version"
             apk="PastaPlayer-$version.apk"
-            [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "::error::versionName must look like 1.2.0, not $version"; exit 1; }
+            [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+){0,2}$ ]] || { echo "::error::versionName must look like 1.2.0 (or 1.2.0.1), not $version"; exit 1; }
           fi
           test -f "release-notes/$tag.md" || { echo "::error::Missing release-notes/$tag.md"; exit 1; }
           {
@@ -67,6 +71,22 @@ jobs:
             echo "NAME=$name"
             echo "APK=$apk"
           } >> "$GITHUB_ENV"
+          # By hand: publish where asked. On a push: only when this version isn't on the website yet.
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "WEBSITE=${{ inputs.website }}" >> "$GITHUB_ENV"
+            echo "GITHUB_RELEASE=${{ inputs.github }}" >> "$GITHUB_ENV"
+          else
+            live=$(curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/pages/stuff/apks/$channel.json" 2>/dev/null \
+              | python3 -c 'import json,sys; print(json.load(sys.stdin).get("version",""))' 2>/dev/null || true)
+            if [ "$live" = "$version" ]; then
+              echo "$version is already on the website: building and testing only."
+              echo "WEBSITE=false" >> "$GITHUB_ENV"
+              echo "GITHUB_RELEASE=false" >> "$GITHUB_ENV"
+            else
+              echo "WEBSITE=true" >> "$GITHUB_ENV"
+              echo "GITHUB_RELEASE=true" >> "$GITHUB_ENV"
+            fi
+          fi
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -109,7 +129,7 @@ jobs:
           echo "SHA256=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"
 
       - name: Publish on the website
-        if: inputs.website
+        if: env.WEBSITE == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -140,7 +160,7 @@ jobs:
           done
 
       - name: Draft the GitHub release
-        if: inputs.github
+        if: env.GITHUB_RELEASE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

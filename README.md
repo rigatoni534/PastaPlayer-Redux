@@ -6,7 +6,7 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 0.6.0** (early preview). This is the `main` branch, the stable version of PastaPlayer.
+**Current version: 0.6.0.1** (early preview). This is the `main` branch, the stable version of PastaPlayer.
 New features are tried out first in [PastaPlayer Experimental](https://github.com/rigatoni534/PastaPlayer-Redux/tree/experimental),
 on the `experimental` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
@@ -63,10 +63,13 @@ Downloads come from the website first and GitHub Releases second.
 
 1. Bump `versionCode` and `versionName` in `app/build.gradle.kts` and add `release-notes/<tag>.md`
    (`v1.2.0` on `main`, `experimental-v3` on `experimental`).
-2. Run **Actions → Release → Run workflow** on that branch. It tests, builds and signs the APK, then:
+2. Push it. The **Release** workflow runs by itself on every push to `main` or `experimental`: it always
+   tests and builds, and when that version isn't on the website yet it signs the APK, then:
    - pushes it to the `pages` branch as `stuff/apks/stable.apk` (or `experimental.apk`) with a version file
      (`stable.json` / `experimental.json`) that the website and the app's updater read;
    - drafts a GitHub release with the same APK. Press **Publish** on GitHub when you're ready.
+
+   It can still be run by hand from **Actions → Release → Run workflow**.
 
 The workflow signs with the repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` and `KEY_ALIAS`.
 Updates only install over a build signed with the same key.

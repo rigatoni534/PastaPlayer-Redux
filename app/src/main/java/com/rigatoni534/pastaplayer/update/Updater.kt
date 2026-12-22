@@ -108,10 +108,10 @@ object Updater {
 
     fun isNewer(release: Release, appVersion: String) = compare(release.version, appVersion) > 0
 
-    /** Stable versions look like "1.2.0"; Experimental ones like "v12". */
+    /** Stable versions look like "1.2.0" (or, once in a lifetime, "0.6.0.1"); Experimental ones like "v12". */
     private fun validVersion(v: String): Boolean =
         if (AppChannel.experimental) v.startsWith("v") && v.length > 1 && v.drop(1).all(Char::isDigit)
-        else Regex("\\d+\\.\\d+(\\.\\d+)?").matches(v)
+        else Regex("\\d+\\.\\d+(\\.\\d+){0,2}").matches(v)
 
     /**
      * The version a release tag stands for in this app's channel, or null if it's for the other one.
@@ -123,7 +123,7 @@ object Updater {
                 .takeIf { tag.startsWith(AppChannel.experimentalTagPrefix) && it.isNotEmpty() && it.all(Char::isDigit) }
                 ?.let { "v$it" }
         } else {
-            if (tag.startsWith("experimental")) null else Regex("\\d+\\.\\d+(\\.\\d+)?").find(tag)?.value
+            if (tag.startsWith("experimental")) null else Regex("\\d+\\.\\d+(\\.\\d+){0,2}").find(tag)?.value
         }
 
     private fun compare(a: String, b: String): Int =
