@@ -1,9 +1,9 @@
 {
-  "version": "0.6.0",
-  "name": "PastaPlayer 0.6.0",
-  "notes": "PastaPlayer 0.6.0: Cool Integrations with Pastaboard.\n\n- **Your keyboard matches your music.** With Pastaboard Experimental (newer than v26), PastaPlayer tells the keyboard what's playing. Pastaboard's Song colors makes the keyboard take on the song's colors while it plays, and its Share Song button types the song into a message (with the song file if you like).\n- Nothing is used until you allow PastaPlayer in Pastaboard. A card on Home takes you straight there.\n- **Settings → Cool Integrations**: turn sharing on or off, see whether Pastaboard has allowed PastaPlayer and has Song colors and Share Song on, and see exactly what it answered.",
+  "version": "0.6.0.1",
+  "name": "PastaPlayer 0.6.0.1",
+  "notes": "PastaPlayer 0.6.0.1: the once-in-a-lifetime fourth number.\n\n- **The real PastaPlayer icon.** The app, its themed icon and the notification now use the original PastaPlayer's icon.\n- Releases now build by themselves whenever something new lands on main.",
   "apk": "stable.apk",
-  "file": "PastaPlayer-0.6.0.apk",
-  "sha256": "cb765d10898f3dc78cb83e0d34ebedaaf68caf6c9284c86fab7ecce697563c1b",
+  "file": "PastaPlayer-0.6.0.1.apk",
+  "sha256": "4899feb95d27ab2364ce13c57987b3e4de10d1c2356f427ba0ba99a66c242dc6",
   "page": "https://rigatoni534.github.io/PastaPlayer-Redux/"
 }
