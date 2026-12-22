@@ -2,6 +2,11 @@
 
 package com.rigatoni534.pastaplayer.settings
 
+import android.net.Uri
+import com.rigatoni534.pastaplayer.ui.glass.TextButton
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.rigatoni534.pastaplayer.lyrics.LyricsFolder
 import com.rigatoni534.pastaplayer.integrations.CoolIntegrations
 import com.rigatoni534.pastaplayer.integrations.PastaboardDetails
 import com.rigatoni534.pastaplayer.integrations.PastaboardStatus
@@ -456,11 +461,47 @@ private fun LazyListScope.expressivePage(settings: AppSettings, onChange: Settin
     }
 }
 
+/**
+ * Where the .lrc files are. Android won't let a music app read them by itself, so the user picks the
+ * folder once and PastaPlayer keeps access to it.
+ */
+@Composable
+private fun LyricsFolderRow(folder: String?, onPick: (String?) -> Unit) {
+    val context = LocalContext.current
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            LyricsFolder.keep(context, uri)
+            onPick(uri.toString())
+        }
+    }
+    Group(position = GroupPosition.First, onClick = { pick.launch(folder?.let(Uri::parse) ?: LyricsFolder.musicFolder) }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                SettingTitle(R.drawable.ms_library_music, "Lyrics folder")
+                SettingSubtitle(
+                    if (folder == null) "Got .lrc files? Android doesn't let music apps see them on their own. Choose the folder " +
+                        "they're in (like Music) and PastaPlayer finds the one for each song by its name"
+                    else "${LyricsFolder.label(folder)}. Files are matched to songs by name, in any folder inside it",
+                )
+            }
+            if (folder != null) {
+                Spacer(Modifier.width(8.dp))
+                TextButton(onClick = {
+                    runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(folder), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    LyricsFolder.forget()
+                    onPick(null)
+                }) { Text("Remove") }
+            }
+        }
+    }
+}
+
 private fun LazyListScope.lyricsPage(settings: AppSettings, onChange: SettingsChange) {
     item { SectionHeader("Finding lyrics") }
+    item { LyricsFolderRow(settings.lyricsFolder) { f -> onChange { it.copy(lyricsFolder = f) } } }
     item {
-        ToggleRow(GroupPosition.Single, true, R.drawable.ms_language, "Look them up online",
-            "When a song has no lyrics of its own (in the file, or a .lrc file beside it), ask LRCLIB, a free lyrics library. " +
+        ToggleRow(GroupPosition.Last, true, R.drawable.ms_language, "Look them up online",
+            "When a song has no lyrics of its own (in the file or your lyrics folder), ask LRCLIB, a free lyrics library. " +
                 "This sends the song's title, artist, album and length to lrclib.net. Off, you can still search for one song from the player",
             settings.lyricsOnline) { v -> onChange { it.copy(lyricsOnline = v) } }
     }

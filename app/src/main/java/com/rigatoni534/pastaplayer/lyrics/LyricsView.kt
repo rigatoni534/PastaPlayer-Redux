@@ -93,6 +93,9 @@ import androidx.media3.common.MediaItem
 import com.rigatoni534.pastaplayer.R
 import com.rigatoni534.pastaplayer.playback.PlayerController
 import com.rigatoni534.pastaplayer.ui.glass.FilledTonalButton
+import com.rigatoni534.pastaplayer.ui.glass.TextButton
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.floor
@@ -105,6 +108,8 @@ data class LyricsPrefs(
     val blur: Boolean = true,
     val glow: Boolean = true,
     val size: Float = 1f,
+    /** The lyrics folder the user picked (a document tree URI), if any. */
+    val folder: String? = null,
 )
 
 /** Whether the player shows lyrics instead of the cover. Kept while the player is closed. */
@@ -117,13 +122,19 @@ private const val LeadMs = 180L
 
 /** The lyrics for [item]: loading, then the words (synced or not), or a note that there are none. */
 @Composable
-fun LyricsPane(item: MediaItem, prefs: LyricsPrefs, modifier: Modifier = Modifier) {
+fun LyricsPane(item: MediaItem, prefs: LyricsPrefs, modifier: Modifier = Modifier, onPickFolder: (String) -> Unit = {}) {
     val context = LocalContext.current
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            LyricsFolder.keep(context, uri)
+            onPickFolder(uri.toString())
+        }
+    }
     val key = item.mediaId
     var state by remember(key) { mutableStateOf(LyricsRepository.cached(item)?.let { LyricsState.Found(it) } ?: LyricsState.Loading) }
     var searching by remember(key) { mutableStateOf(false) }
-    LaunchedEffect(key, prefs.online) {
-        if (state !is LyricsState.Found) state = LyricsRepository.load(context, item, prefs.online)
+    LaunchedEffect(key, prefs.online, prefs.folder) {
+        if (state !is LyricsState.Found) state = LyricsRepository.load(context, item, prefs.online, prefs.folder)
     }
     LaunchedEffect(key, searching) {
         if (searching) {
@@ -153,10 +164,14 @@ fun LyricsPane(item: MediaItem, prefs: LyricsPrefs, modifier: Modifier = Modifie
                 title = if (s.error) "Couldn't reach LRCLIB" else "No lyrics for this song",
                 body = when {
                     s.error -> "Check your connection and try again."
-                    s.searched -> "Nothing in the file, and LRCLIB doesn't have them either."
-                    else -> "There are none in the song file. LRCLIB, a free lyrics library, might have them."
+                    prefs.folder == null ->
+                        "Got .lrc files? Android doesn't let music apps see them on their own: choose the folder they're in " +
+                            "(like Music) and PastaPlayer will find them. LRCLIB, a free lyrics library, might have them too."
+                    s.searched -> "Nothing in the file or your lyrics folder, and LRCLIB doesn't have them either."
+                    else -> "Nothing in the song file or your lyrics folder. LRCLIB, a free lyrics library, might have them."
                 },
                 action = if (!s.searched || s.error) ("Search online" to { searching = true }) else null,
+                secondary = if (prefs.folder == null) ("Choose lyrics folder" to { pickFolder.launch(LyricsFolder.musicFolder) }) else null,
             )
             is LyricsState.Found ->
                 if (s.lyrics.synced) SyncedLyrics(s.lyrics, prefs, PlayerController.rememberFramePosition(), Modifier.fillMaxSize())
@@ -166,7 +181,13 @@ fun LyricsPane(item: MediaItem, prefs: LyricsPrefs, modifier: Modifier = Modifie
 }
 
 @Composable
-private fun LyricsMessage(icon: Int?, title: String, body: String?, action: Pair<String, () -> Unit>? = null) {
+private fun LyricsMessage(
+    icon: Int?,
+    title: String,
+    body: String?,
+    action: Pair<String, () -> Unit>? = null,
+    secondary: Pair<String, () -> Unit>? = null,
+) {
     val c = MaterialTheme.colorScheme
     Column(
         Modifier.fillMaxSize().padding(24.dp),
@@ -189,9 +210,15 @@ private fun LyricsMessage(icon: Int?, title: String, body: String?, action: Pair
                 modifier = Modifier.padding(top = 6.dp),
             )
         }
-        if (action != null) {
+        if (action != null || secondary != null) {
             Spacer(Modifier.height(16.dp))
-            FilledTonalButton(onClick = action.second) { Text(action.first) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (secondary != null) FilledTonalButton(onClick = secondary.second) { Text(secondary.first) }
+                if (action != null) {
+                    if (secondary == null) FilledTonalButton(onClick = action.second) { Text(action.first) }
+                    else TextButton(onClick = action.second) { Text(action.first) }
+                }
+            }
         }
     }
 }

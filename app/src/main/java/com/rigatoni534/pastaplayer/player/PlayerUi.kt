@@ -231,7 +231,13 @@ private fun PlayPauseIcon(playing: Boolean, size: Dp) {
  * Swipe the cover sideways to skip; swipe back (or tap the arrow) to close.
  */
 @Composable
-fun NowPlayingScreen(onClose: () -> Unit, onOpenAlbum: (Long) -> Unit, coverColors: Boolean = true, lyrics: LyricsPrefs = LyricsPrefs()) {
+fun NowPlayingScreen(
+    onClose: () -> Unit,
+    onOpenAlbum: (Long) -> Unit,
+    coverColors: Boolean = true,
+    lyrics: LyricsPrefs = LyricsPrefs(),
+    onLyricsFolder: (String) -> Unit = {},
+) {
     val item = PlayerController.current
     // Close by itself if the queue is cleared.
     LaunchedEffect(item == null) { if (item == null) onClose() }
@@ -241,14 +247,14 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenAlbum: (Long) -> Unit, coverColo
     MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, motionScheme = MaterialTheme.motionScheme) {
         PredictiveBackPage(onBack = onClose) {
             CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
-                NowPlayingContent(item, onClose, onOpenAlbum, lyrics)
+                NowPlayingContent(item, onClose, onOpenAlbum, lyrics, onLyricsFolder)
             }
         }
     }
 }
 
 @Composable
-private fun NowPlayingContent(item: MediaItem, onClose: () -> Unit, onOpenAlbum: (Long) -> Unit, lyricsPrefs: LyricsPrefs) {
+private fun NowPlayingContent(item: MediaItem, onClose: () -> Unit, onOpenAlbum: (Long) -> Unit, lyricsPrefs: LyricsPrefs, onLyricsFolder: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
     var showQueue by remember { mutableStateOf(false) }
     Box(
@@ -301,7 +307,7 @@ private fun NowPlayingContent(item: MediaItem, onClose: () -> Unit, onOpenAlbum:
                 label = "coverOrLyrics",
             ) { showLyrics ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    if (showLyrics) LyricsPane(item, lyricsPrefs, Modifier.fillMaxSize())
+                    if (showLyrics) LyricsPane(item, lyricsPrefs, Modifier.fillMaxSize(), onLyricsFolder)
                     else Cover(item)
                 }
             }

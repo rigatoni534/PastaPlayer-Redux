@@ -4,6 +4,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
+import android.util.Log
 import android.util.LruCache
 import androidx.media3.common.MediaItem
 import com.rigatoni534.pastaplayer.AppChannel
@@ -44,19 +45,23 @@ object LyricsRepository {
     /** Already-known lyrics, without any work. */
     fun cached(item: MediaItem): Lyrics? = memory.get(item.mediaId)
 
-    suspend fun load(context: Context, item: MediaItem, online: Boolean): LyricsState = withContext(Dispatchers.IO) {
+    /** [folder] is the lyrics folder the user picked (a document tree URI), if any. */
+    suspend fun load(context: Context, item: MediaItem, online: Boolean, folder: String? = null): LyricsState = withContext(Dispatchers.IO) {
         val key = item.mediaId
         memory.get(key)?.let { return@withContext LyricsState.Found(it) }
         val cacheFile = cacheFile(context, key)
-        if (key !in noneLocal) {
+        // A new lyrics folder might have what the last one didn't.
+        val localKey = "$key|$folder"
+        if (localKey !in noneLocal) {
             val local = runCatching { embedded(context, item) }.getOrNull()
+                ?: folder?.let { f -> runCatching { inFolder(context, item, f) }.onFailure { Log.w("Lyrics", "Lyrics folder", it) }.getOrNull() }
                 ?: runCatching { sidecar(context, item) }.getOrNull()
                 ?: runCatching { cacheFile.takeIf { it.isFile }?.readText()?.let { LrcParser.parse(it, LyricsSource.Online) } }.getOrNull()
             if (local != null) {
                 memory.put(key, local)
                 return@withContext LyricsState.Found(local)
             }
-            noneLocal += key
+            noneLocal += localKey
         }
         if (!online) return@withContext LyricsState.Missing(searched = false)
         search(context, item)
@@ -94,6 +99,12 @@ object LyricsRepository {
         }
     }
 
+    private fun inFolder(context: Context, item: MediaItem, folder: String): Lyrics? {
+        val uri = songUri(item) ?: return null
+        val m = item.mediaMetadata
+        return LyricsFolder.find(context, folder, uri, m.title?.toString(), m.artist?.toString()?.takeIf { it != "<unknown>" })
+    }
+
     /** A `song.lrc` next to `song.mp3`. Android only lets us see it on older versions, or with broad file access. */
     @Suppress("DEPRECATION")
     private fun sidecar(context: Context, item: MediaItem): Lyrics? {
@@ -103,7 +114,7 @@ object LyricsRepository {
         } ?: return null
         val base = path.substringBeforeLast('.')
         val file = listOf("$base.lrc", "$base.LRC").map(::File).firstOrNull { it.isFile && it.canRead() } ?: return null
-        return LrcParser.parse(file.readText(), LyricsSource.Sidecar)
+        return LrcParser.parse(decode(file.readBytes()), LyricsSource.Sidecar)
     }
 
     /** Synced lyrics if LRCLIB has them, else plain ones, else null. */

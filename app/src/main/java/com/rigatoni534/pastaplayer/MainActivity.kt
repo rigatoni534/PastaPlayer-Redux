@@ -345,7 +345,8 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                 onClose = { nowPlaying = false },
                 onOpenAlbum = ::openAlbum,
                 coverColors = !settings.songColors,
-                lyrics = LyricsPrefs(settings.lyricsOnline, settings.lyricsBlur, settings.lyricsGlow, settings.lyricsSize),
+                lyrics = LyricsPrefs(settings.lyricsOnline, settings.lyricsBlur, settings.lyricsGlow, settings.lyricsSize, settings.lyricsFolder),
+                onLyricsFolder = { folder -> change { it.copy(lyricsFolder = folder) } },
             )
         }
         if (settings.snowfall && snowSeason()) {

@@ -15,6 +15,7 @@ data class LyricLine(val startMs: Long, val text: String, val words: List<LyricW
 enum class LyricsSource(val label: String) {
     Embedded("From the song file"),
     Sidecar("From a .lrc file"),
+    Folder("From your lyrics folder"),
     Online("From LRCLIB"),
 }
 

@@ -49,7 +49,13 @@ jobs:
 
       - name: Work out the channel and version
         run: |
-          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
+          # versionName is appVersion, plus ".tinyNumber" when showTiny is true (see app/build.gradle.kts).
+          version=$(sed -n 's/^val appVersion = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
+          if [ -z "$version" ]; then
+            version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
+          elif grep -q '^val showTiny = true' app/build.gradle.kts; then
+            version="$version.$(sed -n 's/^val tinyNumber = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)"
+          fi
           if grep -q 'applicationId = ".*\.experimental"' app/build.gradle.kts; then
             channel=experimental
             tag="experimental-$version"

@@ -6,7 +6,7 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 0.6.0.1** (early preview). This is the `main` branch, the stable version of PastaPlayer.
+**Current version: 0.6.1** (early preview). This is the `main` branch, the stable version of PastaPlayer.
 New features are tried out first in [PastaPlayer Experimental](https://github.com/rigatoni534/PastaPlayer-Redux/tree/experimental),
 on the `experimental` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
@@ -19,8 +19,8 @@ on the `experimental` branch. The website lives on the [`pages`](https://github.
 - **Playback** (Media3): plays in the background with notification, lock-screen and headphone controls;
   pauses when headphones are unplugged. Shuffle, repeat all / one, Play next and Add to queue. The
   notification (and Samsung's Now Bar) shows the app's icon and name and has shuffle and repeat buttons too.
-- **Lyrics**: synced line by line, read from the song file (MP3, FLAC, Ogg, M4A), a `.lrc` file beside it,
-  or LRCLIB if you allow it. The line being sung fills in as it's sung and glows; the others shrink, dim and
+- **Lyrics**: synced line by line, read from the song file (MP3, FLAC, Ogg, M4A), `.lrc` files in a lyrics
+  folder you choose (Android won't let music apps read them otherwise), or LRCLIB if you allow it. The line being sung fills in as it's sung and glows; the others shrink, dim and
   blur with distance; the list glides up in a wave; instrumental breaks show music notes with a wave running
   through them. Tap a line to jump to it. Plain lyrics scroll too.
 - **Mini player and full player**: a mini player over the tabs (swipe to skip) and a full player coloured from
@@ -61,7 +61,8 @@ on the `experimental` branch. The website lives on the [`pages`](https://github.
 
 Downloads come from the website first and GitHub Releases second.
 
-1. Bump `versionCode` and `versionName` in `app/build.gradle.kts` and add `release-notes/<tag>.md`
+1. Bump `versionCode` and `appVersion` in `app/build.gradle.kts` and add `release-notes/<tag>.md`
+   (the tiny fourth number, `tinyNumber`, never resets: it's only in the version when `showTiny` is true)
    (`v1.2.0` on `main`, `experimental-v3` on `experimental`).
 2. Push it. The **Release** workflow runs by itself on every push to `main` or `experimental`: it always
    tests and builds, and when that version isn't on the website yet it signs the APK, then:

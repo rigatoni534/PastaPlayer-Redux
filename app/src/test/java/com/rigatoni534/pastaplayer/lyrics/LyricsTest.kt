@@ -145,4 +145,18 @@ class LyricsTest {
         assertNull(read(id3()))
         assertNull(read(ByteArray(3)))
     }
+
+    @Test fun decodesLyricsFiles() {
+        val lrc = "[00:01.00]Café"
+        assertEquals(lrc, decode(byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + lrc.toByteArray(Charsets.UTF_16LE)))
+        assertEquals(lrc, decode(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + lrc.toByteArray()))
+        assertEquals(lrc, decode(lrc.toByteArray(charset("windows-1252"))))
+        assertEquals(lrc, decode(lrc.toByteArray()))
+        assertTrue(LrcParser.parse(decode(lrc.toByteArray(Charsets.UTF_16LE).let { byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + it }), LyricsSource.Folder)!!.synced)
+    }
+
+    @Test fun matchesNames() {
+        assertEquals(LyricsFolder.simple("01 - Boiling Point"), LyricsFolder.simple("01. boiling point"))
+        assertEquals("thenoodlesboilingpoint", LyricsFolder.simple("The Noodles - Boiling Point"))
+    }
 }
