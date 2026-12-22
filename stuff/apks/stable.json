@@ -1,9 +1,9 @@
 {
-  "version": "0.6.1",
-  "name": "PastaPlayer 0.6.1",
-  "notes": "PastaPlayer 0.6.1: your lyrics files, found.\n\n- **Lyrics folders.** Since Android 11, music apps can read your songs but not the `.lrc` files beside them, so PastaPlayer couldn't see your lyrics even though they were right there. Now you can choose the folder they're in (from the player's lyrics view, or Settings → Lyrics → Lyrics folder) and PastaPlayer finds the right file for each song by its name, in any folder inside.\n  - A song's lyrics are the `.lrc` named like the song's file, or like \"Artist - Title\", or just the title.\n- `.lrc` files saved as UTF-16 or in the old Windows encoding are read properly now.\n- The once-in-a-lifetime fourth number is still 1. It just hides until it changes again.",
+  "version": "0.6.2",
+  "name": "PastaPlayer 0.6.2",
+  "notes": "PastaPlayer 0.6.2: lyrics inside your MP3s, found.\n\n- **Lyrics in MP3 tags show up now.** Many taggers (iTunes among them) write ID3v2.4 tags slightly off-spec, which threw PastaPlayer's tag reader off before it reached the lyrics. It now reads those tags either way.\n- **A second reader.** As a song starts, the player reads its tags too, and any lyrics it finds go straight to the lyrics view, even if the first look came up empty.\n- No new permission needed: the \"Music and audio\" permission PastaPlayer already has lets it read whole song files, lyrics included.",
   "apk": "stable.apk",
-  "file": "PastaPlayer-0.6.1.apk",
-  "sha256": "ceab3096191cfa0c51444c2480e4813a149eab301943f4d15fe33aba837a0fb7",
+  "file": "PastaPlayer-0.6.2.apk",
+  "sha256": "5cc4b6956141c718a249965e2899ec6ec027e53e31ec96526030bcffdc5167a4",
   "page": "https://rigatoni534.github.io/PastaPlayer-Redux/"
 }
