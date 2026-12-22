@@ -8,6 +8,8 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.CommandButton
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
+import com.rigatoni534.pastaplayer.lyrics.LyricsRepository
 import android.os.Bundle
 import android.app.PendingIntent
 import android.content.Intent
@@ -79,6 +81,8 @@ class PlaybackService : MediaSessionService() {
         player.addListener(object : Player.Listener {
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = built.setMediaButtonPreferences(buttons(player))
             override fun onRepeatModeChanged(repeatMode: Int) = built.setMediaButtonPreferences(buttons(player))
+            // The player reads each song's tags as it opens it; lyrics among them go to the lyrics view.
+            override fun onTracksChanged(tracks: Tracks) = LyricsRepository.fromPlayer(player.currentMediaItem?.mediaId, tracks)
         })
         SleepTimer.attach(player)
         pastaboard = NowPlayingLink(this, player, scope).also { it.start() }

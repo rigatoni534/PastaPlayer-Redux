@@ -159,4 +159,25 @@ class LyricsTest {
         assertEquals(LyricsFolder.simple("01 - Boiling Point"), LyricsFolder.simple("01. boiling point"))
         assertEquals("thenoodlesboilingpoint", LyricsFolder.simple("The Noodles - Boiling Point"))
     }
+
+    @Test fun readsItunesStyleId3v24() {
+        // ID3v2.4 with frame sizes written the v2.3 way (not synchsafe), a big cover first.
+        val text = "[00:01.00]Found me\n[00:03.00]At last"
+        val uslt = byteArrayOf(3) + "eng".toByteArray() + byteArrayOf(0) + text.toByteArray()
+        val body = ByteArrayOutputStream().apply {
+            write("APIC".toByteArray()); write(be(5000)); write(byteArrayOf(0, 0)); write(ByteArray(5000) { 0x41 })
+            write("USLT".toByteArray()); write(be(uslt.size)); write(byteArrayOf(0, 0)); write(uslt)
+            write(ByteArray(64))
+        }.toByteArray()
+        val file = "ID3".toByteArray() + byteArrayOf(4, 0, 0) + synchsafe(body.size) + body + byteArrayOf(0xFF.toByte(), 0xFB.toByte(), 0, 0)
+        val l = assertNotNull(read(file))
+        assertEquals(listOf("Found me", "At last"), l.lines.map { it.text })
+    }
+
+    @Test fun framesFromThePlayer() {
+        val uslt = byteArrayOf(1) + "eng".toByteArray() + byteArrayOf(0, 0) + "[00:02.00]From the player".toByteArray(Charsets.UTF_16)
+        assertEquals("From the player", LyricsTags.fromFrame("USLT", uslt)!!.lines.single().text)
+        assertEquals("Vorbis", LyricsTags.fromText("lyrics", "[00:01.00]Vorbis")!!.lines.single().text)
+        assertNull(LyricsTags.fromText("TITLE", "Not lyrics"))
+    }
 }

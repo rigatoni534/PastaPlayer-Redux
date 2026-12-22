@@ -6,6 +6,13 @@ import android.net.Uri
 import android.provider.MediaStore
 import android.util.Log
 import android.util.LruCache
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.media3.common.Tracks
+import androidx.media3.extractor.metadata.id3.BinaryFrame
+import androidx.media3.extractor.metadata.id3.TextInformationFrame
+import androidx.media3.extractor.metadata.vorbis.VorbisComment
 import androidx.media3.common.MediaItem
 import com.rigatoni534.pastaplayer.AppChannel
 import kotlinx.coroutines.Dispatchers
@@ -13,7 +20,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.FileInputStream
+import android.os.ParcelFileDescriptor
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -41,6 +48,33 @@ object LyricsRepository {
 
     private const val Api = "https://lrclib.net/api"
     private const val Agent = "PastaPlayer ${AppChannel.displayVersion} (https://github.com/rigatoni534/PastaPlayer-Redux)"
+
+    /** Goes up each time the player hands over lyrics, so a "no lyrics" screen can look again. Compose state. */
+    var arrivals by mutableIntStateOf(0)
+        private set
+
+    /**
+     * Lyrics the player found in the song's tags as it opened it: a second reader, in case ours
+     * missed them. Called on the main thread from the playback service.
+     */
+    fun fromPlayer(mediaId: String?, tracks: Tracks) {
+        if (mediaId == null || memory.get(mediaId) != null) return
+        val found = ArrayList<Lyrics>()
+        for (group in tracks.groups) for (i in 0 until group.length) {
+            val meta = group.getTrackFormat(i).metadata ?: continue
+            for (k in 0 until meta.length()) {
+                when (val e = meta.get(k)) {
+                    is BinaryFrame -> LyricsTags.fromFrame(e.id, e.data)
+                    is TextInformationFrame -> LyricsTags.fromText(if (e.id == "TXXX") e.description else e.id, e.values.joinToString("\n"))
+                    is VorbisComment -> LyricsTags.fromText(e.key, e.value)
+                    else -> null
+                }?.let(found::add)
+            }
+        }
+        val best = found.firstOrNull { it.synced } ?: found.firstOrNull() ?: return
+        memory.put(mediaId, best)
+        arrivals++
+    }
 
     /** Already-known lyrics, without any work. */
     fun cached(item: MediaItem): Lyrics? = memory.get(item.mediaId)
@@ -94,9 +128,8 @@ object LyricsRepository {
 
     private fun embedded(context: Context, item: MediaItem): Lyrics? {
         val uri = songUri(item) ?: return null
-        return context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
-            FileInputStream(pfd.fileDescriptor).channel.use { LyricsTags.read(it) }
-        }
+        val pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: return null
+        return ParcelFileDescriptor.AutoCloseInputStream(pfd).use { LyricsTags.read(it.channel) }
     }
 
     private fun inFolder(context: Context, item: MediaItem, folder: String): Lyrics? {

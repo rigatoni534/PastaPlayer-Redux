@@ -59,16 +59,17 @@ object LyricsTags {
         }
         val idLen = if (major == 2) 3 else 4
         val headLen = if (major == 2) 6 else 10
-        while (pos + headLen <= 10 + size) {
+        val tagEnd = 10L + size
+        fun plainSize(fh: ByteArray) = if (major == 2) ((fh[3].toInt() and 0xFF) shl 16) or ((fh[4].toInt() and 0xFF) shl 8) or (fh[5].toInt() and 0xFF) else fh.int(4)
+        // ID3v2.4 sizes are "synchsafe", but plenty of taggers (iTunes among them) write them the
+        // v2.3 way. Read them both ways and keep whichever walks the tag cleanly.
+        val plain = major != 4 || (!walks(f, pos, tagEnd, headLen, idLen) { synchsafe(it, 4) } && walks(f, pos, tagEnd, headLen, idLen, ::plainSize))
+        while (pos + headLen <= tagEnd) {
             val fh = f.readAt(pos, headLen) ?: break
             val id = fh.ascii(0, idLen)
-            if (id.isEmpty() || id[0] == '\u0000' || !id.all { it.isLetterOrDigit() }) break
-            val len = when (major) {
-                2 -> ((fh[3].toInt() and 0xFF) shl 16) or ((fh[4].toInt() and 0xFF) shl 8) or (fh[5].toInt() and 0xFF)
-                3 -> fh.int(4)
-                else -> synchsafe(fh, 4)
-            }
-            if (len <= 0 || pos + headLen + len > 10L + size + 10) break
+            if (!validId(id)) break
+            val len = if (plain) plainSize(fh) else synchsafe(fh, 4)
+            if (len <= 0 || pos + headLen + len > tagEnd + 10) break
             val wanted = id in setOf("USLT", "ULT", "SYLT", "SLT", "TXXX", "TXX")
             // Lyrics are text; anything this big is a picture or junk.
             if (wanted && len < 2_000_000) {
@@ -91,6 +92,40 @@ object LyricsTags {
         }
         return end
     }
+
+    private fun validId(id: String) = id.isNotEmpty() && id.all { it in 'A'..'Z' || it in '0'..'9' }
+
+    /** True if frames sized by [sizeOf] lead cleanly from [start] to the padding or the end of the tag. */
+    private fun walks(f: SeekableByteChannel, start: Long, end: Long, headLen: Int, idLen: Int, sizeOf: (ByteArray) -> Int): Boolean {
+        var pos = start
+        var frames = 0
+        while (pos + headLen <= end) {
+            val fh = f.readAt(pos, headLen) ?: return false
+            if (fh[0] == 0.toByte()) return frames > 0 // padding
+            if (!validId(fh.ascii(0, idLen))) return false
+            val len = sizeOf(fh)
+            if (len <= 0 || pos + headLen + len > end) return false
+            pos += headLen + len
+            frames++
+        }
+        return frames > 0 && pos <= end
+    }
+
+    /**
+     * Lyrics from one tag frame as the player's own reader hands it over: ID3 USLT / SYLT data,
+     * or a text field (TXXX, Vorbis comment, MP4) whose name says it's lyrics.
+     */
+    fun fromFrame(id: String, data: ByteArray): Lyrics? = runCatching {
+        when (id) {
+            "USLT", "ULT" -> uslt(data)?.let { LrcParser.parse(it, LyricsSource.Embedded) }
+            "SYLT", "SLT" -> sylt(data)
+            else -> null
+        }
+    }.getOrNull()
+
+    fun fromText(name: String?, text: String?): Lyrics? =
+        if (text.isNullOrBlank() || name == null || name.trim().uppercase() !in lyricKeys + "USLT") null
+        else LrcParser.parse(text, LyricsSource.Embedded)
 
     private fun uslt(d: ByteArray): String? {
         if (d.size < 5) return null

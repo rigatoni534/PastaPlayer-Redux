@@ -133,6 +133,11 @@ fun LyricsPane(item: MediaItem, prefs: LyricsPrefs, modifier: Modifier = Modifie
     val key = item.mediaId
     var state by remember(key) { mutableStateOf(LyricsRepository.cached(item)?.let { LyricsState.Found(it) } ?: LyricsState.Loading) }
     var searching by remember(key) { mutableStateOf(false) }
+    // The player read the song's tags too: if it found lyrics we didn't, show them.
+    val arrivals = LyricsRepository.arrivals
+    LaunchedEffect(key, arrivals) {
+        if (state !is LyricsState.Found) LyricsRepository.cached(item)?.let { state = LyricsState.Found(it) }
+    }
     LaunchedEffect(key, prefs.online, prefs.folder) {
         if (state !is LyricsState.Found) state = LyricsRepository.load(context, item, prefs.online, prefs.folder)
     }
