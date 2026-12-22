@@ -71,7 +71,7 @@ object LyricsRepository {
                 }?.let(found::add)
             }
         }
-        val best = found.firstOrNull { it.synced } ?: found.firstOrNull() ?: return
+        val best = found.firstOrNull { it.synced } ?: return
         memory.put(mediaId, best)
         arrivals++
     }
@@ -86,19 +86,54 @@ object LyricsRepository {
         val cacheFile = cacheFile(context, key)
         // A new lyrics folder might have what the last one didn't.
         val localKey = "$key|$folder"
+        var plain: Lyrics? = null
         if (localKey !in noneLocal) {
-            val local = runCatching { embedded(context, item) }.getOrNull()
-                ?: folder?.let { f -> runCatching { inFolder(context, item, f) }.onFailure { Log.w("Lyrics", "Lyrics folder", it) }.getOrNull() }
-                ?: runCatching { sidecar(context, item) }.getOrNull()
-                ?: runCatching { cacheFile.takeIf { it.isFile }?.readText()?.let { LrcParser.parse(it, LyricsSource.Online) } }.getOrNull()
-            if (local != null) {
-                memory.put(key, local)
-                return@withContext LyricsState.Found(local)
+            // Synced beats plain wherever it's from: an MP3 with plain lyrics inside shouldn't hide
+            // a timed .lrc, or the synced copy "Get synced lyrics" saved.
+            val sources = sequenceOf(
+                { embedded(context, item) },
+                { folder?.let { f -> runCatching { inFolder(context, item, f) }.onFailure { Log.w("Lyrics", "Lyrics folder", it) }.getOrNull() } },
+                { sidecar(context, item) },
+                { cacheFile.takeIf { it.isFile }?.readText()?.let { LrcParser.parse(it, LyricsSource.Online) } },
+            )
+            for (source in sources) {
+                val l = runCatching { source() }.getOrNull() ?: continue
+                if (l.synced) {
+                    memory.put(key, l)
+                    return@withContext LyricsState.Found(l)
+                }
+                if (plain == null) plain = l
             }
-            noneLocal += localKey
+            if (plain == null) noneLocal += localKey
         }
-        if (!online) return@withContext LyricsState.Missing(searched = false)
-        search(context, item)
+        // Only plain lyrics here: look online for timed ones, when allowed.
+        if (online && key !in noneOnline) {
+            val found = search(context, item)
+            if (found is LyricsState.Found && (found.lyrics.synced || plain == null)) return@withContext found
+        }
+        plain?.let {
+            memory.put(key, it)
+            return@withContext LyricsState.Found(it)
+        }
+        LyricsState.Missing(searched = online)
+    }
+
+    /**
+     * For "Get synced lyrics": finds timed lyrics online for a song that has none on the phone and
+     * keeps them. Returns true if the song has synced lyrics afterwards.
+     */
+    fun syncOne(context: Context, item: MediaItem): Boolean {
+        val key = item.mediaId
+        val cacheFile = cacheFile(context, key)
+        val have = runCatching { cacheFile.takeIf { it.isFile }?.readText()?.let { LrcParser.parse(it, LyricsSource.Online) } }.getOrNull()
+            ?: runCatching { embedded(context, item) }.getOrNull()
+        if (have?.synced == true) return true
+        val text = runCatching { lrclib(item, syncedOnly = true) }.getOrNull() ?: return false
+        val lyrics = LrcParser.parse(text, LyricsSource.Online)?.takeIf { it.synced } ?: return false
+        runCatching { cacheFile.apply { parentFile?.mkdirs() }.writeText(text) }
+        memory.put(key, lyrics)
+        noneOnline -= key
+        return true
     }
 
     /** Asks LRCLIB, even when automatic lookups are off (the person tapped "Search online"). */
@@ -151,7 +186,7 @@ object LyricsRepository {
     }
 
     /** Synced lyrics if LRCLIB has them, else plain ones, else null. */
-    private fun lrclib(item: MediaItem): String? {
+    private fun lrclib(item: MediaItem, syncedOnly: Boolean = false): String? {
         val m = item.mediaMetadata
         val title = m.title?.toString()?.takeIf { it.isNotBlank() } ?: return null
         val artist = m.artist?.toString().orEmpty().takeIf { it.isNotBlank() && it != "<unknown>" } ?: return null
@@ -163,18 +198,18 @@ object LyricsRepository {
             if (album.isNotBlank()) append("&album_name=").append(enc(album))
             if (seconds > 0) append("&duration=").append(seconds)
         }
-        get(exact)?.let { JSONObject(it) }?.let { pick(it) }?.let { return it }
+        get(exact)?.let { JSONObject(it) }?.let { pick(it, syncedOnly) }?.let { return it }
         // Then a search, taking the closest in length.
         val found = get("$Api/search?track_name=${enc(title)}&artist_name=${enc(artist)}")?.let { JSONArray(it) } ?: return null
         val results = (0 until found.length()).map { found.getJSONObject(it) }
             .filter { !it.optBoolean("instrumental") }
             .filter { seconds <= 0 || abs(it.optDouble("duration", 0.0) - seconds) <= 4 }
         return results.firstNotNullOfOrNull { r -> r.optString("syncedLyrics").takeIf { it.isNotBlank() && it != "null" } }
-            ?: results.firstNotNullOfOrNull { pick(it) }
+            ?: if (syncedOnly) null else results.firstNotNullOfOrNull { pick(it) }
     }
 
-    private fun pick(o: JSONObject): String? =
-        listOf("syncedLyrics", "plainLyrics").firstNotNullOfOrNull { k ->
+    private fun pick(o: JSONObject, syncedOnly: Boolean = false): String? =
+        (if (syncedOnly) listOf("syncedLyrics") else listOf("syncedLyrics", "plainLyrics")).firstNotNullOfOrNull { k ->
             o.optString(k).takeIf { !o.isNull(k) && it.isNotBlank() }
         }
 

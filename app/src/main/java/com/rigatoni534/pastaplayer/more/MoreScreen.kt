@@ -3,6 +3,7 @@
 package com.rigatoni534.pastaplayer.more
 
 import androidx.compose.material3.Surface
+import com.rigatoni534.pastaplayer.lyrics.LyricsSync
 import com.rigatoni534.pastaplayer.settings.springIn
 import com.rigatoni534.pastaplayer.settings.rememberEntrance
 import com.rigatoni534.pastaplayer.ui.glass.glassBackground
@@ -109,7 +110,7 @@ fun MoreScreen() {
         } }
         item(key = "rescan") { Box(Modifier.springIn(entrance, 4)) {
             CategoryRow(
-                position = GroupPosition.Last,
+                position = if ((library as? LibraryState.Ready)?.songs?.isNotEmpty() == true) GroupPosition.Middle else GroupPosition.Last,
                 icon = R.drawable.ms_sync,
                 shape = MaterialShapes.Clover4Leaf,
                 title = "Look for new music",
@@ -120,6 +121,9 @@ fun MoreScreen() {
                 Toast.makeText(context, "Looking for new music", Toast.LENGTH_SHORT).show()
             }
         } }
+        (library as? LibraryState.Ready)?.takeIf { it.songs.isNotEmpty() }?.let { ready ->
+            item(key = "lyricsSync") { Box(Modifier.springIn(entrance, 5)) { SyncLyricsRow(ready) } }
+        }
         item(key = "aboutHeader") { Box(Modifier.springIn(entrance, 5)) { SectionHeader("About") } }
         item(key = "about") { Box(Modifier.springIn(entrance, 6)) { AboutCard() } }
         item(key = "footer") {
@@ -354,5 +358,30 @@ private fun openEqualizer(context: Context) {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, "This phone doesn't have an equalizer", Toast.LENGTH_SHORT).show()
+    }
+}
+
+/**
+ * Fetches synced lyrics for every song that doesn't have them. While it runs the row shows how far
+ * it's got, and tapping it stops.
+ */
+@Composable
+private fun SyncLyricsRow(ready: LibraryState.Ready) {
+    val context = LocalContext.current
+    val p = LyricsSync.progress
+    val summary = when {
+        p == null -> "Find timed lyrics online for every song that doesn't have them yet"
+        p.running -> "Song ${p.done} of ${p.total} · ${p.synced} synced. Tap to stop"
+        else -> "${p.synced} of ${p.total} songs have synced lyrics. Tap to check again"
+    }
+    CategoryRow(
+        position = GroupPosition.Last,
+        icon = R.drawable.ms_lyrics,
+        shape = MaterialShapes.Sunny,
+        title = if (p?.running == true) "Getting synced lyrics…" else "Get synced lyrics",
+        summary = summary,
+        index = 3,
+    ) {
+        if (p?.running == true) LyricsSync.stop() else LyricsSync.start(context, ready.songs)
     }
 }
