@@ -83,7 +83,7 @@ object LyricsTags {
                     val d = data
                     when (id) {
                         "USLT", "ULT" -> out += { uslt(d)?.let { LrcParser.parse(it, LyricsSource.Embedded) } }
-                        "SYLT", "SLT" -> out.add(0) { sylt(d) }
+                        "SYLT", "SLT" -> out.add(0) { sylt(d) { mpegFrameMs(f, end) } }
                         else -> txxx(d)?.let { out += text(it) }
                     }
                 }
@@ -101,7 +101,11 @@ object LyricsTags {
         var frames = 0
         while (pos + headLen <= end) {
             val fh = f.readAt(pos, headLen) ?: return false
-            if (fh[0] == 0.toByte()) return frames > 0 // padding
+            if (fh[0] == 0.toByte()) {
+                // Padding runs to the end of the tag and is all zeros; zeros inside a picture aren't padding.
+                val rest = f.readAt(pos, minOf(end - pos, 1_000_000L).toInt()) ?: return false
+                return frames > 0 && rest.all { it == 0.toByte() }
+            }
             if (!validId(fh.ascii(0, idLen))) return false
             val len = sizeOf(fh)
             if (len <= 0 || pos + headLen + len > end) return false
@@ -144,16 +148,25 @@ object LyricsTags {
     }
 
     /** Synchronised lyrics: text pieces each with a time in milliseconds. */
-    private fun sylt(d: ByteArray): Lyrics? {
+    /**
+     * [frameMs] is how long one MPEG audio frame lasts, for lyrics timed in frames instead of
+     * milliseconds (some lyrics apps write them that way); null when it can't be worked out.
+     */
+    private fun sylt(d: ByteArray, frameMs: () -> Double? = { null }): Lyrics? {
         if (d.size < 7) return null
         val enc = d[0].toInt()
-        if (d[4].toInt() != 2) return null // Times in MPEG frames: can't place them without decoding.
+        // Times in milliseconds (2), or in MPEG frames (1), which need the frame length.
+        val scale = when (d[4].toInt()) {
+            2 -> 1.0
+            1 -> frameMs() ?: return null
+            else -> return null
+        }
         var (_, pos) = terminated(d, 6, enc)
         val pieces = ArrayList<LyricWord>()
         while (pos < d.size) {
             val (t, after) = terminated(d, pos, enc)
             if (after + 4 > d.size) break
-            pieces += LyricWord(d.int(after).toLong() and 0xFFFFFFFFL, t)
+            pieces += LyricWord(((d.int(after).toLong() and 0xFFFFFFFFL) * scale).toLong(), t)
             pos = after + 4
         }
         if (pieces.isEmpty()) return null
@@ -177,6 +190,25 @@ object LyricsTags {
         val parsed = LrcParser.parse(lrc, LyricsSource.Embedded) ?: return null
         val byStart = lines.groupBy { it.startMs }
         return parsed.copy(lines = parsed.lines.map { l -> byStart[l.startMs]?.firstOrNull { it.text == l.text }?.let { l.copy(words = it.words) } ?: l })
+    }
+
+    /** How long one frame of the MP3 after the tag lasts, from its first frame header. */
+    private fun mpegFrameMs(f: SeekableByteChannel, audioStart: Long): Double? {
+        val buf = f.readAt(audioStart, minOf(65_536L, f.size() - audioStart).toInt().coerceAtLeast(0)) ?: return null
+        for (i in 0 until buf.size - 3) {
+            val b1 = buf[i].toInt() and 0xFF
+            val b2 = buf[i + 1].toInt() and 0xFF
+            if (b1 != 0xFF || b2 and 0xE0 != 0xE0) continue
+            val version = (b2 shr 3) and 3 // 3 = MPEG-1, 2 = MPEG-2, 0 = MPEG-2.5
+            val layer = (b2 shr 1) and 3 // 1 = III, 2 = II, 3 = I
+            val rateIndex = ((buf[i + 2].toInt() and 0xFF) shr 2) and 3
+            if (version == 1 || layer == 0 || rateIndex == 3) continue
+            val base = intArrayOf(44_100, 48_000, 32_000)[rateIndex]
+            val rate = when (version) { 3 -> base; 2 -> base / 2; else -> base / 4 }
+            val samples = when (layer) { 3 -> 384; 2 -> 1152; else -> if (version == 3) 1152 else 576 }
+            return samples * 1000.0 / rate
+        }
+        return null
     }
 
     private fun stamp(ms: Long) = "%02d:%02d.%03d".format(ms / 60_000, ms / 1000 % 60, ms % 1000)

@@ -47,8 +47,10 @@ data class Lyrics(val lines: List<LyricLine>, val synced: Boolean, val source: L
  * enhanced LRC's per-word `<mm:ss.xx>` stamps. Text with no timestamps comes back unsynced.
  */
 object LrcParser {
-    private val stamp = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
-    private val wordStamp = Regex("""<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>""")
+    // [mm:ss], [mm:ss.xx], [mm:ss:xx], [mm:ss,xxx], [m:ss.xxxx], and [h:mm:ss.xx] for long tracks.
+    private val longStamp = Regex("""\[\s*(\d{1,2}):(\d{1,2}):(\d{1,2})[.,](\d{1,6})\s*]""")
+    private val stamp = Regex("""\[\s*(\d{1,4}):(\d{1,2})(?:[.:,](\d{1,6}))?\s*]""")
+    private val wordStamp = Regex("""<\s*(\d{1,4}):(\d{1,2})(?:[.:,](\d{1,6}))?\s*>""")
     private val tag = Regex("""^\[([a-zA-Z#]+):(.*)]$""")
 
     /** Gaps longer than this between lines (or before the first) get a break shown in them. */
@@ -61,12 +63,16 @@ object LrcParser {
         val timed = ArrayList<LyricLine>()
         val plain = ArrayList<String>()
         for (line in raw.lines()) {
-            val trimmed = line.trim()
+            // Some tools leave byte-order marks or zero-width spaces at the start of lines.
+            val trimmed = line.trim().trimStart('\uFEFF', '\u200B', '\u200E').trim()
             val stamps = ArrayList<Long>()
             var rest = trimmed
             while (true) {
-                val m = stamp.matchAt(rest, 0) ?: break
-                stamps += toMs(m)
+                val long = longStamp.matchAt(rest, 0)
+                val m = long ?: stamp.matchAt(rest, 0) ?: break
+                stamps += if (long != null) {
+                    long.groupValues[1].toLong() * 3_600_000 + ms(long.groupValues[2], long.groupValues[3], long.groupValues[4])
+                } else toMs(m)
                 rest = rest.substring(m.range.last + 1)
             }
             if (stamps.isEmpty()) {
@@ -120,16 +126,15 @@ object LrcParser {
         return out
     }
 
-    private fun toMs(m: MatchResult): Long {
-        val min = m.groupValues[1].toLong()
-        val sec = m.groupValues[2].toLong()
-        val frac = m.groupValues[3]
-        val ms = when (frac.length) {
+    private fun toMs(m: MatchResult): Long = ms(m.groupValues[1], m.groupValues[2], m.groupValues[3])
+
+    private fun ms(min: String, sec: String, frac: String): Long {
+        val part = when (frac.length) {
             0 -> 0L
             1 -> frac.toLong() * 100
             2 -> frac.toLong() * 10
             else -> frac.take(3).toLong()
         }
-        return (min * 60 + sec) * 1000 + ms
+        return (min.toLong() * 60 + sec.toLong()) * 1000 + part
     }
 }

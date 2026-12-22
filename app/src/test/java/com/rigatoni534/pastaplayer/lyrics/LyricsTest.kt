@@ -165,7 +165,7 @@ class LyricsTest {
         val text = "[00:01.00]Found me\n[00:03.00]At last"
         val uslt = byteArrayOf(3) + "eng".toByteArray() + byteArrayOf(0) + text.toByteArray()
         val body = ByteArrayOutputStream().apply {
-            write("APIC".toByteArray()); write(be(5000)); write(byteArrayOf(0, 0)); write(ByteArray(5000) { 0x41 })
+            write("APIC".toByteArray()); write(be(5000)); write(byteArrayOf(0, 0)); write(ByteArray(5000) { if (it < 2600) 0 else 0x41 }) // blank bytes inside the picture must not look like padding
             write("USLT".toByteArray()); write(be(uslt.size)); write(byteArrayOf(0, 0)); write(uslt)
             write(ByteArray(64))
         }.toByteArray()
@@ -179,5 +179,24 @@ class LyricsTest {
         assertEquals("From the player", LyricsTags.fromFrame("USLT", uslt)!!.lines.single().text)
         assertEquals("Vorbis", LyricsTags.fromText("lyrics", "[00:01.00]Vorbis")!!.lines.single().text)
         assertNull(LyricsTags.fromText("TITLE", "Not lyrics"))
+    }
+
+    @Test fun lenientTimestamps() {
+        val l = assertNotNull(LrcParser.parse("[00:01,50]Comma\n[00:03.4567]Long\n\u200B[00:05.00]Zero width\n[ 00:07.00 ]Spaced\n[00:09:50]Colon\n[1:00:10.00]Hour", LyricsSource.Embedded))
+        assertTrue(l.synced)
+        assertEquals(listOf(1500L, 3456L, 5000L, 7000L, 9500L, 3_610_000L), l.lines.map { it.startMs })
+    }
+
+    @Test fun syltTimedInMpegFrames() {
+        val sylt = ByteArrayOutputStream().apply {
+            write(byteArrayOf(0) + "eng".toByteArray() + byteArrayOf(1, 1) + byteArrayOf(0))
+            write("First".toByteArray()); write(0); write(be(100))
+            write("Second".toByteArray()); write(0); write(be(200))
+        }.toByteArray()
+        val plain = byteArrayOf(3) + "eng".toByteArray() + byteArrayOf(0) + "First\nSecond".toByteArray()
+        // id3() puts an MPEG-1 Layer III, 44.1 kHz frame header after the tag: 1152 / 44100 s a frame.
+        val l = assertNotNull(read(id3("USLT" to plain, "SYLT" to sylt)))
+        assertTrue(l.synced)
+        assertEquals(listOf(2612L, 5224L), l.lines.map { it.startMs })
     }
 }
