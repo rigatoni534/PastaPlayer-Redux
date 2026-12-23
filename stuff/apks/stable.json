@@ -1,9 +1,9 @@
 {
-  "version": "0.7.1",
-  "name": "PastaPlayer 0.7.1",
-  "notes": "PastaPlayer 0.7.1: less glow.\n\n- **Glow is only in the lyrics now.** It's gone from Shuffle, Repeat and the lyric line on the album cover.\n- \"Now playing\" and the album name sit in the middle of the full player's top bar.",
+  "version": "0.8.0",
+  "name": "PastaPlayer 0.8.0",
+  "notes": "PastaPlayer 0.8.0: Carbonara-Sync.\n\nSynced lyrics have a new name and a new brain.\n\n- **It listens.** PastaPlayer listens to the song on your phone and finds each word by its sounds, learning what this singer sounds like as it goes. Words light up when they're really sung instead of when they probably are.\n- **It fixes bad timing.** If a song's lyrics run early or late all the way through, it notices and shifts them.\n- **Held notes** swell letter by letter for as long as the singer holds them, and words fill syllable by syllable.\n- **The glow follows the voice**: it moves along with the words and gets stronger when the singer does. Choruses hit a bit harder.\n- **Backing vocals** in brackets are smaller, and in **duets** (lyrics marked v1: and v2:) the second singer is on the right.\n- **Full-resolution covers** in the full player and the lyrics, straight from the song file.\n\nIt takes a few seconds, once per song, and the next song is done ahead of time. Nothing leaves your phone. Turn it off in Settings → Lyrics → Listen for the words.",
   "apk": "stable.apk",
-  "file": "PastaPlayer-0.7.1.apk",
-  "sha256": "3cfb9034d39a6da21fdb8458ae0977e1087c553af3f496dd82a7b8a813f6e862",
+  "file": "PastaPlayer-0.8.0.apk",
+  "sha256": "089868835132ea7de4f1492e02733c124f50daf58cd7bbdf9885f91d5bae6118",
   "page": "https://rigatoni534.github.io/PastaPlayer-Redux/"
 }
