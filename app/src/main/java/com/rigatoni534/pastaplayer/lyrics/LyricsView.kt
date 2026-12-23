@@ -617,7 +617,7 @@ fun CoverLyric(loader: LyricsLoader, prefs: LyricsPrefs, modifier: Modifier = Mo
                     lit = { 1f },
                     style = lyricStyle(MaterialTheme.typography.titleLarge, prefs.size.coerceAtMost(1.2f)),
                     color = Color.White,
-                    glow = if (prefs.glow) MaterialTheme.colorScheme.inversePrimary else null,
+                    glow = null, // Glow is only for the lyrics view itself.
                     maxLines = 3,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 24.dp).wrapContentWidth(),

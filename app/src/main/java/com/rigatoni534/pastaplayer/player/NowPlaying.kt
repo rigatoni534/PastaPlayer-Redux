@@ -368,17 +368,18 @@ private fun TopBar(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Long) -> U
                     else Modifier.background(c.surfaceContainer.copy(alpha = 0.86f)),
                 ),
         )
-        Row(
+        Box(
             Modifier
                 .statusBarsPadding()
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
                 .height(64.dp)
                 .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            contentAlignment = Alignment.Center,
         ) {
-            IconButton(onClick = { sheet.close() }) { Icon(painterResource(R.drawable.ms_keyboard_arrow_down), "Close player") }
-            Column(Modifier.weight(1f).padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            IconButton(onClick = { sheet.close() }, modifier = Modifier.align(Alignment.CenterStart)) { Icon(painterResource(R.drawable.ms_keyboard_arrow_down), "Close player") }
+            // In the middle of the screen, with the same room on both sides: that of the two buttons on the right.
+            Column(Modifier.fillMaxWidth().padding(horizontal = 112.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Now playing", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1)
                 val album = item.mediaMetadata.albumTitle?.toString()
                 if (album != null) {
@@ -395,7 +396,7 @@ private fun TopBar(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Long) -> U
                 }
             }
             val lyricsOn = LyricsMode.open
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (lyricsOn) FilledTonalIconButton(onClick = { LyricsMode.open = false }) { Icon(painterResource(R.drawable.ms_lyrics), "Hide lyrics") }
                 else IconButton(onClick = { LyricsMode.open = true }) { Icon(painterResource(R.drawable.ms_lyrics), "Show lyrics") }
                 IconButton(onClick = onQueue) { Icon(painterResource(R.drawable.ms_queue_music), "Up next") }

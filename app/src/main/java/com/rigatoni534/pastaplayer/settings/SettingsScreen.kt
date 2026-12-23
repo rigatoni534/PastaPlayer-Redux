@@ -519,7 +519,7 @@ private fun LazyListScope.lyricsPage(settings: AppSettings, onChange: SettingsCh
     }
     item {
         ToggleRow(GroupPosition.Middle, true, R.drawable.ms_light_mode, "Glow",
-            "Each word glows softly in the song's colour as it's sung", settings.lyricsGlow) { v -> onChange { it.copy(lyricsGlow = v) } }
+            "In the lyrics, each word glows softly in the song's colour as it's sung", settings.lyricsGlow) { v -> onChange { it.copy(lyricsGlow = v) } }
     }
     item {
         ToggleRow(GroupPosition.Middle, true, R.drawable.ms_album, "On the cover",

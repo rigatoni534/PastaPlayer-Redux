@@ -37,9 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
@@ -146,36 +143,15 @@ private fun RowScope.SquishButton(
     ) { CompositionLocalProvider(LocalContentColor provides content, content = icon) }
 }
 
-/** A soft light around [shape]'s place, in [color]: the aura of the player's glass. Goes behind it. */
-internal fun Modifier.aura(color: Color, strength: () -> Float, reach: Dp = 14.dp): Modifier = drawBehind {
-    val s = strength()
-    if (s <= 0.01f) return@drawBehind
-    val r = reach.toPx()
-    // Rings of a rounded rectangle, each a little bigger and fainter, add up to a soft edge.
-    // (closer together near the shape, so it's brightest there and fades to nothing).
-    val rings = 14
-    for (i in rings downTo 1) {
-        val g = r * (i / rings.toFloat()).let { it * it }
-        drawRoundRect(
-            color,
-            topLeft = Offset(-g, -g),
-            size = androidx.compose.ui.geometry.Size(size.width + 2 * g, size.height + 2 * g),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.minDimension / 2 + g),
-            alpha = (0.03f * s).coerceIn(0f, 1f),
-        )
-    }
-}
-
 /**
  * Shuffle and repeat, in the top corners of the controls: small drops of liquid glass that bend
- * what's behind them, and light up with an aura of the song's colour when they're on.
+ * what's behind them, and fill with the song's colour when they're on.
  */
 @Composable
 internal fun GlassModeButton(@DrawableRes icon: Int, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val held by rememberHeld(source)
-    val lit = animateFloatAsState(if (on) 1f else 0f, spring(0.7f, 200f), label = "modeLit")
     val lift by animateFloatAsState(if (held) 1f else 0f, pressSpring(), label = "modeLift")
     // Round when off, squarer when on, tighter still under your finger.
     val corner by animateDpAsState(if (held) 11.dp else if (on) 16.dp else 24.dp, pressSpring(), label = "modeCorner")
@@ -186,12 +162,11 @@ internal fun GlassModeButton(@DrawableRes icon: Int, label: String, on: Boolean,
     Box(
         modifier
             .size(48.dp)
-            .aura(c.primary, { lit.value * 1.3f + 0.5f * lift }, 16.dp)
             .then(
                 when {
                     backdrop != null -> Modifier.glassOver(
                         backdrop, shape, fill, tintAlpha = if (on) 0.72f else 0.3f, blur = 4.dp, refraction = 20.dp * (1f + 0.6f * lift),
-                        highlight = Highlight(alpha = 0.45f + 0.3f * lift), respectClarity = !on,
+                        highlight = Highlight(alpha = 0.45f), respectClarity = !on,
                     )
                     else -> Modifier.background(fill.copy(alpha = if (on) 1f else 0.8f), shape)
                 },
