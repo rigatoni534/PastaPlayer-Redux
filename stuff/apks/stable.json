@@ -1,9 +1,9 @@
 {
-  "version": "0.9.0",
-  "name": "PastaPlayer 0.9.0",
-  "notes": "PastaPlayer 0.9.0: Carbonara-Sync 1.50, and polish on the way to 1.0.\n\n**Fixed**\n- **Shuffle plays everything.** It used to skip every song that was shuffled in front of the first one, so a library of 100+ could stop after 32. Now the song you're on comes first and all the others follow.\n- **Play next** and **Add to queue** go where they say while shuffled.\n- **Changing songs is much smoother.** The player no longer rebuilds itself on every frame while the cover slides.\n- The glow on lyrics isn't cut off at the edges of the line anymore.\n\n**Carbonara-Sync 1.50**\n- **It learns.** Every song with synced lyrics teaches it what words sound like in music, so it gets better the more you play. It skips lyrics that don't match the song. Everything it learns stays on your phone. See how much it's learned, or reset it, in Settings → Lyrics.\n- **Backing vocals** (in brackets) are tracked on their own, even over the singer, and get their own line.\n- It knows how a lot more words are really said, and repeated lines help each other out.\n- **Not synced?** The lyrics menu now offers to find a synced version.",
+  "version": "0.9.1",
+  "name": "PastaPlayer 0.9.1",
+  "notes": "PastaPlayer 0.9.1: the songs from the screenshots are real now.\n\n**New**\n- **The Pasta Collection.** The made-up songs from PastaPlayer's screenshots, made for real: Late Night Carbonara, Boiling Point, Golden Crust and ten more, on eight albums with covers. Seven are sung (by a robot) with lyrics timed to the word. Turn it on in Settings > Player > Something to play. It downloads about 20 MB to Music/PastaPlayer, and turning it off deletes them again.\n\n**Better**\n- **Carbonara-Sync doesn't drift into solos.** The last word of a line could get pulled into an instrumental after it. Now long pauses inside a line count against it, and words land closer to when they're sung.",
   "apk": "stable.apk",
-  "file": "PastaPlayer-0.9.0.apk",
-  "sha256": "cd474251dd72caf3c2858421a41f04315a3249b62781bd5ef936f092d9369c08",
+  "file": "PastaPlayer-0.9.1.apk",
+  "sha256": "2c3a6f76e616f4bf87dbfa6c0794f595ca3b2e111d214e6b27a220066fa2d36b",
   "page": "https://rigatoni534.github.io/PastaPlayer-Redux/"
 }
