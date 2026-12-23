@@ -80,7 +80,7 @@ sealed interface LibraryState {
         private val artistsByName by lazy { artists.associateBy { it.name } }
         fun song(id: Long) = songsById[id]
         fun album(id: Long) = albumsById[id]
-        fun artist(name: String) = artistsByName[name]
+        fun artist(name: String) = artistsByName[name] ?: artists.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
         /** Albums with the newest additions first. */
         val recentAlbums: List<Album> by lazy {
@@ -141,6 +141,12 @@ object MusicLibrary {
             val songs = runCatching { withContext(Dispatchers.IO) { query(context) } }.getOrElse { emptyList() }
             _state.value = withContext(Dispatchers.Default) { organize(songs) }
         }
+    }
+
+    /** Sorts the songs again (say, after the artist separators change). */
+    fun reorganize() {
+        val ready = _state.value as? LibraryState.Ready ?: return
+        scope.launch { _state.value = withContext(Dispatchers.Default) { organize(ready.songs) } }
     }
 
     /** Rescans a moment after MediaStore changes (it sends many changes in a row while it indexes). */
@@ -212,10 +218,17 @@ object MusicLibrary {
             val first = ordered.first()
             Album(id, first.album, first.albumArtist, ordered.maxOf { it.year }, ordered)
         }.sortedWith(compareBy(Natural) { it.title.sortKey() })
-        val artists = all.groupBy { it.albumArtist }.map { (name, s) ->
+        // Someone who shares an album ("A; B") gets it on their own page, next to their solo ones.
+        val byArtist = LinkedHashMap<String, MutableList<Song>>()
+        val spelling = HashMap<String, String>()
+        for (s in all) for (name in ArtistNames.parse(s.albumArtist)) {
+            byArtist.getOrPut(spelling.getOrPut(name.lowercase()) { name }) { ArrayList() } += s
+        }
+        val artists = byArtist.map { (name, s) ->
             val ids = s.mapTo(HashSet()) { it.albumId }
+            val mine = s.mapTo(HashSet()) { it.id }
             val own = albums.filter { it.id in ids }.sortedByDescending { it.year }
-            Artist(name, own, own.flatMap { a -> a.songs.filter { it.albumArtist == name } })
+            Artist(name, own, own.flatMap { a -> a.songs.filter { it.id in mine } })
         }.sortedWith(compareBy(Natural) { it.name.sortKey() })
         return LibraryState.Ready(songs, albums, artists)
     }

@@ -16,13 +16,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +63,13 @@ import com.rigatoni534.pastaplayer.music.MusicLibrary
 import com.rigatoni534.pastaplayer.playback.PlayerController
 import com.rigatoni534.pastaplayer.player.MiniPlayer
 import com.rigatoni534.pastaplayer.player.NowPlayingScreen
+import com.rigatoni534.pastaplayer.player.PlayerPrefs
+import com.rigatoni534.pastaplayer.player.PlayerSnowPrefs
+import com.rigatoni534.pastaplayer.player.rememberPlayerSheet
+import com.rigatoni534.pastaplayer.extras.snowAmount
+import com.rigatoni534.pastaplayer.music.ArtistNames
+import com.rigatoni534.pastaplayer.ui.screenSlide
+import com.rigatoni534.pastaplayer.more.MoreRequests
 import com.rigatoni534.pastaplayer.more.MoreScreen
 import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.settings.SettingsChange
@@ -78,7 +79,6 @@ import com.rigatoni534.pastaplayer.ui.GlassTabBar
 import com.rigatoni534.pastaplayer.ui.LiquidGlassRoot
 import com.rigatoni534.pastaplayer.ui.PlainInGlass
 import com.rigatoni534.pastaplayer.ui.LocalBottomBarSpace
-import com.rigatoni534.pastaplayer.ui.LocalGlassBase
 import com.rigatoni534.pastaplayer.ui.LocalLiquidGlass
 import com.rigatoni534.pastaplayer.ui.PredictiveBackHost
 import com.rigatoni534.pastaplayer.ui.SmartBurstOverlay
@@ -101,11 +101,10 @@ import kotlinx.coroutines.launch
 private enum class Tab(val label: String, @param:DrawableRes val icon: Int, @param:DrawableRes val iconFilled: Int) {
     Home("Home", R.drawable.ms_home, R.drawable.ms_home_fill),
     Library("Library", R.drawable.ms_library_music, R.drawable.ms_library_music_fill),
-    More("More", R.drawable.ms_more_horiz, R.drawable.ms_more_horiz_fill),
     Settings("Settings", R.drawable.ms_settings, R.drawable.ms_settings_fill),
+    More("More", R.drawable.ms_more_horiz, R.drawable.ms_more_horiz_fill),
 }
 
-/** Home / Library / More / Settings, in the app's Material 3 Expressive (or liquid glass) look. */
 /** Asks the tabs to open the full player (from the notification or the Now Bar). */
 object PlayerRequests {
     var open by androidx.compose.runtime.mutableIntStateOf(0)
@@ -141,7 +140,7 @@ class MainActivity : ComponentActivity() {
         // Look for new music and reconnect to the player each time the app comes to the front.
         MusicLibrary.refresh(this)
         PlayerController.connect(this)
-        // Cool Integrations: say hello to Pastaboard (which lists PastaPlayer there the first time),
+        // Better Together: say hello to Pastaboard (which lists PastaPlayer there the first time),
         // and find out whether it's been allowed since we last looked.
         val app = applicationContext
         lifecycleScope.launch { if (SettingsRepository.current(app).coolNowPlaying) CoolIntegrations.hello(app) }
@@ -199,6 +198,9 @@ class MainActivity : ComponentActivity() {
 /** The whole app: themed (by the song that's on, if allowed), over the song's backdrop. */
 @Composable
 fun PastaPlayerApp(settings: AppSettings, change: SettingsChange) {
+    // Which characters split "A; B" into two artists: applied before anything shows one.
+    if (ArtistNames.separators != settings.artistSeparators) ArtistNames.separators = settings.artistSeparators
+    LaunchedEffect(settings.artistSeparators) { MusicLibrary.reorganize() }
     // The song that's on colours the app (if allowed) and paints its background.
     val cover = PlayerController.current?.mediaMetadata?.artworkUri
     val songSeed = rememberCoverSeed(if (settings.songColors) cover else null)
@@ -224,22 +226,22 @@ fun PastaPlayerApp(settings: AppSettings, change: SettingsChange) {
 @Composable
 private fun MainTabs(settings: AppSettings, change: SettingsChange) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
-    var nowPlaying by rememberSaveable { mutableStateOf(false) }
+    val sheet = rememberPlayerSheet(MaterialTheme.motionScheme.defaultSpatialSpec())
     // Tapping the notification or the Now Bar opens the player.
     val openRequest = PlayerRequests.open
-    LaunchedEffect(openRequest) { if (openRequest > 0 && PlayerController.current != null) nowPlaying = true }
+    LaunchedEffect(openRequest) { if (openRequest > 0 && PlayerController.current != null) sheet.open() }
     fun select(t: Tab) {
         if (t != tab) SmartMotion.open()
         tab = t
     }
     fun openAlbum(id: Long) {
         LibraryRequests.album = id
-        nowPlaying = false
+        sheet.close()
         select(Tab.Library)
     }
     fun openArtist(name: String) {
         LibraryRequests.artist(name)
-        nowPlaying = false
+        sheet.close()
         select(Tab.Library)
     }
     // Every time the app opens (or comes back to the front), look for a newer release.
@@ -257,10 +259,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                     enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(),
                     exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(),
                 ) {
-                    MiniPlayer(glassPage, onOpen = {
-                        SmartMotion.open()
-                        nowPlaying = true
-                    })
+                    MiniPlayer(glassPage, sheet, onOpen = { sheet.open() })
                 }
                 if (glassPage != null) {
                     // Liquid glass: a floating capsule over the page.
@@ -310,54 +309,53 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                     Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())
                 },
                 label = "tab",
-                // Fade through: the new tab rises in slightly smaller and grows to size, nudged
-                // toward the side it came from.
+                // The tabs sit side by side: picking one slides over to it.
                 transitionSpec = {
-                    val forward = targetState.ordinal > initialState.ordinal
-                    with(SmartMotion) { smartTransform(true, motion) } ?: (fadeIn(motion.defaultEffectsSpec()) +
-                        scaleIn(motion.defaultSpatialSpec(), initialScale = 0.94f) +
-                        slideInHorizontally(motion.defaultSpatialSpec()) { w -> if (forward) w / 14 else -w / 14 })
-                        .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.97f))
+                    with(SmartMotion) { smartTransform(true, motion) } ?: screenSlide(targetState.ordinal > initialState.ordinal, motion)
                 },
             ) { t ->
                 CompositionLocalProvider(
                     LocalBottomBarSpace provides if (glassPage != null) padding.calculateBottomPadding() else 0.dp,
-                    com.rigatoni534.pastaplayer.ui.LocalTabsCovered provides (nowPlaying && PlayerController.current != null),
+                    com.rigatoni534.pastaplayer.ui.LocalTabsCovered provides (sheet.covering && PlayerController.current != null),
                 ) {
                     // Liquid glass → Where: Home and the other pages can each be plain Material 3.
                     PlainInGlass(!(if (t == Tab.Home) settings.glassHome else settings.glassPages), floor = true) {
                         when (t) {
-                            Tab.Home -> HomeScreen(onOpenAlbum = { openAlbum(it.id) }, onOpenArtist = { openArtist(it.name) }, pastaboard = settings.coolNowPlaying)
+                            Tab.Home -> HomeScreen(onOpenAlbum = { openAlbum(it.id) }, onOpenArtist = { openArtist(it.name) }, onOpenStats = {
+                                MoreRequests.stats = true
+                                select(Tab.More)
+                            }, pastaboard = settings.coolNowPlaying)
                             Tab.Library -> LibraryScreen()
-                            Tab.More -> MoreScreen()
+                            Tab.More -> MoreScreen(settings, change)
                             Tab.Settings -> SettingsScreen(settings, change)
                         }
                     }
                 }
             }
         }
-        AnimatedVisibility(
-            visible = nowPlaying && PlayerController.current != null,
-            enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 2 } + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-            exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 2 } + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
-        ) {
-            NowPlayingScreen(
-                onClose = { nowPlaying = false },
-                onOpenAlbum = ::openAlbum,
-                coverColors = !settings.songColors,
-                lyrics = LyricsPrefs(settings.lyricsOnline, settings.lyricsBlur, settings.lyricsGlow, settings.lyricsSize, settings.lyricsFolder),
-                onLyricsFolder = { folder -> change { it.copy(lyricsFolder = folder) } },
-            )
-        }
-        if (settings.snowfall && snowSeason()) {
+        val snowing = settings.snowfall && snowSeason()
+        // Over the pages, but under the player, which has snow of its own (behind its controls).
+        if (snowing) {
             SnowfallOverlay(
                 pileUp = settings.snowPile,
                 speed = settings.snowSpeed,
                 rate = settings.snowRate,
                 keep = settings.snowKeep,
                 stick = settings.snowStick,
+                covered = sheet.covering,
             )
         }
+        NowPlayingScreen(
+            sheet = sheet,
+            onOpenAlbum = ::openAlbum,
+            coverColors = !settings.songColors,
+            prefs = PlayerPrefs(
+                lyrics = LyricsPrefs(settings.lyricsOnline, settings.lyricsBlur, settings.lyricsGlow, settings.lyricsSize, settings.lyricsFolder, settings.lyricsOnCover),
+                snow = if (snowing) PlayerSnowPrefs(settings.snowSpeed, snowAmount(settings.snowRate).coerceAtMost(2.2f), settings.snowPile) else null,
+                beat = settings.squiggleBeat,
+            ),
+            onLyricsFolder = { folder -> change { it.copy(lyricsFolder = folder) } },
+        )
         SmartBurstOverlay()
         UpdatePopup()
     }

@@ -30,7 +30,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * Tells Pastaboard what the player is playing (Cool Integrations `now_playing`), from inside the
+ * Tells Pastaboard what the player is playing (Better Together: Cool Integrations' `now_playing`), from inside the
  * playback service so it keeps working while PastaPlayer is in the background.
  *
  * Sends on track change, play / pause, seek, and when the cover's colors are worked out, but at
@@ -230,9 +230,16 @@ class NowPlayingLink(
             if (status.allowed && !allowed && file != null) again = true
         }
         showing = true
+        if (snap.playing && snap.id != counted && replies.values.any { it.allowed }) {
+            counted = snap.id
+            Together.add(context)
+        }
         CoolIntegrations.record(hosts, replies)
         return again
     }
+
+    /** The last song that counted toward [Together.songs]. */
+    private var counted: String? = null
 
     private fun extras(s: Snapshot, c: Colors?, a: Audio?) = Bundle().apply {
         putString(CoolIntegrations.KeyTitle, s.title.take(300))

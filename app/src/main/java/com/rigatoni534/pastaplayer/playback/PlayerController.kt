@@ -20,6 +20,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.rigatoni534.pastaplayer.music.ArtistNames
 import com.rigatoni534.pastaplayer.music.Song
 import kotlinx.coroutines.delay
 
@@ -50,6 +51,9 @@ object PlayerController {
     var queue by mutableStateOf<List<QueueEntry>>(emptyList())
         private set
     var currentIndex by mutableIntStateOf(C.INDEX_UNSET)
+        private set
+    /** Which way the last song change went: 1 on to a later song, -1 back to an earlier one. */
+    var direction by mutableIntStateOf(1)
         private set
 
     /** The library id of the song that's on, if any. */
@@ -95,7 +99,15 @@ object PlayerController {
     }
 
     private fun sync(p: Player) {
-        current = p.currentMediaItem
+        val next = p.currentMediaItem
+        if (next?.mediaId != current?.mediaId) {
+            // Where the new song sits in the old queue's play order says which way this went.
+            val at = queue.indexOfFirst { it.index == currentIndex }
+            val to = queue.indexOfFirst { it.item.mediaId == next?.mediaId }
+            val wrapped = at == queue.lastIndex && to == 0
+            direction = if (at >= 0 && to in 0 until at && !wrapped) -1 else 1
+        }
+        current = next
         isPlaying = p.isPlaying
         duration = p.duration.takeIf { it != C.TIME_UNSET } ?: (current?.mediaMetadata?.durationMs ?: 0L)
         shuffle = p.shuffleModeEnabled
@@ -207,7 +219,8 @@ object PlayerController {
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(title)
-                .setArtist(artist)
+                // Written out for people ("A and B"), here and in the notification; the tag itself goes along too.
+                .setArtist(ArtistNames.display(artist))
                 .setAlbumTitle(album)
                 .setAlbumArtist(albumArtist)
                 .setArtworkUri(artUri)
@@ -217,10 +230,15 @@ object PlayerController {
                 .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
                 .setIsPlayable(true)
                 .setIsBrowsable(false)
-                .setExtras(Bundle().apply { putLong(AlbumIdKey, albumId) })
+                .setExtras(Bundle().apply { putLong(AlbumIdKey, albumId); putString(ArtistTagKey, artist) })
                 .build(),
         )
         .build()
 
     const val AlbumIdKey = "pastaplayer.albumId"
+    private const val ArtistTagKey = "pastaplayer.artistTag"
+
+    /** A queue item's artist exactly as its file says, before it's written out for people. */
+    fun artistTag(item: MediaItem): String =
+        item.mediaMetadata.extras?.getString(ArtistTagKey) ?: item.mediaMetadata.artist?.toString().orEmpty()
 }

@@ -2,6 +2,10 @@
 
 package com.rigatoni534.pastaplayer.home
 
+import com.rigatoni534.pastaplayer.music.albumArtUri
+import com.rigatoni534.pastaplayer.stats.listeningTime
+import com.rigatoni534.pastaplayer.stats.rememberListeningSummary
+import com.rigatoni534.pastaplayer.ui.glass.glassBackground
 import com.rigatoni534.pastaplayer.integrations.CoolIntegrations
 import com.rigatoni534.pastaplayer.integrations.PastaboardAllowCard
 import com.rigatoni534.pastaplayer.integrations.PastaboardCard
@@ -56,7 +60,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -83,7 +86,7 @@ import java.util.Calendar
 
 /** Home: shuffle everything, the newest albums, a few songs to play, your artists, and albums to rediscover. */
 @Composable
-fun HomeScreen(onOpenAlbum: (Album) -> Unit, onOpenArtist: (Artist) -> Unit = {}, pastaboard: Boolean = false) {
+fun HomeScreen(onOpenAlbum: (Album) -> Unit, onOpenArtist: (Artist) -> Unit = {}, onOpenStats: () -> Unit = {}, pastaboard: Boolean = false) {
     val library = rememberLibrary()
     // A handful of songs, picked again each time the library changes or the app restarts.
     val picks = remember(library) { (library as? LibraryState.Ready)?.songs?.shuffled()?.take(5).orEmpty() }
@@ -112,7 +115,7 @@ fun HomeScreen(onOpenAlbum: (Album) -> Unit, onOpenArtist: (Artist) -> Unit = {}
             BouncingShapes(Modifier.fillMaxSize(), fadeFrom = 0.18f, config = ExpressiveConfig.Home.copy(opacity = if (song) 0.6f else 1f), running = running)
         }
         CompositionLocalProvider(LocalLiquidGlass provides (homeLayer ?: outerGlass)) {
-            HomeList(library, picks, rediscover, entrance, onOpenAlbum, onOpenArtist, pastaboard)
+            HomeList(library, picks, rediscover, entrance, onOpenAlbum, onOpenArtist, onOpenStats, pastaboard)
         }
     }
 }
@@ -125,9 +128,10 @@ private fun HomeList(
     entrance: Entrance,
     onOpenAlbum: (Album) -> Unit,
     onOpenArtist: (Artist) -> Unit,
+    onOpenStats: () -> Unit,
     pastaboard: Boolean,
 ) {
-    // Cool Integrations: Pastaboard is waiting for the user to allow PastaPlayer.
+    // Better Together: Pastaboard is waiting for the user to allow PastaPlayer.
     val allow = CoolIntegrations.needsAllowing?.takeIf { pastaboard && !PastaboardCard.dismissed }
     TabPage("PastaPlayer", greeting(), transparent = true) {
         if (allow != null) item(key = "pastaboard") { PastaboardAllowCard(allow, Modifier.animateItem().padding(bottom = 8.dp)) }
@@ -146,6 +150,7 @@ private fun HomeList(
                 }
             } else {
                 item { Box(Modifier.springIn(entrance, 0)) { ShuffleAllCard(library.songs.size) { PlayerController.play(library.songs, shuffled = true) } } }
+                item(key = "listening") { Box(Modifier.springIn(entrance, 1).padding(top = 8.dp)) { ListeningCard(onOpenStats) } }
                 item { Box(Modifier.springIn(entrance, 1)) { Heading("Recently added") } }
                 item { Box(Modifier.springIn(entrance, 2)) { AlbumRow(library.recentAlbums.take(12), onOpenAlbum) } }
                 if (picks.size >= 3) {
@@ -197,6 +202,58 @@ private fun Heading(text: String, action: HeadingAction? = null) {
     }
 }
 
+
+/** How long you've listened: all of it big, today and this week next to it, and your top song. Opens the statistics. */
+@Composable
+private fun ListeningCard(onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val stats = rememberListeningSummary()
+    val press = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(pressedCorner(press, 28.dp, 40.dp))
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().pressSquish(press, 0.97f),
+        shape = shape,
+        interactionSource = press,
+        color = c.surfaceContainer,
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("You've listened for", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+                    Text(stats?.allMs?.takeIf { it > 0 }?.let(::listeningTime) ?: "0 min", style = MaterialTheme.typography.headlineMediumEmphasized)
+                }
+                Box(Modifier.size(48.dp).clip(MaterialShapes.Cookie12Sided.toShape()).glassBackground(c.primaryContainer, MaterialShapes.Cookie12Sided.toShape()), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ms_bar_chart), "Statistics", tint = c.onPrimaryContainer)
+                }
+            }
+            if (stats == null || stats.allMs == 0L) {
+                Text("Play something and it starts counting.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            } else {
+                Spacer(Modifier.size(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Small("Today", listeningTime(stats.todayMs))
+                    Small("This week", listeningTime(stats.weekMs))
+                    Small("Plays", "${stats.plays}")
+                }
+                stats.top?.let {
+                    Spacer(Modifier.size(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AlbumArt(it.albumId.takeIf { id -> id >= 0 }?.let { id -> albumArtUri(id) }, Modifier.size(36.dp), MaterialShapes.Cookie9Sided.toShape(), iconSize = 16.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Top song: ${it.title}", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Small(label: String, value: String) = Column {
+    Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
 
 /** Artists in their own shapes, side by side. */
 @Composable

@@ -10,6 +10,7 @@ import androidx.media3.session.CommandButton
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import com.rigatoni534.pastaplayer.lyrics.LyricsRepository
+import com.rigatoni534.pastaplayer.stats.ListeningRecorder
 import android.os.Bundle
 import android.app.PendingIntent
 import android.content.Intent
@@ -42,7 +43,9 @@ import kotlinx.coroutines.cancel
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    /** Tells Pastaboard what's playing (Cool Integrations). */
+    /** Notes what's listened to, for the statistics page. */
+    private var listening: ListeningRecorder? = null
+    /** Tells Pastaboard what's playing (Better Together). */
     private var pastaboard: NowPlayingLink? = null
 
     @OptIn(UnstableApi::class)
@@ -82,9 +85,13 @@ class PlaybackService : MediaSessionService() {
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = built.setMediaButtonPreferences(buttons(player))
             override fun onRepeatModeChanged(repeatMode: Int) = built.setMediaButtonPreferences(buttons(player))
             // The player reads each song's tags as it opens it; lyrics among them go to the lyrics view.
-            override fun onTracksChanged(tracks: Tracks) = LyricsRepository.fromPlayer(player.currentMediaItem?.mediaId, tracks)
+            override fun onTracksChanged(tracks: Tracks) {
+                LyricsRepository.fromPlayer(player.currentMediaItem?.mediaId, tracks)
+                Tempo.fromPlayer(player.currentMediaItem?.mediaId, tracks)
+            }
         })
         SleepTimer.attach(player)
+        listening = ListeningRecorder(this, player, scope).also { it.start() }
         pastaboard = NowPlayingLink(this, player, scope).also { it.start() }
         // Let the phone's equalizer (and other sound effects apps) work on PastaPlayer's sound.
         audioSession = player.audioSessionId
@@ -101,6 +108,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         SleepTimer.detach()
+        listening?.stop()
+        listening = null
         pastaboard?.stop()
         pastaboard = null
         scope.cancel()

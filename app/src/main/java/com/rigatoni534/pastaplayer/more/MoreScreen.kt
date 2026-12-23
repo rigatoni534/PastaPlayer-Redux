@@ -1,7 +1,24 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 
 package com.rigatoni534.pastaplayer.more
 
+import android.os.Build
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.rigatoni534.pastaplayer.extras.snowSeason
+import com.rigatoni534.pastaplayer.ui.theme.accentCard
+import com.rigatoni534.pastaplayer.ui.theme.onAccentCard
+import com.rigatoni534.pastaplayer.settings.AppSettings
+import com.rigatoni534.pastaplayer.settings.SettingsChange
+import com.rigatoni534.pastaplayer.settings.SettingsPageScaffold
+import com.rigatoni534.pastaplayer.settings.snowPage
+import com.rigatoni534.pastaplayer.stats.listeningTime
+import com.rigatoni534.pastaplayer.stats.rememberListeningSummary
+import com.rigatoni534.pastaplayer.stats.statsPage
+import com.rigatoni534.pastaplayer.ui.PredictiveBackHost
+import com.rigatoni534.pastaplayer.ui.SmartMotion
+import com.rigatoni534.pastaplayer.ui.screenSlide
+import com.rigatoni534.pastaplayer.update.UpdateCard
 import androidx.compose.material3.Surface
 import com.rigatoni534.pastaplayer.lyrics.LyricsSync
 import com.rigatoni534.pastaplayer.settings.springIn
@@ -19,12 +36,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.material3.ButtonGroupDefaults
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.SystemClock
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
@@ -51,7 +66,6 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -70,62 +84,128 @@ import com.rigatoni534.pastaplayer.music.LibraryState
 import com.rigatoni534.pastaplayer.music.MusicLibrary
 import com.rigatoni534.pastaplayer.music.rememberLibrary
 import com.rigatoni534.pastaplayer.playback.PlaybackService
-import com.rigatoni534.pastaplayer.playback.PlayerController
-import com.rigatoni534.pastaplayer.playback.SleepTimer
 import com.rigatoni534.pastaplayer.settings.CategoryRow
-import com.rigatoni534.pastaplayer.settings.Group
 import com.rigatoni534.pastaplayer.settings.GroupPosition
 import com.rigatoni534.pastaplayer.settings.SectionHeader
-import com.rigatoni534.pastaplayer.settings.SettingSubtitle
-import com.rigatoni534.pastaplayer.settings.SettingTitle
 import com.rigatoni534.pastaplayer.ui.TabPage
-import com.rigatoni534.pastaplayer.ui.glass.ToggleButton
 import com.rigatoni534.pastaplayer.ui.rememberSpin
 import kotlinx.coroutines.delay
 
 private const val Website = "https://rigatoni534.github.io/PastaPlayer-Redux/"
 private const val GitHub = "https://github.com/rigatoni534/PastaPlayer-Redux"
 
-/** More: your library in numbers, a sleep timer, the equalizer, and about the app. */
+/** Asks More to open a page of its own (the statistics, from Home). */
+object MoreRequests {
+    var stats by mutableStateOf(false)
+}
+
+private enum class MorePage(val title: String) { Snow("Snow"), Stats("Statistics") }
+
+/** More: about the app and its updates, then the extras, tools for your music, and your statistics. */
 @Composable
-fun MoreScreen() {
+fun MoreScreen(settings: AppSettings, onChange: SettingsChange) {
+    var pageName by rememberSaveable { mutableStateOf<String?>(null) }
+    val page = MorePage.entries.firstOrNull { it.name == pageName }
+    val motion = MaterialTheme.motionScheme
+    val asked = MoreRequests.stats
+    LaunchedEffect(asked) {
+        if (asked) {
+            pageName = MorePage.Stats.name
+            MoreRequests.stats = false
+        }
+    }
+    PredictiveBackHost(
+        current = page,
+        backTarget = null,
+        enabled = page != null,
+        onBack = { pageName = null },
+        label = "morePage",
+        transitionSpec = {
+            val forward = targetState != null
+            with(SmartMotion) { smartTransform(forward, motion) } ?: screenSlide(forward, motion)
+        },
+    ) { p ->
+        if (p == null) MoreHome(settings) {
+            SmartMotion.open()
+            pageName = it.name
+        } else SettingsPageScaffold(p.title, onBack = { pageName = null }) {
+            when (p) {
+                MorePage.Snow -> snowPage(settings, onChange)
+                MorePage.Stats -> {
+                    statsPage()
+                    item { SectionHeader("Your library") }
+                    item { (rememberLibrary() as? LibraryState.Ready)?.let { LibraryStats(it) } }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreHome(settings: AppSettings, onOpen: (MorePage) -> Unit) {
     val library = rememberLibrary()
     val context = LocalContext.current
     val entrance = rememberEntrance()
+    val ready = (library as? LibraryState.Ready)?.takeIf { it.songs.isNotEmpty() }
+    val listening = rememberListeningSummary()
     TabPage("More", "Tools and the little extras") {
-        (library as? LibraryState.Ready)?.takeIf { it.songs.isNotEmpty() }?.let { ready ->
-            item(key = "stats") { Box(Modifier.springIn(entrance, 0)) { LibraryStats(ready) } }
-        }
-        item(key = "listening") { Box(Modifier.springIn(entrance, 1)) { SectionHeader("Listening") } }
-        item(key = "sleep") { Box(Modifier.springIn(entrance, 2)) { SleepTimerCard() } }
-        item(key = "eq") { Box(Modifier.springIn(entrance, 3)) {
+        item(key = "about") { Box(Modifier.springIn(entrance, 0)) { AboutCard(ready) } }
+        item(key = "updates") { Box(Modifier.springIn(entrance, 1)) { UpdateCard(AppChannel.displayVersion) } }
+
+        item(key = "extras") { Box(Modifier.springIn(entrance, 2)) { SectionHeader("Extras") } }
+        item(key = "snow") { Box(Modifier.springIn(entrance, 3)) {
             CategoryRow(
-                position = GroupPosition.Middle,
+                position = GroupPosition.Single,
+                icon = R.drawable.ms_ac_unit,
+                shape = MaterialShapes.Flower,
+                title = "Snow",
+                summary = when {
+                    !snowSeason() -> "Comes back on December 1"
+                    settings.snowfall -> "It's snowing, over the app and the player"
+                    else -> "Seasonal snowfall over the app"
+                },
+                index = 1,
+            ) { onOpen(MorePage.Snow) }
+        } }
+
+        item(key = "music") { Box(Modifier.springIn(entrance, 4)) { SectionHeader("Music management") } }
+        item(key = "eq") { Box(Modifier.springIn(entrance, 5)) {
+            CategoryRow(
+                position = GroupPosition.First,
                 icon = R.drawable.ms_equalizer,
                 shape = MaterialShapes.Cookie6Sided,
                 title = "Equalizer",
                 summary = "Tune the sound with your phone's equalizer",
-                index = 1,
+                index = 2,
             ) { openEqualizer(context) }
         } }
-        item(key = "rescan") { Box(Modifier.springIn(entrance, 4)) {
+        if (ready != null) item(key = "lyricsSync") { Box(Modifier.springIn(entrance, 6)) { SyncLyricsRow(ready) } }
+        item(key = "rescan") { Box(Modifier.springIn(entrance, 7)) {
             CategoryRow(
-                position = if ((library as? LibraryState.Ready)?.songs?.isNotEmpty() == true) GroupPosition.Middle else GroupPosition.Last,
+                position = GroupPosition.Last,
                 icon = R.drawable.ms_sync,
                 shape = MaterialShapes.Clover4Leaf,
-                title = "Look for new music",
+                title = "Look for music",
                 summary = "PastaPlayer notices new songs by itself, but you can check now",
-                index = 2,
+                index = 4,
             ) {
                 MusicLibrary.refresh(context)
                 Toast.makeText(context, "Looking for new music", Toast.LENGTH_SHORT).show()
             }
         } }
-        (library as? LibraryState.Ready)?.takeIf { it.songs.isNotEmpty() }?.let { ready ->
-            item(key = "lyricsSync") { Box(Modifier.springIn(entrance, 5)) { SyncLyricsRow(ready) } }
-        }
-        item(key = "aboutHeader") { Box(Modifier.springIn(entrance, 5)) { SectionHeader("About") } }
-        item(key = "about") { Box(Modifier.springIn(entrance, 6)) { AboutCard() } }
+
+        item(key = "statistics") { Box(Modifier.springIn(entrance, 8)) { SectionHeader("Statistics") } }
+        item(key = "stats") { Box(Modifier.springIn(entrance, 9)) {
+            CategoryRow(
+                position = GroupPosition.Single,
+                icon = R.drawable.ms_bar_chart,
+                shape = MaterialShapes.Cookie12Sided,
+                title = "Your listening",
+                summary = listening?.takeIf { it.allMs > 0 }?.let { "${listeningTime(it.allMs)} so far. See your top songs and more" }
+                    ?: "Top songs, listening time and skips",
+                index = 5,
+            ) { onOpen(MorePage.Stats) }
+        } }
         item(key = "footer") {
             Text(
                 "Best with rigatoni carbonara.",
@@ -215,109 +295,48 @@ private fun StatTile(count: Int, label: String, shape: RoundedPolygon, @Drawable
     }
 }
 
-/** Pause the music in a while, or at the end of this song. */
-@OptIn(ExperimentalLayoutApi::class)
+/** The app itself: its icon turning slowly, what version this is, and where to find more. */
 @Composable
-private fun SleepTimerCard() {
-    val endsAt = SleepTimer.endsAt
-    val endOfSong = SleepTimer.endOfSong
-    val ready = SleepTimer.available && PlayerController.current != null
-    var picked by remember { mutableStateOf<Int?>(null) }
-    // Counts down once a second while a timer is set.
-    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(endsAt) {
-        while (endsAt != null) {
-            now = SystemClock.elapsedRealtime()
-            delay(1000)
-        }
-    }
-    if (endsAt == null && !endOfSong) picked = null
-    Group(GroupPosition.First) {
-        SettingTitle(R.drawable.ms_bedtime, "Sleep timer")
-        SettingSubtitle(
-            when {
-                endOfSong -> "Pausing when this song ends"
-                endsAt != null -> "Pausing in " + countdown(endsAt - now)
-                !ready -> "Play something to set a timer"
-                else -> "The music fades out and pauses"
-            },
-        )
-        Spacer(Modifier.height(14.dp))
-        // Two rows of connected buttons: 15 / 30 minutes, then an hour / the end of this song.
-        val choices = listOf<Pair<String, Int?>>("15 min" to 15, "30 min" to 30, "1 hour" to 60, "End of song" to null)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            choices.chunked(2).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                    row.forEachIndexed { i, (label, minutes) ->
-                        val checked = if (minutes == null) endOfSong else endsAt != null && picked == minutes
-                        ToggleButton(
-                            checked = checked,
-                            onCheckedChange = { on ->
-                                when {
-                                    !on -> SleepTimer.cancel()
-                                    minutes == null -> SleepTimer.atEndOfSong()
-                                    else -> {
-                                        picked = minutes
-                                        SleepTimer.start(minutes)
-                                    }
-                                }
-                            },
-                            enabled = ready,
-                            modifier = Modifier.weight(1f),
-                            shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                        ) { Text(label, maxLines = 1) }
-                    }
+private fun AboutCard(ready: LibraryState.Ready?) {
+    val context = LocalContext.current
+    val c = MaterialTheme.colorScheme
+    val spin = rememberSpin(true, periodMillis = 40_000)
+    Surface(shape = RoundedCornerShape(32.dp), color = c.accentCard, contentColor = c.onAccentCard, modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        Column(Modifier.padding(24.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(96.dp).clip(MaterialShapes.Cookie12Sided.toShape()).graphicsLayer { rotationZ = spin.value }) {
+                    Image(painterResource(R.mipmap.ic_launcher_background), null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f })
+                    Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f })
+                }
+                Spacer(Modifier.width(20.dp))
+                Column {
+                    Text("PastaPlayer", style = MaterialTheme.typography.headlineMediumEmphasized)
+                    Text((if (AppChannel.experimental) "Experimental " else "Version ") + AppChannel.displayVersion, style = MaterialTheme.typography.titleMedium)
+                    Text("A music player that's all about expression", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
                 }
             }
+            Spacer(Modifier.height(16.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Fact(if (AppChannel.experimental) "Experimental channel" else "Stable channel")
+                Fact("Android ${Build.VERSION.RELEASE}")
+                if (ready != null) Fact(if (ready.songs.size == 1) "1 song" else "${ready.songs.size} songs")
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LinkTile(R.drawable.ms_new_releases, "What's new", MaterialShapes.Sunny, Modifier.weight(1f)) { open(context, "$GitHub/releases") }
+                LinkTile(R.drawable.ms_language, "Website", MaterialShapes.Cookie9Sided, Modifier.weight(1f)) { open(context, Website) }
+                LinkTile(R.drawable.ms_code, "Source", MaterialShapes.Clover4Leaf, Modifier.weight(1f)) { open(context, GitHub) }
+            }
         }
     }
 }
 
-private fun countdown(millis: Long): String {
-    val s = (millis / 1000).coerceAtLeast(0)
-    val m = s / 60
-    return when {
-        m >= 60 -> "${m / 60} h ${m % 60} min"
-        m >= 1 -> "$m min ${s % 60} s"
-        else -> "$s s"
-    }
-}
-
-/** The app's icon, turning slowly, with its version and where to find more. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AboutCard() {
-    val context = LocalContext.current
-    val spin = rememberSpin(true, periodMillis = 40_000)
-    Group(GroupPosition.Single) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(72.dp).clip(MaterialShapes.Cookie12Sided.toShape()).graphicsLayer { rotationZ = spin.value }) {
-                Image(painterResource(R.mipmap.ic_launcher_background), null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f })
-                Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f })
-            }
-            Spacer(Modifier.width(16.dp))
-            Column {
-                Text("PastaPlayer", style = MaterialTheme.typography.titleLargeEmphasized)
-                Text(
-                    (if (AppChannel.experimental) "Experimental " else "Version ") + AppChannel.displayVersion,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    "A music player that's all about expression",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LinkTile(R.drawable.ms_new_releases, "What's new", MaterialShapes.Sunny, Modifier.weight(1f)) { open(context, "$GitHub/releases") }
-            LinkTile(R.drawable.ms_language, "Website", MaterialShapes.Cookie9Sided, Modifier.weight(1f)) { open(context, Website) }
-            LinkTile(R.drawable.ms_code, "Source", MaterialShapes.Clover4Leaf, Modifier.weight(1f)) { open(context, GitHub) }
-        }
-    }
-}
+private fun Fact(text: String) = Text(
+    text,
+    style = MaterialTheme.typography.labelMedium,
+    modifier = Modifier.clip(RoundedCornerShape(50)).background(LocalContentColor.current.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 6.dp),
+)
 
 /** A link as an icon in a shape over its name; squishes when pressed. */
 @Composable
@@ -375,7 +394,7 @@ private fun SyncLyricsRow(ready: LibraryState.Ready) {
         else -> "${p.synced} of ${p.total} songs have synced lyrics. Tap to check again"
     }
     CategoryRow(
-        position = GroupPosition.Last,
+        position = GroupPosition.Middle,
         icon = R.drawable.ms_lyrics,
         shape = MaterialShapes.Sunny,
         title = if (p?.running == true) "Getting synced lyrics…" else "Get synced lyrics",

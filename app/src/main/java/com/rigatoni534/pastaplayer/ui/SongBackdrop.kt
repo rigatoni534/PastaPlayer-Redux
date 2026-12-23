@@ -1,5 +1,10 @@
 package com.rigatoni534.pastaplayer.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -64,7 +69,7 @@ fun rememberSongBackdrop(mode: SongBackground, strength: Float, cover: Uri?): So
     backdrop.mode = mode
     backdrop.strength = strength
     val context = LocalContext.current
-    val spec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+    val spec = tween<Float>(1_400, easing = FastOutSlowInEasing)
     LaunchedEffect(cover, mode) {
         val next = if (mode == SongBackground.Off || cover == null) null
         else runCatching { CoverBackdrops.load(context, cover, mode) }.getOrNull()
@@ -113,11 +118,28 @@ private fun DrawScope.drawSongBackdrop(b: SongBackdrop, floor: Color) {
     val crop = b.mode == SongBackground.Cover
     val prev = b.previous
     val cur = b.current
+    // From one album to the next the two pictures swirl the same way round while they cross over:
+    // the old one winds away and the new one unwinds into place.
     if (cur != null) {
-        prev?.let { drawLook(it, 1f, veil, floor, crop) }
-        drawLook(cur, f, veil, floor, crop)
+        prev?.let { swirl(35f * f) { drawLook(it, 1f, veil, floor, crop) } }
+        swirl(if (prev != null) -55f * (1f - f) else 0f) { drawLook(cur, f, veil, floor, crop) }
     } else if (prev != null) {
         drawLook(prev, 1f - f, veil, floor, crop)
+    }
+}
+
+/** Draws [block] turned by [degrees], grown just enough to still cover the whole screen. */
+private inline fun DrawScope.swirl(degrees: Float, block: DrawScope.() -> Unit) {
+    if (degrees == 0f || size.minDimension <= 0f) return block()
+    val a = Math.toRadians(kotlin.math.abs(degrees).toDouble())
+    val c = kotlin.math.cos(a).toFloat()
+    val s = kotlin.math.sin(a).toFloat()
+    val grow = max(c + s * size.height / size.width, c + s * size.width / size.height)
+    clipRect {
+        withTransform({
+            rotate(degrees)
+            scale(grow, grow)
+        }) { block() }
     }
 }
 
@@ -157,6 +179,17 @@ fun SeeThroughSurfaces(enabled: Boolean, content: @Composable () -> Unit) {
         typography = MaterialTheme.typography,
         content = content,
     )
+}
+
+/**
+ * Five colours from [cover], each the average of its own part of the picture: the corners (going
+ * round) and the middle. Null when it can't be read.
+ */
+suspend fun coverColors(context: Context, cover: Uri): List<Color>? {
+    val grid = CoverBackdrops.load(context, cover, SongBackground.Gradient) ?: return null
+    val px = IntArray(9)
+    grid.asAndroidBitmap().getPixels(px, 0, 3, 0, 0, 3, 3)
+    return listOf(px[0], px[2], px[8], px[6], px[4]).map { Color(it) }
 }
 
 /** Makes (and remembers) the small pictures the backdrop is drawn from. */

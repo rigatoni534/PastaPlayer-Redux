@@ -579,6 +579,8 @@ fun SnowfallOverlay(
     saveKey: String = "app",
     /** Fewer flakes than [rate] says (for small areas). */
     scale: Float = 1f,
+    /** Something covers all of it, so it can hold still. */
+    covered: Boolean = false,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -605,7 +607,7 @@ fun SnowfallOverlay(
     var frame by remember { mutableLongStateOf(0L) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val state by lifecycle.currentStateFlow.collectAsState()
-    val running = state.isAtLeast(Lifecycle.State.RESUMED)
+    val running = state.isAtLeast(Lifecycle.State.RESUMED) && !covered
     val piling by rememberUpdatedState(pileUp)
 
     DisposableEffect(running) {

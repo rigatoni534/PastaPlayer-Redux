@@ -15,6 +15,8 @@ import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import androidx.media3.extractor.metadata.vorbis.VorbisComment
 import androidx.media3.common.MediaItem
 import com.rigatoni534.pastaplayer.AppChannel
+import com.rigatoni534.pastaplayer.music.ArtistNames
+import com.rigatoni534.pastaplayer.playback.PlayerController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -170,7 +172,11 @@ object LyricsRepository {
     private fun inFolder(context: Context, item: MediaItem, folder: String): Lyrics? {
         val uri = songUri(item) ?: return null
         val m = item.mediaMetadata
-        return LyricsFolder.find(context, folder, uri, m.title?.toString(), m.artist?.toString()?.takeIf { it != "<unknown>" })
+        val title = m.title?.toString()
+        val tag = PlayerController.artistTag(item).takeIf { it.isNotBlank() && it != "<unknown>" }
+        return LyricsFolder.find(context, folder, uri, title, tag)
+            // Files are often named after just the first of several artists.
+            ?: tag?.let { ArtistNames.parse(it) }?.takeIf { it.size > 1 }?.let { LyricsFolder.find(context, folder, uri, title, it[0]) }
     }
 
     /** A `song.lrc` next to `song.mp3`. Android only lets us see it on older versions, or with broad file access. */
@@ -189,7 +195,8 @@ object LyricsRepository {
     private fun lrclib(item: MediaItem, syncedOnly: Boolean = false): String? {
         val m = item.mediaMetadata
         val title = m.title?.toString()?.takeIf { it.isNotBlank() } ?: return null
-        val artist = m.artist?.toString().orEmpty().takeIf { it.isNotBlank() && it != "<unknown>" } ?: return null
+        val names = ArtistNames.parse(PlayerController.artistTag(item)).takeIf { it.isNotEmpty() && it[0] != "<unknown>" } ?: return null
+        val artist = names.joinToString(", ")
         val album = m.albumTitle?.toString().orEmpty()
         val seconds = (m.durationMs ?: 0L) / 1000
         // An exact match first.
@@ -200,7 +207,7 @@ object LyricsRepository {
         }
         get(exact)?.let { JSONObject(it) }?.let { pick(it, syncedOnly) }?.let { return it }
         // Then a search, taking the closest in length.
-        val found = get("$Api/search?track_name=${enc(title)}&artist_name=${enc(artist)}")?.let { JSONArray(it) } ?: return null
+        val found = get("$Api/search?track_name=${enc(title)}&artist_name=${enc(names[0])}")?.let { JSONArray(it) } ?: return null
         val results = (0 until found.length()).map { found.getJSONObject(it) }
             .filter { !it.optBoolean("instrumental") }
             .filter { seconds <= 0 || abs(it.optDouble("duration", 0.0) - seconds) <= 4 }

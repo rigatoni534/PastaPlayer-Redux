@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaplayer.settings
 
+import com.rigatoni534.pastaplayer.music.ArtistNames
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -131,7 +132,13 @@ data class AppSettings(
     val lyricsSize: Float = 1f,
     /** The folder the user picked for .lrc files (a document tree URI), if any. */
     val lyricsFolder: String? = null,
-    /** Cool Integrations: tell Pastaboard (the keyboard) which song is playing, for its Song colors and Share Song. */
+    /** The line being sung shows over the cover while the lyrics are closed. */
+    val lyricsOnCover: Boolean = true,
+    /** The seek bar's squiggle moves at the speed of the song's beat. */
+    val squiggleBeat: Boolean = false,
+    /** What separates several artists in a song's tag (see ArtistSeparator). */
+    val artistSeparators: String = ArtistNames.DefaultSeparators,
+    /** Better Together: tell Pastaboard (the keyboard) which song is playing, for its Song colors and Share Song. */
     val coolNowPlaying: Boolean = true,
     /** Snow falls over the app (only in season, Dec 1 – Feb 1). */
     val snowfall: Boolean = false,
@@ -200,6 +207,9 @@ object SettingsRepository {
     private val LYRICS_GLOW = booleanPreferencesKey("lyrics_glow")
     private val LYRICS_SIZE = floatPreferencesKey("lyrics_size")
     private val LYRICS_FOLDER = stringPreferencesKey("lyrics_folder")
+    private val LYRICS_ON_COVER = booleanPreferencesKey("lyrics_on_cover")
+    private val SQUIGGLE_BEAT = booleanPreferencesKey("squiggle_beat")
+    private val ARTIST_SEPARATORS = stringPreferencesKey("artist_separators")
     private val COOL_NOW_PLAYING = booleanPreferencesKey("cool_now_playing")
     private val SNOWFALL = booleanPreferencesKey("snowfall")
     private val SNOW_PILE = booleanPreferencesKey("snow_pile")
@@ -242,6 +252,9 @@ object SettingsRepository {
             lyricsGlow = p[LYRICS_GLOW] ?: d.lyricsGlow,
             lyricsSize = p[LYRICS_SIZE] ?: d.lyricsSize,
             lyricsFolder = p[LYRICS_FOLDER]?.takeIf { it.isNotEmpty() },
+            lyricsOnCover = p[LYRICS_ON_COVER] ?: d.lyricsOnCover,
+            squiggleBeat = p[SQUIGGLE_BEAT] ?: d.squiggleBeat,
+            artistSeparators = p[ARTIST_SEPARATORS] ?: d.artistSeparators,
             coolNowPlaying = p[COOL_NOW_PLAYING] ?: d.coolNowPlaying,
             snowfall = p[SNOWFALL] ?: d.snowfall,
             snowPile = p[SNOW_PILE] ?: d.snowPile,
@@ -291,6 +304,9 @@ object SettingsRepository {
             p[LYRICS_GLOW] = new.lyricsGlow
             p[LYRICS_SIZE] = new.lyricsSize
             if (new.lyricsFolder != null) p[LYRICS_FOLDER] = new.lyricsFolder else p.remove(LYRICS_FOLDER)
+            p[LYRICS_ON_COVER] = new.lyricsOnCover
+            p[SQUIGGLE_BEAT] = new.squiggleBeat
+            p[ARTIST_SEPARATORS] = new.artistSeparators
             p[COOL_NOW_PLAYING] = new.coolNowPlaying
             p[SNOWFALL] = new.snowfall
             p[SNOW_PILE] = new.snowPile

@@ -4,23 +4,32 @@ package com.rigatoni534.pastaplayer.lyrics
 
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
+import kotlin.math.sqrt
+import kotlin.math.pow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,8 +49,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -56,7 +63,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,30 +70,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import com.rigatoni534.pastaplayer.R
@@ -98,7 +97,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.delay
 import kotlin.math.abs
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -110,6 +108,8 @@ data class LyricsPrefs(
     val size: Float = 1f,
     /** The lyrics folder the user picked (a document tree URI), if any. */
     val folder: String? = null,
+    /** Show the line being sung over the cover while the lyrics are closed. */
+    val onCover: Boolean = true,
 )
 
 /** Whether the player shows lyrics instead of the cover. Kept while the player is closed. */
@@ -118,11 +118,168 @@ object LyricsMode {
 }
 
 /** Lines are shown this much early, so they're on screen as the singer starts them. */
-private const val LeadMs = 180L
+internal const val LeadMs = 180L
 
-/** The lyrics for [item]: loading, then the words (synced or not), or a note that there are none. */
+/** The lyrics of the song that's on, as the player shows them (over the cover, or in full). */
+@Stable
+class LyricsLoader internal constructor(val item: MediaItem) {
+    var state by mutableStateOf<LyricsState>(LyricsRepository.cached(item)?.let { LyricsState.Found(it) } ?: LyricsState.Loading)
+        internal set
+    var searching by mutableStateOf(false)
+        internal set
+
+    fun search() {
+        searching = true
+    }
+}
+
+/** Finds the lyrics for [item], and keeps up when better ones turn up. */
 @Composable
-fun LyricsPane(item: MediaItem, prefs: LyricsPrefs, modifier: Modifier = Modifier, onPickFolder: (String) -> Unit = {}) {
+fun rememberLyrics(item: MediaItem, prefs: LyricsPrefs): LyricsLoader {
+    val context = LocalContext.current
+    val key = item.mediaId
+    val loader = remember(key) { LyricsLoader(item) }
+    // The player read the song's tags too: if it found lyrics we didn't, show them.
+    val arrivals = LyricsRepository.arrivals
+    LaunchedEffect(key, arrivals) {
+        val now = loader.state
+        if (now !is LyricsState.Found || !now.lyrics.synced) {
+            LyricsRepository.cached(item)?.let { if (it.synced || now !is LyricsState.Found) loader.state = LyricsState.Found(it) }
+        }
+    }
+    LaunchedEffect(key, prefs.online, prefs.folder) {
+        if (loader.state !is LyricsState.Found) loader.state = LyricsRepository.load(context, item, prefs.online, prefs.folder)
+    }
+    LaunchedEffect(loader, loader.searching) {
+        if (loader.searching) {
+            loader.state = LyricsRepository.search(context, item)
+            loader.searching = false
+        }
+    }
+    return loader
+}
+
+/** Synced lyrics ready to show: notes filling the end, and when every word is sung. */
+@Stable
+class Supersynced(val lyrics: Lyrics, durationMs: Long) {
+    val full = lyrics.withOutro(durationMs)
+    val timing = Supersync(full.lines) { full.endOf(it, durationMs) }
+}
+
+@Composable
+fun rememberSupersynced(lyrics: Lyrics): Supersynced {
+    val duration = PlayerController.duration
+    return remember(lyrics, duration) { Supersynced(lyrics, duration) }
+}
+
+/**
+ * How the lyrics move. When the next line comes the whole list jumps to its new place at once, and
+ * every line is put back where it was and springs over from there: lines further down on softer
+ * springs, so the list flows up like cloth instead of moving as a block. Lines keep their speed when
+ * the next move comes early, so fast songs stay smooth.
+ */
+@Stable
+internal class LyricMotion {
+    private var pos = FloatArray(64)
+    private var vel = FloatArray(64)
+    private var from = 0
+    private var tick by mutableLongStateOf(0L)
+    var moving by mutableStateOf(false)
+        private set
+
+    fun offset(index: Int): Float {
+        if (tick < 0) return 0f // read, so whoever draws with this follows along
+        return pos.getOrElse(index) { 0f }
+    }
+
+    /** The list has just moved up by [shift] pixels, for item [to]. */
+    fun shift(shift: Float, to: Int, count: Int) {
+        if (count > pos.size) {
+            pos = pos.copyOf(count + 16)
+            vel = vel.copyOf(count + 16)
+        }
+        from = to
+        for (i in 0 until minOf(count, pos.size)) pos[i] += shift
+        tick++
+        moving = true
+    }
+
+    fun nudge(index: Int, by: Float) {
+        pos[index] = by
+        vel[index] = 0f
+        tick++
+        moving = true
+    }
+
+    /** Runs the springs for as long as anything's moving. */
+    suspend fun run() {
+        var last = 0L
+        while (moving) {
+            withFrameNanos { t ->
+                val dt = if (last == 0L) 1f / 120f else ((t - last) / 1e9f).coerceAtMost(0.05f)
+                last = t
+                var any = false
+                val steps = kotlin.math.ceil(dt / 0.006f).toInt().coerceAtLeast(1)
+                val h = dt / steps
+                for (i in pos.indices) {
+                    if (pos[i] == 0f && vel[i] == 0f) continue
+                    val lane = (i - from).coerceIn(-1, 9)
+                    val k = 190f * 0.86f.pow(lane)
+                    val c = 2f * 0.88f * sqrt(k)
+                    repeat(steps) {
+                        vel[i] += (-k * pos[i] - c * vel[i]) * h
+                        pos[i] += vel[i] * h
+                    }
+                    if (abs(pos[i]) < 0.3f && abs(vel[i]) < 4f) {
+                        pos[i] = 0f
+                        vel[i] = 0f
+                    } else any = true
+                }
+                tick++
+                moving = any
+            }
+        }
+    }
+}
+
+/** Where the lyrics sit on the player: the room for the cover above them, and how far that's scrolled. */
+@Stable
+class LyricsStage {
+    internal val list = LazyListState()
+    internal val motion = LyricMotion()
+    internal var topPx = 0f
+
+    /** Whether the first item (the cover's place) is a list item, or it just stays at the top. */
+    internal var scrolls by mutableStateOf(false)
+
+    /** The song has just come on: the cover's place drops in from above. */
+    fun arrive() = motion.nudge(0, -900f)
+
+    /** How far down the cover's place is, or null when it has scrolled away. */
+    fun coverTop(): Float? {
+        if (!scrolls) return topPx + motion.offset(0)
+        val first = list.layoutInfo.visibleItemsInfo.firstOrNull() ?: return topPx
+        return if (first.index == 0) topPx + first.offset + motion.offset(0) else null
+    }
+}
+
+/**
+ * The lyrics, filling the whole player: under the bar at the top, and on behind the controls. The
+ * list starts [top] down, with [cover] of room for the album's cover before the first line; [bottom]
+ * is how much of the screen the controls cover.
+ */
+@Composable
+fun LyricsPane(
+    loader: LyricsLoader,
+    prefs: LyricsPrefs,
+    stage: LyricsStage,
+    top: Dp,
+    cover: Dp,
+    bottom: Dp,
+    behindControls: Boolean,
+    modifier: Modifier = Modifier,
+    onPickFolder: (String) -> Unit = {},
+) {
     val context = LocalContext.current
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -130,40 +287,31 @@ fun LyricsPane(item: MediaItem, prefs: LyricsPrefs, modifier: Modifier = Modifie
             onPickFolder(uri.toString())
         }
     }
-    val key = item.mediaId
-    var state by remember(key) { mutableStateOf(LyricsRepository.cached(item)?.let { LyricsState.Found(it) } ?: LyricsState.Loading) }
-    var searching by remember(key) { mutableStateOf(false) }
-    // The player read the song's tags too: if it found lyrics we didn't, show them.
-    val arrivals = LyricsRepository.arrivals
-    LaunchedEffect(key, arrivals) {
-        val now = state
-        if (now !is LyricsState.Found || !now.lyrics.synced) LyricsRepository.cached(item)?.let { if (it.synced || now !is LyricsState.Found) state = LyricsState.Found(it) }
-    }
-    LaunchedEffect(key, prefs.online, prefs.folder) {
-        if (state !is LyricsState.Found) state = LyricsRepository.load(context, item, prefs.online, prefs.folder)
-    }
-    LaunchedEffect(key, searching) {
-        if (searching) {
-            state = LyricsRepository.search(context, item)
-            searching = false
-        }
-    }
+    val density = LocalDensity.current
+    stage.topPx = with(density) { top.toPx() }
+    LaunchedEffect(stage, stage.motion.moving) { stage.motion.run() }
     val motion = MaterialTheme.motionScheme
     AnimatedContent(
-        targetState = if (searching) LyricsState.Loading else state,
-        contentKey = { it::class },
+        targetState = loader to (if (loader.searching) LyricsState.Loading else loader.state),
+        contentKey = { it.first.item.mediaId to it.second::class },
         transitionSpec = {
             (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.94f))
                 .togetherWith(fadeOut(motion.fastEffectsSpec()))
         },
         modifier = modifier,
         label = "lyricsState",
-    ) { s ->
+    ) { (from, s) ->
+        // A song on its way out keeps a list of its own, so it doesn't fight over the new one's.
+        val here = if (from === loader) stage else remember { LyricsStage() }
+        val listed = s is LyricsState.Found
+        if (from === loader) SideEffect { stage.scrolls = listed }
+        val message = Modifier.padding(top = top + cover, bottom = bottom)
         when (s) {
             LyricsState.Loading -> LyricsMessage(
                 icon = null,
-                title = if (searching) "Searching LRCLIB…" else "Looking for lyrics…",
+                title = if (loader.searching) "Searching LRCLIB…" else "Looking for lyrics…",
                 body = null,
+                modifier = message,
             )
             is LyricsState.Missing -> LyricsMessage(
                 icon = R.drawable.ms_lyrics,
@@ -176,12 +324,14 @@ fun LyricsPane(item: MediaItem, prefs: LyricsPrefs, modifier: Modifier = Modifie
                     s.searched -> "Nothing in the file or your lyrics folder, and LRCLIB doesn't have them either."
                     else -> "Nothing in the song file or your lyrics folder. LRCLIB, a free lyrics library, might have them."
                 },
-                action = if (!s.searched || s.error) ("Search online" to { searching = true }) else null,
+                action = if (!s.searched || s.error) ("Search online" to { loader.search() }) else null,
                 secondary = if (prefs.folder == null) ("Choose lyrics folder" to { pickFolder.launch(LyricsFolder.musicFolder) }) else null,
+                modifier = message,
             )
             is LyricsState.Found ->
-                if (s.lyrics.synced) SyncedLyrics(s.lyrics, prefs, PlayerController.rememberFramePosition(), Modifier.fillMaxSize())
-                else PlainLyrics(s.lyrics, prefs, Modifier.fillMaxSize())
+                if (s.lyrics.synced) {
+                    SyncedLyrics(rememberSupersynced(s.lyrics), prefs, PlayerController.rememberFramePosition(), here, top, cover, bottom, behindControls, Modifier.fillMaxSize())
+                } else PlainLyrics(s.lyrics, prefs, here, top, cover, bottom, behindControls, Modifier.fillMaxSize())
         }
     }
 }
@@ -193,10 +343,11 @@ private fun LyricsMessage(
     body: String?,
     action: Pair<String, () -> Unit>? = null,
     secondary: Pair<String, () -> Unit>? = null,
+    modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.colorScheme
     Column(
-        Modifier.fillMaxSize().padding(24.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -229,13 +380,23 @@ private fun LyricsMessage(
     }
 }
 
-/** Fades the top and bottom edges of whatever it's on to nothing. */
-private fun Modifier.edgeFade(top: Float = 0.12f, bottom: Float = 0.82f) = this
+/**
+ * Fades the lyrics out at the top, and at the bottom: right at the screen's edge when they carry on
+ * behind glass controls, or just above the controls when those are solid.
+ */
+private fun Modifier.edgeFade(top: Dp, bottom: Dp, behindControls: Boolean) = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
+        val h = size.height.coerceAtLeast(1f)
+        val t = (top.toPx() / h).coerceIn(0f, 0.4f)
+        val end = if (behindControls) 1f else (1f - bottom.toPx() / h).coerceIn(0.5f, 1f)
+        val soft = 56.dp.toPx() / h
         drawRect(
-            Brush.verticalGradient(0f to Color.Transparent, top to Color.Black, bottom to Color.Black, 1f to Color.Transparent),
+            Brush.verticalGradient(
+                0f to Color.Transparent, t * 0.45f to Color.Transparent, t to Color.Black,
+                (end - soft).coerceAtLeast(t) to Color.Black, end to Color.Transparent, 1f to Color.Transparent,
+            ),
             blendMode = BlendMode.DstIn,
         )
     }
@@ -247,74 +408,88 @@ private fun lyricStyle(base: TextStyle, size: Float) = base.copy(
 )
 
 /**
- * Synced lyrics. The line being sung is big and bright, filled in left to right as it's sung, and
- * glows; the others shrink back, dim and blur the further away they are. When the next line comes
- * the list glides up in a wave, each line a beat after the one above. Instrumental gaps show three
- * music notes with a wave running through them. Scroll to look around (everything sharpens), tap a line to jump to it.
+ * Supersynced Lyrics. The line being sung is big and bright and fills in word by word, each for as
+ * long as it takes to sing; the others shrink back, dim and blur the further away they are. The
+ * album's cover sits above the first line and leaves the screen over the first few lines. Scroll to
+ * look around (everything sharpens), tap a line to jump to it.
  */
 @Composable
-fun SyncedLyrics(lyrics: Lyrics, prefs: LyricsPrefs, position: State<Long>, modifier: Modifier = Modifier) {
+fun SyncedLyrics(
+    synced: Supersynced,
+    prefs: LyricsPrefs,
+    position: State<Long>,
+    stage: LyricsStage,
+    top: Dp,
+    cover: Dp,
+    bottom: Dp,
+    behindControls: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val lyrics = synced.full
     val lines = lyrics.lines
     val active by remember(lyrics) { derivedStateOf { lyrics.indexAt(position.value + LeadMs) } }
-    val list = rememberLazyListState()
+    val list = stage.list
     val dragged by list.interactionSource.collectIsDraggedAsState()
     // Browsing: the person is scrolling, or did a moment ago. Auto-scroll waits for them.
-    var lastTouch by remember { mutableLongStateOf(0L) }
     var browsing by remember { mutableStateOf(false) }
     LaunchedEffect(dragged) {
         if (dragged) browsing = true
         else if (browsing) {
-            lastTouch = System.currentTimeMillis()
             delay(2_500)
             browsing = false
         }
     }
-    // The wave: each time the list jumps to the next line, lines start where they were and catch up.
-    val wave = remember { mutableIntStateOf(0) }
-    val waveShift = remember { mutableStateOf(0f) }
-    val waveFrom = remember { mutableIntStateOf(0) }
-
     BoxWithConstraints(modifier) {
-        val anchor = 0.3f
-        val topPad = maxHeight * anchor
-        LaunchedEffect(lyrics) {
+        val density = LocalDensity.current
+        val topPx = with(density) { top.toPx() }
+        val coverPx = with(density) { cover.toPx() }
+        // Where the line being sung settles: near the top of the space above the controls.
+        val rest = topPx + (constraints.maxHeight - topPx - with(density) { bottom.toPx() }).coerceAtLeast(0f) * 0.24f
+        // The first lines start under the cover, then each sits a bit higher, taking the cover along.
+        fun anchor(index: Int): Float {
+            val f = (index / 4f).coerceIn(0f, 1f)
+            return (topPx + coverPx) + (rest - topPx - coverPx) * f * f * (3 - 2 * f)
+        }
+        LaunchedEffect(lyrics, topPx, coverPx, rest) {
             // Start on the current line.
-            list.scrollToItem(active.coerceAtLeast(0))
+            if (active > 0) {
+                list.scrollToItem(active + 1)
+                list.scrollBy(topPx - anchor(active))
+            }
             snapshotFlow { active to browsing }.collect { (index, isBrowsing) ->
                 if (index < 0 || isBrowsing) return@collect
-                // With the top padding, an item at offset 0 sits right on the anchor line.
-                val item = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+                val item = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index + 1 }
                 if (item == null) {
-                    list.scrollToItem(index)
+                    // Far away (after a jump in the song): go there, and glide in the last bit.
+                    val down = index + 1 > list.firstVisibleItemIndex
+                    list.scrollToItem(index + 1)
+                    list.scrollBy(topPx - anchor(index))
+                    stage.motion.shift((if (down) 0.4f else -0.4f) * constraints.maxHeight, index + 1, lines.size + 2)
                     return@collect
                 }
-                val move = item.offset.toFloat()
-                if (abs(move) < 1f) return@collect
-                list.scrollBy(move)
-                waveFrom.intValue = index
-                waveShift.value = move
-                wave.intValue++
+                val moved = list.scrollBy(topPx + item.offset - anchor(index))
+                if (abs(moved) >= 1f) stage.motion.shift(moved, index + 1, lines.size + 2)
             }
         }
         LazyColumn(
             state = list,
-            contentPadding = PaddingValues(top = topPad, bottom = maxHeight * (1f - anchor)),
-            modifier = Modifier.fillMaxSize().edgeFade(),
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = top, bottom = maxHeight * 0.75f),
+            modifier = Modifier.fillMaxSize().edgeFade(top, bottom, behindControls),
         ) {
+            item(key = "cover") { Spacer(Modifier.height(cover)) }
             itemsIndexed(lines, key = { i, _ -> i }) { i, line ->
-                WaveItem(i, wave, waveShift, waveFrom) {
+                Box(Modifier.graphicsLayer { translationY = stage.motion.offset(i + 1) }) {
                     if (line.isBreak) {
                         BreakNotes(
-                            visible = i == active,
-                            start = line.startMs,
+                            active = i == active,
                             end = lyrics.endOf(i, PlayerController.duration),
                             position = position,
                         )
                     } else {
                         LyricLineText(
                             line = line,
+                            words = synced.timing.words(i),
                             distance = i - active,
-                            end = lyrics.endOf(i, PlayerController.duration),
                             position = position,
                             prefs = prefs,
                             sharp = browsing,
@@ -331,52 +506,38 @@ fun SyncedLyrics(lyrics: Lyrics, prefs: LyricsPrefs, position: State<Long>, modi
                     lyrics.source.label,
                     style = MaterialTheme.typography.labelMedium,
                     color = LocalContentColor.current.copy(alpha = 0.5f),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 24.dp),
+                    modifier = Modifier
+                        .graphicsLayer { translationY = stage.motion.offset(lines.size + 1) }
+                        .padding(horizontal = 12.dp, vertical = 24.dp),
                 )
             }
         }
     }
 }
 
-/** Starts [shift] pixels lower whenever the wave moves, then springs into place a beat after the line above. */
-@Composable
-private fun WaveItem(index: Int, wave: State<Int>, shift: State<Float>, from: State<Int>, content: @Composable () -> Unit) {
-    val offset = remember { Animatable(0f) }
-    // Lines that only just scrolled into view don't replay a wave that already happened.
-    val seen = remember { mutableIntStateOf(wave.value) }
-    val w = wave.value
-    LaunchedEffect(w) {
-        if (w == seen.intValue) return@LaunchedEffect
-        seen.intValue = w
-        val step = (index - from.value + 1).coerceIn(0, 8)
-        offset.snapTo(offset.value + shift.value)
-        delay(step * 45L)
-        offset.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 170f))
-    }
-    Box(Modifier.graphicsLayer { translationY = offset.value }) { content() }
-}
-
 @Composable
 private fun LyricLineText(
     line: LyricLine,
+    words: List<WordTiming>,
     distance: Int,
-    end: Long,
     position: State<Long>,
     prefs: LyricsPrefs,
     sharp: Boolean,
     onClick: () -> Unit,
 ) {
-    val c = MaterialTheme.colorScheme
     val content = LocalContentColor.current
     val isActive = distance == 0
     val far = abs(distance)
-    // A little overshoot as a line comes in: it pops forward.
-    val scale by animateFloatAsState(
+    // Everything about a line eases from one state to the next on springs that carry over, so a line
+    // coming in, being sung and going out is one movement.
+    val soft = spring<Float>(dampingRatio = 1f, stiffness = 110f)
+    val lit = animateFloatAsState(if (isActive) 1f else 0f, soft, label = "lineLit")
+    val scale = animateFloatAsState(
         if (isActive) 1f else 0.9f,
-        if (isActive) spring(dampingRatio = 0.5f, stiffness = 320f) else spring(stiffness = Spring.StiffnessMediumLow),
+        if (isActive) spring(dampingRatio = 0.68f, stiffness = 170f) else soft,
         label = "lineScale",
     )
-    val alpha by animateFloatAsState(
+    val alpha = animateFloatAsState(
         when {
             isActive -> 1f
             sharp -> 0.6f
@@ -384,15 +545,12 @@ private fun LyricLineText(
             far == 1 -> 0.5f
             else -> max(0.18f, 0.5f - far * 0.08f)
         },
-        tween(350),
+        soft,
         label = "lineAlpha",
     )
     val blurOn = prefs.blur && !sharp && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val blur by animateDpAsState(if (blurOn && !isActive) (min(far, 5) * 1.1f).dp else 0.dp, tween(400), label = "lineBlur")
-    val glow by animateFloatAsState(if (isActive && prefs.glow) 1f else 0f, tween(500), label = "lineGlow")
+    val blur = animateFloatAsState(if (blurOn && !isActive) min(far, 5) * 1.1f else 0f, soft, label = "lineBlur")
     val style = lyricStyle(MaterialTheme.typography.headlineSmall, prefs.size * 1.08f)
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    val pad = 12.dp
     Box(
         Modifier
             .fillMaxWidth()
@@ -400,100 +558,70 @@ private fun LyricLineText(
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                this.alpha = alpha
+                scaleX = scale.value
+                scaleY = scale.value
+                this.alpha = alpha.value.coerceIn(0f, 1f)
                 transformOrigin = TransformOrigin(0f, 0.5f)
-            }
-            .then(if (blur > 0.dp) Modifier.blur(blur, BlurredEdgeTreatment.Unbounded) else Modifier),
+                val r = blur.value.dp.toPx()
+                renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Decal) else null
+            },
     ) {
-        // Underneath: the whole line, faint while it's being sung, plain otherwise.
-        Text(
-            line.text,
+        SupersyncLine(
+            line.text, words,
+            now = { position.value + LeadMs },
+            lit = { lit.value },
             style = style,
-            color = if (isActive) content.copy(alpha = 0.32f) else content,
-            onTextLayout = { layout = it },
-            modifier = Modifier.padding(horizontal = pad, vertical = 10.dp),
+            color = content,
+            glow = if (prefs.glow) MaterialTheme.colorScheme.primary else null,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
         )
-        if (isActive) {
-            val padPx = with(LocalDensity.current) { pad.toPx() }
-            val padY = with(LocalDensity.current) { 10.dp.toPx() }
-            val feather = with(LocalDensity.current) { 36.dp.toPx() }
-            // On top: the bright line, shown only as far as it's been sung, with a soft edge.
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        val l = layout ?: return@drawWithContent
-                        val chars = sungChars(line, end, position.value + LeadMs)
-                        sweepMask(l, chars, Offset(padPx, padY), feather)
-                    },
-            ) {
-                Text(
-                    line.text,
-                    style = style.copy(
-                        shadow = if (glow > 0f) Shadow(c.primary.copy(alpha = 0.75f * glow), Offset.Zero, 28f) else null,
-                    ),
-                    color = content,
-                    modifier = Modifier.padding(horizontal = pad, vertical = 10.dp),
-                )
-            }
-        }
     }
 }
 
-/** How many characters of [line] have been sung by [now], with a fraction for the one under way. */
-private fun sungChars(line: LyricLine, end: Long, now: Long): Float {
-    val text = line.text
-    if (now <= line.startMs) return 0f
-    if (line.words.isNotEmpty()) {
-        val joined = line.words.joinToString("") { it.text }
-        val lead = joined.length - joined.trimStart().length
-        var before = 0
-        for ((i, w) in line.words.withIndex()) {
-            val next = line.words.getOrNull(i + 1)?.startMs ?: end
-            if (now < next) {
-                // Each word fills over at most a second, so long held notes don't drag the sweep.
-                val span = (next - w.startMs).coerceIn(1, 1_000)
-                val f = ((now - w.startMs).toFloat() / span).coerceIn(0f, 1f)
-                return (before + f * w.text.length - lead).coerceIn(0f, text.length.toFloat())
-            }
-            before += w.text.length
-        }
-        return text.length.toFloat()
-    }
-    // No word timings: sweep evenly, finishing a little before the next line.
-    val span = ((end - line.startMs) * 0.85f).coerceIn(600f, 12_000f)
-    return ((now - line.startMs) / span).coerceIn(0f, 1f) * text.length
-}
-
-/** Keeps the bright text only where it's been sung: whole lines above, part of the current one. */
-private fun DrawScope.sweepMask(l: TextLayoutResult, chars: Float, origin: Offset, feather: Float) {
-    val count = l.lineCount
-    for (i in 0 until count) {
-        val top = if (i == 0) 0f else origin.y + l.getLineTop(i)
-        val bottom = if (i == count - 1) size.height else origin.y + l.getLineBottom(i)
-        val rectTop = Offset(0f, top)
-        val rectSize = Size(size.width, bottom - top)
-        val start = l.getLineStart(i)
-        val endChar = l.getLineEnd(i, visibleEnd = true)
-        when {
-            chars >= endChar -> Unit // fully sung: keep it all
-            chars <= start -> drawRect(Color.Black, rectTop, rectSize, blendMode = BlendMode.Clear)
-            else -> {
-                val k = floor(chars).toInt().coerceIn(start, endChar - 1)
-                val x0 = l.getHorizontalPosition(k, true)
-                val x1 = l.getHorizontalPosition((k + 1).coerceAtMost(endChar), true)
-                val x = origin.x + x0 + (x1 - x0) * (chars - k)
-                val rtl = l.getParagraphDirection(start) == ResolvedTextDirection.Rtl
-                val brush = Brush.horizontalGradient(
-                    colors = if (rtl) listOf(Color.Transparent, Color.Black) else listOf(Color.Black, Color.Transparent),
-                    startX = x - feather / 2,
-                    endX = x + feather / 2,
+/**
+ * The line being sung, over the bottom of the album's cover (while the lyrics themselves are
+ * closed). One line rises out as the next rises in. Nothing shows between lines, or for songs
+ * without synced lyrics.
+ */
+@Composable
+fun CoverLyric(loader: LyricsLoader, prefs: LyricsPrefs, modifier: Modifier = Modifier) {
+    val found = (loader.state as? LyricsState.Found)?.lyrics?.takeIf { it.synced } ?: return
+    val synced = rememberSupersynced(found)
+    val position = PlayerController.rememberFramePosition()
+    val active by remember(synced) { derivedStateOf { synced.full.indexAt(position.value + LeadMs) } }
+    val shown = active.takeIf { it >= 0 && !synced.full.lines[it].isBreak }
+    val scrim by animateFloatAsState(if (shown != null) 1f else 0f, spring(stiffness = 90f), label = "coverScrim")
+    Box(
+        modifier.drawBehind {
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f * scrim.coerceIn(0f, 1f)))))
+        },
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        AnimatedContent(
+            shown?.let { synced to it },
+            contentKey = { it?.second },
+            transitionSpec = {
+                (slideInVertically(spring(0.8f, 200f)) { it / 2 } + fadeIn(tween(260)))
+                    .togetherWith(slideOutVertically(spring(1f, 200f)) { -it / 2 } + fadeOut(tween(200)))
+                    .using(SizeTransform(clip = false))
+            },
+            contentAlignment = Alignment.BottomCenter,
+            label = "coverLyric",
+        ) { at ->
+            if (at == null) Spacer(Modifier.fillMaxWidth())
+            else {
+                val (from, i) = at
+                SupersyncLine(
+                    from.full.lines[i].text, from.timing.words(i),
+                    now = { position.value + LeadMs },
+                    lit = { 1f },
+                    style = lyricStyle(MaterialTheme.typography.titleLarge, prefs.size.coerceAtMost(1.2f)),
+                    color = Color.White,
+                    glow = if (prefs.glow) MaterialTheme.colorScheme.inversePrimary else null,
+                    maxLines = 3,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 24.dp).wrapContentWidth(),
                 )
-                drawRect(brush, rectTop, rectSize, blendMode = BlendMode.DstIn)
             }
         }
     }
@@ -502,22 +630,20 @@ private fun DrawScope.sweepMask(l: TextLayoutResult, chars: Float, origin: Offse
 /**
  * Three music notes for an instrumental gap. A wave sweeps back and forth across them: the note it
  * reaches grows, sharpens and glows in the song's colour, while the other two stay smaller and
- * blurred. Just before the singing starts again, they all shrink away.
+ * blurred. Just before the singing starts again, they all shrink back.
  */
 @Composable
-private fun BreakNotes(visible: Boolean, start: Long, end: Long, position: State<Long>) {
+private fun BreakNotes(active: Boolean, end: Long, position: State<Long>) {
     val content = LocalContentColor.current
     val accent = MaterialTheme.colorScheme.primary
-    val motion = MaterialTheme.motionScheme
-    AnimatedVisibility(
-        visible = visible && end - start >= 2_000,
-        enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(),
-        exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(),
-    ) {
-        // 0 → 2 → 0: where the wave's crest is, easing as it turns at each end.
-        val crest = rememberInfiniteTransition(label = "noteWave").animateFloat(
-            0f, 2f, infiniteRepeatable(tween(1_100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "crest",
-        )
+    // The notes always take up the same room, so nothing jumps as they come and go: they wait small
+    // and faint, and grow when the singing stops.
+    val live = animateFloatAsState(if (active) 1f else 0f, spring(dampingRatio = 0.85f, stiffness = 90f), label = "notesLive")
+    Box {
+        // 0 → 2 → 0: where the wave's crest is, easing as it turns at each end. Slow and calm.
+        val crest = if (active) rememberInfiniteTransition(label = "noteWave").animateFloat(
+            0f, 2f, infiniteRepeatable(tween(4_200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "crest",
+        ) else remember { mutableFloatStateOf(0f) }
         val density = LocalDensity.current
         val maxBlur = with(density) { 3.dp.toPx() }
         Row(
@@ -530,7 +656,8 @@ private fun BreakNotes(visible: Boolean, start: Long, end: Long, position: State
                 fun near() = (1f - abs(crest.value - n)).coerceIn(0f, 1f)
                 fun leaving(): Float {
                     val now = position.value + LeadMs
-                    return ((end - now) / 500f).coerceIn(0f, 1f)
+                    val away = if (active) ((end - now) / 700f).coerceIn(0f, 1f) else 0f
+                    return 0.55f + 0.45f * minOf(away, live.value.coerceIn(0f, 1f))
                 }
                 Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                     // The glow: the note itself again in the song's colour, blurred, behind the note on the crest.
@@ -545,7 +672,7 @@ private fun BreakNotes(visible: Boolean, start: Long, end: Long, position: State
                                     val s = (0.62f + 0.48f * k) * leaving() * grow
                                     scaleX = s
                                     scaleY = s
-                                    alpha = k * k * strength
+                                    alpha = k * k * strength * live.value.coerceIn(0f, 1f)
                                     translationY = -k * 3.dp.toPx()
                                     val r = 7.dp.toPx()
                                     renderEffect = BlurEffect(r, r, TileMode.Decal)
@@ -566,7 +693,7 @@ private fun BreakNotes(visible: Boolean, start: Long, end: Long, position: State
                                 val s = (0.62f + 0.48f * k) * leaving()
                                 scaleX = s
                                 scaleY = s
-                                alpha = 0.45f + 0.55f * k
+                                alpha = (0.45f + 0.55f * k) * (0.4f + 0.6f * live.value.coerceIn(0f, 1f))
                                 // A little hop on the crest.
                                 translationY = -k * 3.dp.toPx()
                                 val r = (1f - k) * maxBlur
@@ -581,13 +708,15 @@ private fun BreakNotes(visible: Boolean, start: Long, end: Long, position: State
 
 /** Lyrics without timings: just the words, to scroll through. */
 @Composable
-fun PlainLyrics(lyrics: Lyrics, prefs: LyricsPrefs, modifier: Modifier = Modifier) {
+private fun PlainLyrics(lyrics: Lyrics, prefs: LyricsPrefs, stage: LyricsStage, top: Dp, cover: Dp, bottom: Dp, behindControls: Boolean, modifier: Modifier = Modifier) {
     val style = lyricStyle(MaterialTheme.typography.titleLarge, prefs.size)
     val muted = LocalContentColor.current.copy(alpha = 0.6f)
     LazyColumn(
-        modifier = modifier.edgeFade(top = 0.06f, bottom = 0.88f),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 32.dp),
+        state = stage.list,
+        modifier = modifier.edgeFade(top, bottom, behindControls),
+        contentPadding = PaddingValues(start = 36.dp, end = 36.dp, top = top, bottom = bottom + 32.dp),
     ) {
+        item(key = "cover") { Spacer(Modifier.height(cover)) }
         item {
             Text(
                 "Not synced · ${lyrics.source.label}",

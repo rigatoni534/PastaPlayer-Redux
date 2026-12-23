@@ -6,7 +6,7 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 0.6.4** (early preview). This is the `main` branch, the stable version of PastaPlayer.
+**Current version: 0.7.0** (early preview). This is the `main` branch, the stable version of PastaPlayer.
 New features are tried out first in [PastaPlayer Experimental](https://github.com/rigatoni534/PastaPlayer-Redux/tree/experimental),
 on the `experimental` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
@@ -14,22 +14,29 @@ on the `experimental` branch. The website lives on the [`pages`](https://github.
 
 - **Library**: every song on the phone (read from Android's media library), sorted into Songs, Albums and
   Artists, with search. Album and artist pages with Play and Shuffle. Updates by itself when music is added.
-- **Home**: Expressive shapes drifting and bouncing behind the page (like Pastaboard's), Shuffle all,
+  Several artists in one tag (`One; Two; Three`) are shown as "One, Two, and Three" and each get the song; the
+  separators can be picked.
+- **Home**: Expressive shapes drifting and bouncing behind the page (like Pastaboard's), Shuffle all, how long you've listened,
   recently added albums, Quick picks (a few songs to shuffle), your artists, and a few albums to rediscover.
 - **Playback** (Media3): plays in the background with notification, lock-screen and headphone controls;
   pauses when headphones are unplugged. Shuffle, repeat all / one, Play next and Add to queue. The
   notification (and Samsung's Now Bar) shows the app's icon and name and has shuffle and repeat buttons too.
-- **Lyrics**: synced line by line, read from the song file (MP3, FLAC, Ogg, M4A), `.lrc` files in a lyrics
-  folder you choose (Android won't let music apps read them otherwise), or LRCLIB if you allow it. The line being sung fills in as it's sung and glows; the others shrink, dim and
-  blur with distance; the list glides up in a wave; instrumental breaks show music notes with a wave running
-  through them. Tap a line to jump to it. Plain lyrics scroll too.
-- **Mini player and full player**: a mini player over the tabs (swipe to skip) and a full player coloured from
-  the album cover, with a wavy seek bar and an Up next queue.
+- **Supersynced Lyrics**: read from the song file (MP3, FLAC, Ogg, M4A), `.lrc` files in a lyrics folder you choose
+  (Android won't let music apps read them otherwise), or LRCLIB if you allow it. Words light up one by one, for about as
+  long as each takes to sing (or by the file's own word times); the other lines shrink, dim and blur with distance and
+  scroll on behind the player's controls. Breaks show slow music notes, and ♪ fills the end of the song. Tap a line to
+  jump to it. With the lyrics closed, the line being sung shows over the album cover. Plain lyrics scroll too.
+- **Mini player and full player**: a mini player over the tabs (swipe to skip) that grows into the full player, by tap or
+  drag. The background swirls from album to album in the covers' colors, songs slide and spring in, buttons stretch and
+  push each other aside when held, and there's a squiggly seek bar (which can follow the song's tempo), a sleep timer
+  and an Up next queue.
 - **Follows your song**: the whole app's background is the playing song's album cover, blurred to fill the
   screen, or a gradient made from its colors (or off). The app's colors come from the cover too and change
   smoothly with the song. Both are in Settings → Song background.
-- **More**: library stats, a sleep timer (15 min, 30 min, 1 hour or the end of the song, fading out gently),
-  your phone's equalizer, a button to look for new music, and About with links to the website and source.
+- **More**: the app's info and updates, snow, your phone's equalizer, synced lyrics for your whole library, a button to
+  look for new music, and your statistics.
+- **Statistics**: listening time by day, week, month and year, and your most played, most listened to and most skipped
+  songs. Kept only on your phone.
 - **Look & feel** (from Pastaboard): light, dark or system; 24 one-tap themes; Material You wallpaper colors;
   a custom color with palette styles and contrast levels; pure black for OLED screens; any Google Font.
 - **Liquid glass** (from Pastaboard): cards, bars, buttons and popups turn to glass that blurs and bends what's
@@ -42,9 +49,9 @@ on the `experimental` branch. The website lives on the [`pages`](https://github.
   change shape when pressed. Ultra Expressive (bouncier motion, bolder type), the secret ULTRAEXPRESSIVE
   (toggle it five times quickly), Smart Expressive (animations grow out of what you tapped), and Faithful
   Expressive (Material 3 Expressive by the book, none of the extras).
-- **Cool Integrations**: tells Pastaboard (the keyboard) which song is playing, so it can take on the song's
-  colors and share the song from its toolbar. Turn it on or off in Settings → Cool Integrations.
-- **Snow** (December 1 – February 1): flakes follow your phone's tilt, pile up along the bottom, and fly when
+- **Better Together**: tells Pastaboard (the keyboard) which song is playing, so it can take on the song's colors and
+  share the song from its toolbar (through Pastaboard's Cool Integrations). In Settings → Better Together.
+- **Snow** (December 1 – February 1, in More): it falls in the player too and piles up on the album cover. Flakes follow your phone's tilt, pile up along the bottom, and fly when
   you shake it. The pile can be kept between visits.
 - **In-app updates**: PastaPlayer checks the website for a newer version every time it opens, and GitHub
   Releases if the website can't be reached. It downloads the APK, checks its SHA-256 and installs it.
@@ -101,12 +108,15 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ```
 app/src/main/java/com/rigatoni534/pastaplayer/
-  MainActivity.kt   Tabs (Home / Library / More / Settings), glass tab bar, mini player, snow, update pop-up
+  MainActivity.kt   Tabs (Home / Library / Settings / More), glass tab bar, mini player, snow, update pop-up
   home/, library/, more/   The tabs
   music/            The music library (MediaStore scan, albums, artists) and shared song/album pieces
   playback/         The playback service (Media3 ExoPlayer + MediaSession) and the app's controller for it
-  player/           Mini player, full player, Up next, album-cover colours
+  player/           Mini player, full player, Up next, sleep timer, album-cover colours
   settings/         Settings storage (DataStore) and the Settings screen
+  lyrics/           Supersynced Lyrics: finding, parsing, word timing and showing them
+  stats/            Listening statistics (recorded on the phone) and their page
+  integrations/     Better Together with Pastaboard
   extras/           Snowfall
   update/           In-app updates (website first, then GitHub Releases)
   ui/               Liquid glass, glass versions of the Material components, Smart Expressive,

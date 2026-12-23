@@ -69,13 +69,13 @@ fun PastaboardAllowCard(status: CoolIntegrations.HostStatus, modifier: Modifier 
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f).padding(top = 2.dp)) {
                     Text(
-                        if (status.status == CoolIntegrations.StatusBlocked) "PastaPlayer is off in Pastaboard" else "Match your keyboard to your music",
+                        if (status.status == CoolIntegrations.StatusBlocked) "PastaPlayer is off in Pastaboard" else "Better together with Pastaboard",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        "Allow PastaPlayer in ${CoolIntegrations.displayName(status)} to match your keyboard to your music " +
-                            "and share songs from it.",
+                        "Allow PastaPlayer in ${CoolIntegrations.displayName(status)} and your keyboard joins in: it wears the song's " +
+                            "colors and shares songs for you.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = c.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp),
@@ -104,7 +104,7 @@ private fun statusText(s: CoolIntegrations.HostStatus): String = when (s.status)
 
 /**
  * The state of things under the switch: off, looking, not installed, or each Pastaboard with what
- * it said, what it has on for PastaPlayer, and a button to allow PastaPlayer when it's waiting.
+ * it said and a button to allow PastaPlayer when it's waiting.
  */
 @Composable
 internal fun PastaboardStatus(enabled: Boolean) {
@@ -113,28 +113,22 @@ internal fun PastaboardStatus(enabled: Boolean) {
     LaunchedEffect(enabled) { if (enabled) CoolIntegrations.hello(context) }
     val hosts = CoolIntegrations.hosts
     when {
-        !enabled -> Group(GroupPosition.Last) {
+        !enabled -> Group(GroupPosition.First) {
             SettingTitle(R.drawable.ms_keyboard, "Not sharing")
             SettingSubtitle("Pastaboard gets nothing from PastaPlayer, and your keyboard keeps its own colors.")
         }
-        !CoolIntegrations.checked -> Group(GroupPosition.Last) {
+        !CoolIntegrations.checked -> Group(GroupPosition.First) {
             SettingTitle(R.drawable.ms_keyboard, "Looking for Pastaboard…")
         }
-        hosts.isEmpty() -> Group(GroupPosition.Last) {
+        hosts.isEmpty() -> Group(GroupPosition.First) {
             SettingTitle(R.drawable.ms_keyboard, "Pastaboard isn't installed")
             SettingSubtitle("This works with Pastaboard Experimental, newer than v26. Install it and it'll show up here.")
         }
         else -> hosts.forEachIndexed { i, s ->
-            Spacer(Modifier.height(2.dp))
-            Group(if (i == hosts.lastIndex) GroupPosition.Last else GroupPosition.Middle) {
+            if (i > 0) Spacer(Modifier.height(2.dp))
+            Group(if (i == 0) GroupPosition.First else GroupPosition.Middle) {
                 SettingTitle(R.drawable.ms_keyboard, CoolIntegrations.displayName(s))
                 SettingSubtitle(statusText(s))
-                if (s.allowed) {
-                    Row(Modifier.padding(start = 34.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FeaturePill("Song colors", s.songColors)
-                        FeaturePill("Share Song", s.shareSong)
-                    }
-                }
                 if (s.needsAllowing) {
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
                         FilledTonalButton(onClick = { CoolIntegrations.manage(context, s.host) }) { Text("Allow in Pastaboard") }
@@ -145,29 +139,11 @@ internal fun PastaboardStatus(enabled: Boolean) {
     }
 }
 
-/** On or off, for a Pastaboard feature as it is for PastaPlayer. */
-@Composable
-private fun FeaturePill(label: String, on: Boolean) {
-    val c = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (on) c.primaryContainer else c.surfaceContainerHighest)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-        Text(
-            "$label: ${if (on) "on" else "off"}",
-            style = MaterialTheme.typography.labelLarge,
-            color = if (on) c.onPrimaryContainer else c.onSurfaceVariant,
-        )
-    }
-}
-
 /** Raw replies, for checking the connection works (and for bug reports). */
 @Composable
 internal fun PastaboardDetails(enabled: Boolean) {
     val context = LocalContext.current
-    Group(GroupPosition.Single) {
+    Group(GroupPosition.Last) {
         SettingTitle(R.drawable.ms_code, "What Pastaboard said")
         val lines = if (CoolIntegrations.hosts.isEmpty()) {
             listOf("No app answers ${CoolIntegrations.ActionHost}")

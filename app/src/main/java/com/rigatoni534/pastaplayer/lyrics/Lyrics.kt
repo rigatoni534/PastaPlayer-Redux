@@ -7,7 +7,15 @@ data class LyricWord(val startMs: Long, val text: String)
  * One line of lyrics. [startMs] is when it begins (0 for unsynced lyrics). A blank [text] marks a
  * break: a gap or an instrumental part.
  */
-data class LyricLine(val startMs: Long, val text: String, val words: List<LyricWord> = emptyList()) {
+data class LyricLine(
+    val startMs: Long,
+    val text: String,
+    val words: List<LyricWord> = emptyList(),
+    /** A music note filling the end of the song, after the words (see [withOutro]). */
+    val isNote: Boolean = false,
+    /** When it ends, if that's before the next line and too short a gap to show as a break. */
+    val endMs: Long? = null,
+) {
     val isBreak: Boolean get() = text.isBlank()
 }
 
@@ -19,7 +27,13 @@ enum class LyricsSource(val label: String) {
     Online("From LRCLIB"),
 }
 
-data class Lyrics(val lines: List<LyricLine>, val synced: Boolean, val source: LyricsSource) {
+data class Lyrics(
+    val lines: List<LyricLine>,
+    val synced: Boolean,
+    val source: LyricsSource,
+    /** When the last line ends, if the lyrics say (a blank last timestamp). */
+    val endMs: Long? = null,
+) {
     /** The line playing at [positionMs], or -1 before the first one. */
     fun indexAt(positionMs: Long): Int {
         if (!synced) return -1
@@ -38,7 +52,9 @@ data class Lyrics(val lines: List<LyricLine>, val synced: Boolean, val source: L
 
     /** When line [index] ends: the next line's start, or a few seconds on for the last one. */
     fun endOf(index: Int, durationMs: Long): Long =
-        lines.getOrNull(index + 1)?.startMs
+        lines[index].endMs
+            ?: lines.getOrNull(index + 1)?.startMs
+            ?: endMs?.takeIf { it > lines[index].startMs }
             ?: maxOf(lines[index].startMs + 5_000, durationMs.takeIf { it > lines[index].startMs } ?: 0L)
 }
 
@@ -55,6 +71,9 @@ object LrcParser {
 
     /** Gaps longer than this between lines (or before the first) get a break shown in them. */
     const val BreakAfterMs = 4_000L
+
+    /** Gaps shorter than this aren't shown as breaks. */
+    private const val ShortestBreakMs = 2_000L
 
     fun parse(text: String, source: LyricsSource): Lyrics? {
         val raw = text.replace("\r\n", "\n").replace('\r', '\n').trim('\uFEFF', ' ', '\n')
@@ -91,22 +110,33 @@ object LrcParser {
             if (lines.isEmpty()) return null
             return Lyrics(lines.map { LyricLine(0, it) }, synced = false, source = source)
         }
+        // Some files end a line with a blank stamp that's later than the next line's start. The next
+        // line has begun by then, so the blank would cut it short: it goes.
+        val kept = timed.filterIndexed { i, l -> !(l.isBreak && i < timed.lastIndex && timed[i + 1].startMs <= l.startMs) }
         // A positive offset shows lyrics sooner.
-        val sorted = timed.map { l ->
+        val sorted = kept.map { l ->
             if (offset == 0L) l else l.copy(
                 startMs = (l.startMs - offset).coerceAtLeast(0),
                 words = l.words.map { w -> w.copy(startMs = (w.startMs - offset).coerceAtLeast(0)) },
             )
         }.sortedBy { it.startMs }
-        return Lyrics(withBreaks(sorted), synced = true, source = source)
+        val lines = withBreaks(sorted)
+        val end = sorted.last().takeIf { it.isBreak && it.startMs > lines.last().startMs }?.startMs
+        return Lyrics(lines, synced = true, source = source, endMs = end)
     }
 
     /** Adds a break before the first line if it starts late, and collapses runs of blank lines. */
     private fun withBreaks(lines: List<LyricLine>): List<LyricLine> {
         val out = ArrayList<LyricLine>(lines.size + 1)
         if (lines.first().startMs >= BreakAfterMs && !lines.first().isBreak) out += LyricLine(0, "")
-        for (l in lines) {
+        for ((i, l) in lines.withIndex()) {
             if (l.isBreak && out.lastOrNull()?.isBreak == true) continue
+            val next = lines.getOrNull(i + 1)
+            if (l.isBreak && next != null && !next.isBreak && next.startMs - l.startMs < ShortestBreakMs && out.isNotEmpty()) {
+                // Just a breath: the line before ends here, but there's no break to show.
+                out[out.lastIndex] = out.last().copy(endMs = l.startMs)
+                continue
+            }
             out += l
         }
         // A trailing break (the outro) has nothing to count down to, so it goes.

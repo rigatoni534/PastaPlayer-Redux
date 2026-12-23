@@ -119,7 +119,7 @@ fun SongRow(
     modifier: Modifier = Modifier,
     showArt: Boolean = true,
     /** Shown before the length (the artist, by default); null for just the length. */
-    subtitle: String? = song.artist,
+    subtitle: String? = song.artistText,
     index: Int = 0,
     count: Int = 1,
 ) {

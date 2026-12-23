@@ -2,6 +2,12 @@
 
 package com.rigatoni534.pastaplayer.settings
 
+import com.rigatoni534.pastaplayer.integrations.KeyboardPreview
+import com.rigatoni534.pastaplayer.integrations.TogetherHero
+import com.rigatoni534.pastaplayer.integrations.TogetherPerks
+import com.rigatoni534.pastaplayer.music.ArtistNames
+import com.rigatoni534.pastaplayer.music.ArtistSeparator
+import com.rigatoni534.pastaplayer.ui.screenSlide
 import android.net.Uri
 import com.rigatoni534.pastaplayer.ui.glass.TextButton
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,9 +31,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.ButtonGroupDefaults
@@ -94,9 +97,6 @@ import com.rigatoni534.pastaplayer.ui.glass.IconButton
 import com.rigatoni534.pastaplayer.ui.glass.LargeFlexibleTopAppBar
 import com.rigatoni534.pastaplayer.ui.glass.Slider
 import com.rigatoni534.pastaplayer.ui.glass.Surface
-import com.rigatoni534.pastaplayer.ui.glass.Switch
-import com.rigatoni534.pastaplayer.update.UpdateCard
-import com.rigatoni534.pastaplayer.AppChannel
 
 typealias SettingsChange = ((AppSettings) -> AppSettings) -> Unit
 
@@ -110,8 +110,9 @@ private enum class SettingsPage(
     Glass("Liquid glass", "Glass bars, cards and popups, and where they show", R.drawable.ms_water_drop),
     Expressive("Expressive", "Faithful, Ultra and Smart Expressive", R.drawable.ms_auto_awesome),
     Lyrics("Lyrics", "Synced lyrics, their effects, and finding them online", R.drawable.ms_lyrics),
-    Snow("Snow", "Seasonal snowfall over the app", R.drawable.ms_ac_unit),
-    Cool("Cool Integrations", "Match Pastaboard, the keyboard, to your music", R.drawable.ms_keyboard),
+    Player("Player", "The seek bar, and how artists are written", R.drawable.ms_graphic_eq),
+    // Keeps its old name in code: Better Together used to be called Cool Integrations.
+    Cool("Better Together", "PastaPlayer and Pastaboard, the keyboard, as a pair", R.drawable.ms_interests),
 }
 
 /** Each category gets its own Material shape. */
@@ -121,7 +122,7 @@ private fun SettingsPage.shape(): RoundedPolygon = when (this) {
     SettingsPage.Glass -> MaterialShapes.Clover4Leaf
     SettingsPage.Expressive -> MaterialShapes.SoftBurst
     SettingsPage.Lyrics -> MaterialShapes.Puffy
-    SettingsPage.Snow -> MaterialShapes.Flower
+    SettingsPage.Player -> MaterialShapes.Cookie6Sided
     SettingsPage.Cool -> MaterialShapes.Pentagon
 }
 
@@ -132,7 +133,7 @@ private fun SettingsPage.shape(): RoundedPolygon = when (this) {
 @Composable
 fun SettingsScreen(settings: AppSettings, onChange: SettingsChange) {
     var pageName by rememberSaveable { mutableStateOf<String?>(null) }
-    val page = pageName?.let { SettingsPage.valueOf(it) }
+    val page = SettingsPage.entries.firstOrNull { it.name == pageName }
     val motion = MaterialTheme.motionScheme
 
     // Predictive back: swiping back shows the settings home underneath.
@@ -144,8 +145,7 @@ fun SettingsScreen(settings: AppSettings, onChange: SettingsChange) {
         label = "settingsPage",
         transitionSpec = {
             val forward = targetState != null
-            with(SmartMotion) { smartTransform(forward, motion) } ?: (slideInHorizontally(motion.defaultSpatialSpec()) { if (forward) it / 3 else -it / 3 } + fadeIn(motion.defaultEffectsSpec()))
-                .togetherWith(slideOutHorizontally(motion.fastSpatialSpec()) { if (forward) -it / 4 else it / 4 } + fadeOut(motion.fastEffectsSpec()))
+            with(SmartMotion) { smartTransform(forward, motion) } ?: screenSlide(forward, motion)
         },
     ) { p ->
         if (p == null) {
@@ -161,7 +161,7 @@ fun SettingsScreen(settings: AppSettings, onChange: SettingsChange) {
                     SettingsPage.Glass -> glassPage(settings, onChange)
                     SettingsPage.Expressive -> expressivePage(settings, onChange)
                     SettingsPage.Lyrics -> lyricsPage(settings, onChange)
-                    SettingsPage.Snow -> snowPage(settings, onChange)
+                    SettingsPage.Player -> playerPage(settings, onChange)
                     SettingsPage.Cool -> coolPage(settings, onChange)
                 }
             }
@@ -203,14 +203,12 @@ private fun SettingsHome(onOpen: (SettingsPage) -> Unit) {
                     index = i,
                 ) { onOpen(p) }
             }
-            item { SectionHeader("About") }
-            item { UpdateCard(AppChannel.displayVersion) }
         }
     }
 }
 
 @Composable
-private fun SettingsPageScaffold(title: String, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
+internal fun SettingsPageScaffold(title: String, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -497,6 +495,14 @@ private fun LyricsFolderRow(folder: String?, onPick: (String?) -> Unit) {
 }
 
 private fun LazyListScope.lyricsPage(settings: AppSettings, onChange: SettingsChange) {
+    item {
+        Text(
+            "Supersynced Lyrics work out when each word is sung from how long it takes to sing, and light it up for just that long.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp),
+        )
+    }
     item { SectionHeader("Finding lyrics") }
     item { LyricsFolderRow(settings.lyricsFolder) { f -> onChange { it.copy(lyricsFolder = f) } } }
     item {
@@ -513,7 +519,12 @@ private fun LazyListScope.lyricsPage(settings: AppSettings, onChange: SettingsCh
     }
     item {
         ToggleRow(GroupPosition.Middle, true, R.drawable.ms_light_mode, "Glow",
-            "The line being sung glows softly in the song's colour", settings.lyricsGlow) { v -> onChange { it.copy(lyricsGlow = v) } }
+            "Each word glows softly in the song's colour as it's sung", settings.lyricsGlow) { v -> onChange { it.copy(lyricsGlow = v) } }
+    }
+    item {
+        ToggleRow(GroupPosition.Middle, true, R.drawable.ms_album, "On the cover",
+            "With the lyrics closed, the line being sung shows over the album cover (for songs with synced lyrics)",
+            settings.lyricsOnCover) { v -> onChange { it.copy(lyricsOnCover = v) } }
     }
     item {
         SliderRow(GroupPosition.Last, true, R.drawable.ms_text_fields, "Text size", settings.lyricsSize, 0.8f..1.4f,
@@ -521,26 +532,72 @@ private fun LazyListScope.lyricsPage(settings: AppSettings, onChange: SettingsCh
     }
 }
 
+private fun LazyListScope.playerPage(settings: AppSettings, onChange: SettingsChange) {
+    item { SectionHeader("Seek bar") }
+    item {
+        ToggleRow(GroupPosition.Single, true, R.drawable.ms_graphic_eq, "Squiggle to the beat",
+            "The squiggle moves at the speed of the song: a crest or a dip for every beat. The tempo comes from the song's BPM tag, or " +
+                "PastaPlayer works it out from the sound. Off, it drifts along slowly",
+            settings.squiggleBeat) { v -> onChange { it.copy(squiggleBeat = v) } }
+    }
+    item { SectionHeader("Artists") }
+    item {
+        Group(GroupPosition.Single) {
+            SettingTitle(R.drawable.ms_person, "Several artists on one song")
+            SettingSubtitle("Which characters separate artists in your files' tags. They're shown as “One, Two, and Three”, and each gets the song on their page.")
+            FlowRow(Modifier.padding(start = 34.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ArtistSeparator.entries.forEach { sep ->
+                    val on = sep.id in settings.artistSeparators
+                    FilterChip(
+                        selected = on,
+                        onClick = {
+                            onChange {
+                                val now = it.artistSeparators
+                                it.copy(artistSeparators = if (sep.id in now) now.filter { c -> c != sep.id } else now + sep.id)
+                            }
+                        },
+                        label = { Text(sep.label) },
+                    )
+                }
+            }
+            Text(
+                "“${ArtistNames.display("Artist One; Artist Two; Artist Three", settings.artistSeparators)}”",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 34.dp, top = 8.dp),
+            )
+            if (settings.artistSeparators.any { it != ';' }) {
+                SettingSubtitle("Slashes, commas and bars are in some artists' own names too, so a few might get split by mistake.")
+            }
+        }
+    }
+}
+
+/** Better Together (Cool Integrations in the code and the protocol). */
 private fun LazyListScope.coolPage(settings: AppSettings, onChange: SettingsChange) {
-    item { SectionHeader("Pastaboard") }
+    item { TogetherHero(settings.coolNowPlaying) }
+    item { SectionHeader("Your keyboard with this song") }
+    item { KeyboardPreview(settings.coolNowPlaying) }
+    item { SectionHeader("What they do together") }
     item {
         val context = LocalContext.current
-        ToggleRow(GroupPosition.First, true, R.drawable.ms_music_note, "Share what's playing with Pastaboard",
-            "Pastaboard, the keyboard, can take on the colors of the song you're playing (Song colors) and type it into a " +
-                "message with its Share Song button, with the song's file if you like. Only once you allow PastaPlayer in Pastaboard.",
+        ToggleRow(GroupPosition.First, true, R.drawable.ms_interests, "Play together",
+            "PastaPlayer tells Pastaboard what's playing. Only once you allow PastaPlayer in Pastaboard.",
             settings.coolNowPlaying) { v ->
             onChange { it.copy(coolNowPlaying = v) }
             // On: say hello (so PastaPlayer shows up in Pastaboard). Off: the keyboard forgets the song now.
             if (v) CoolIntegrations.helloLater(context) else CoolIntegrations.clearLater(context)
         }
     }
+    item { TogetherPerks(settings.coolNowPlaying) }
+    item { SectionHeader("Connection") }
     item { PastaboardStatus(settings.coolNowPlaying) }
-    item { SectionHeader("Details") }
     item { PastaboardDetails(settings.coolNowPlaying) }
     item {
+        // "Cool Integrations" is what Pastaboard itself calls it.
         Text(
             "Pastaboard keeps what PastaPlayer sends in memory only, and only uses it on your phone. You can turn PastaPlayer " +
-                "off there at any time (More → Experimental → Cool Integrations → Apps).",
+                "off there at any time (in Pastaboard: More → Experimental → Cool Integrations → Apps).",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -548,7 +605,7 @@ private fun LazyListScope.coolPage(settings: AppSettings, onChange: SettingsChan
     }
 }
 
-private fun LazyListScope.snowPage(settings: AppSettings, onChange: SettingsChange) {
+internal fun LazyListScope.snowPage(settings: AppSettings, onChange: SettingsChange) {
     val season = snowSeason()
     item { SectionHeader("Seasonal") }
     item {
@@ -558,7 +615,7 @@ private fun LazyListScope.snowPage(settings: AppSettings, onChange: SettingsChan
                 Column(Modifier.weight(1f).alpha(if (season) 1f else 0.5f)) {
                     SettingTitle(R.drawable.ms_ac_unit, "Snowfall")
                     SettingSubtitle(
-                        if (season) "Snow falls over the app. Tilt your phone and it follows; shake it to send the snow flying."
+                        if (season) "Snow falls over the app, and settles on the cover in the player. Tilt your phone and it follows; shake it to send the snow flying."
                         else "Only available from December 1 to February 1",
                     )
                 }

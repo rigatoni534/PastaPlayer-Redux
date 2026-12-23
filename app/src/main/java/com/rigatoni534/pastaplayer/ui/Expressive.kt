@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaplayer.ui
 
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.draw.drawWithContent
@@ -114,6 +116,9 @@ fun rememberSpin(spinning: Boolean, periodMillis: Int = 16_000): Animatable<Floa
     return angle
 }
 
+/** How long the squiggle takes to move along by one wave. */
+private const val SquiggleMillis = 5_200f
+
 /**
  * The seek bar from Material 3 Expressive: the played part is a squiggle that ripples along while
  * the song plays and flattens to a line when it's paused, with a tall rounded thumb. Drag or tap
@@ -128,15 +133,23 @@ fun WavySeekBar(
     modifier: Modifier = Modifier,
     active: Color = MaterialTheme.colorScheme.primary,
     track: Color = MaterialTheme.colorScheme.secondaryContainer,
+    /** The song's tempo, for the squiggle to move to; null for its own slow pace. */
+    bpm: Float? = null,
 ) {
     val motion = MaterialTheme.motionScheme
     val amplitude by animateFloatAsState(if (playing) 1f else 0f, motion.slowSpatialSpec(), label = "waveHeight")
-    val phase by rememberInfiniteTransition(label = "wave").animateFloat(
-        0f,
-        1f,
-        infiniteRepeatable(tween(1600, easing = LinearEasing)),
-        label = "wavePhase",
-    )
+    // Counted up frame by frame, so a change of speed doesn't make it jump. On the beat, a crest or
+    // a dip goes by on every beat (a whole wave is two of them).
+    var phase by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val period by rememberUpdatedState(bpm?.let { 2 * 60_000f / it } ?: SquiggleMillis)
+    val moving = playing || amplitude > 0.01f
+    LaunchedEffect(moving) {
+        var last = 0L
+        while (moving) androidx.compose.runtime.withFrameMillis { t ->
+            if (last != 0L) phase = (phase + (t - last) / period) % 1f
+            last = t
+        }
+    }
     val thumbWidth = remember { Animatable(4f) }
     val scope = rememberCoroutineScope()
     val drag by rememberUpdatedState(onDrag)
@@ -225,6 +238,16 @@ fun WavySeekBar(
     }
 }
 
+/**
+ * Moving between screens: they're side by side, so the old one slides off one way as the new one
+ * slides in from the other. [forward] is to the right (the next tab, or deeper into something).
+ */
+fun screenSlide(forward: Boolean, motion: MotionScheme): ContentTransform {
+    val way = if (forward) 1 else -1
+    return (slideInHorizontally(motion.defaultSpatialSpec()) { it * way } + fadeIn(motion.defaultEffectsSpec(), initialAlpha = 0.3f))
+        .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { -it * way } + fadeOut(motion.defaultEffectsSpec()))
+}
+
 /** List items that fade and spring into place when a list changes (switching sections, searching). */
 @Composable
 fun LazyItemScope.expressiveItem(): Modifier {
@@ -301,6 +324,7 @@ fun MarqueeText(
     style: androidx.compose.ui.text.TextStyle,
     modifier: Modifier = Modifier,
     fontWeight: androidx.compose.ui.text.font.FontWeight? = null,
+    color: Color = Color.Unspecified,
 ) {
     var full by remember(text) { androidx.compose.runtime.mutableIntStateOf(0) }
     var box by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -309,6 +333,7 @@ fun MarqueeText(
         text,
         style = style,
         fontWeight = fontWeight,
+        color = color,
         maxLines = 1,
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         onTextLayout = { full = it.size.width },

@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.library
 
+import com.rigatoni534.pastaplayer.ui.screenSlide
 import com.rigatoni534.pastaplayer.music.LoadingMusic
 import androidx.compose.material3.toShape
 import androidx.compose.material3.MaterialShapes
@@ -55,7 +56,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.style.TextAlign
+import com.rigatoni534.pastaplayer.music.ArtistNames
+import com.rigatoni534.pastaplayer.music.artistText
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rigatoni534.pastaplayer.R
@@ -159,9 +166,7 @@ fun LibraryScreen() {
         label = "libraryPage",
         transitionSpec = {
             val deeper = targetState != Page.Lists && (initialState == Page.Lists || targetState is Page.OfAlbum)
-            (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.96f) +
-                slideInHorizontally(motion.defaultSpatialSpec()) { w -> if (deeper) w / 10 else -w / 10 })
-                .togetherWith(fadeOut(motion.fastEffectsSpec()))
+            screenSlide(deeper, motion)
         },
     ) { p ->
         val ready = library as? LibraryState.Ready
@@ -223,9 +228,9 @@ private fun LibraryLists(library: LibraryState, open: (Page) -> Unit) {
 }
 
 private fun Song.matches(q: String) =
-    q.isEmpty() || title.contains(q, true) || artist.contains(q, true) || album.contains(q, true)
+    q.isEmpty() || title.contains(q, true) || artist.contains(q, true) || artistText.contains(q, true) || album.contains(q, true)
 
-private fun Album.matches(q: String) = q.isEmpty() || title.contains(q, true) || artist.contains(q, true)
+private fun Album.matches(q: String) = q.isEmpty() || title.contains(q, true) || artist.contains(q, true) || artistText.contains(q, true)
 
 @Composable
 private fun Loading() {
@@ -344,7 +349,7 @@ fun AlbumTile(album: Album, modifier: Modifier = Modifier, onClick: () -> Unit) 
         Spacer(Modifier.height(8.dp))
         Text(album.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            album.artist,
+            album.artistText,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -375,6 +380,14 @@ private fun BackButton(onBack: () -> Unit) {
     IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ms_arrow_back), "Back") }
 }
 
+/** "A, B, and C" with each name opening its artist's page. */
+private fun artistLinks(names: List<String>, onArtist: (String) -> Unit): AnnotatedString = buildAnnotatedString {
+    names.forEachIndexed { i, name ->
+        if (i > 0) append(if (names.size == 2) " and " else if (i == names.lastIndex) ", and " else ", ")
+        withLink(LinkAnnotation.Clickable(name) { onArtist(name) }) { append(name) }
+    }
+}
+
 @Composable
 private fun AlbumPage(album: Album, onBack: () -> Unit, onArtist: (String) -> Unit) {
     val details = listOfNotNull(
@@ -394,18 +407,15 @@ private fun AlbumPage(album: Album, onBack: () -> Unit, onArtist: (String) -> Un
             ) {
                 AlbumArt(album.artUri, Modifier.fillMaxWidth(0.72f).aspectRatio(1f), RoundedCornerShape(28.dp), iconSize = 64.dp)
                 Spacer(Modifier.height(16.dp))
-                // The artist, as a link to their page.
+                // The artists, each a link to their page.
                 Text(
-                    album.artist,
+                    artistLinks(ArtistNames.parse(album.artist), onArtist),
                     style = MaterialTheme.typography.titleMediumEmphasized,
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onArtist(album.artist) }
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
                 PlayButtons(
                     onPlay = { PlayerController.play(album.songs) },
@@ -420,7 +430,7 @@ private fun AlbumPage(album: Album, onBack: () -> Unit, onArtist: (String) -> Un
                 onClick = { PlayerController.play(album.songs, i) },
                 showArt = false,
                 // The album's artist is already at the top; only mention guests.
-                subtitle = song.artist.takeIf { it != album.artist },
+                subtitle = song.artistText.takeIf { song.artist != album.artist },
                 index = i,
                 count = album.songs.size,
             )
