@@ -15,8 +15,33 @@ data class LyricLine(
     val isNote: Boolean = false,
     /** When it ends, if that's before the next line and too short a gap to show as a break. */
     val endMs: Long? = null,
+    /** Sung by the other singer of a duet. */
+    val second: Boolean = false,
 ) {
     val isBreak: Boolean get() = text.isBlank()
+}
+
+/**
+ * Which of the lines belong to the chorus: a run of two or more lines that comes back later in the
+ * song. (A single line that repeats could be anything.)
+ */
+fun chorus(lines: List<LyricLine>): BooleanArray {
+    val out = BooleanArray(lines.size)
+    val at = lines.indices.filter { !lines[it].isBreak && !lines[it].isNote }
+    val text = at.map { i -> lines[i].text.lowercase().replace(Regex("""\([^)]*\)"""), "").filter { it.isLetterOrDigit() || it == ' ' }.trim().replace(Regex(" +"), " ") }
+    for (a in text.indices) for (b in a + 2 until text.size) {
+        // Only from where a run begins.
+        if (text[a].isEmpty() || text[a] != text[b] || (a > 0 && text[a - 1] == text[b - 1])) continue
+        var n = 0
+        while (b + n < text.size && a + n < b && text[a + n] == text[b + n]) n++
+        // Not just "oh, oh" twice.
+        if (n < 2 || (0 until n).flatMap { text[a + it].split(' ') }.distinct().size < 5) continue
+        for (k in 0 until n) {
+            out[at[a + k]] = true
+            out[at[b + k]] = true
+        }
+    }
+    return out
 }
 
 /** Where a song's lyrics came from. */
@@ -67,6 +92,8 @@ object LrcParser {
     private val longStamp = Regex("""\[\s*(\d{1,2}):(\d{1,2}):(\d{1,2})[.,](\d{1,6})\s*]""")
     private val stamp = Regex("""\[\s*(\d{1,4}):(\d{1,2})(?:[.:,](\d{1,6}))?\s*]""")
     private val wordStamp = Regex("""<\s*(\d{1,4}):(\d{1,2})(?:[.:,](\d{1,6}))?\s*>""")
+    /** Who sings a line, in lyrics for two: `v1:` and `v2:`, or `M:`, `F:` and `D:` (both). */
+    private val singer = Regex("""^\s*(?:(v[12])|([MFD]))\s*:\s*""", RegexOption.IGNORE_CASE)
     private val tag = Regex("""^\[([a-zA-Z#]+):(.*)]$""")
 
     /** Gaps longer than this between lines (or before the first) get a break shown in them. */
@@ -81,6 +108,8 @@ object LrcParser {
         var offset = 0L
         val timed = ArrayList<LyricLine>()
         val plain = ArrayList<String>()
+        // One "M:" could be anything; a few mean a duet.
+        val letters = raw.lines().count { l -> singer.find(l.trim().replace(stamp, ""))?.groupValues?.get(2)?.isNotEmpty() == true } >= 4
         for (line in raw.lines()) {
             // Some tools leave byte-order marks or zero-width spaces at the start of lines.
             val trimmed = line.trim().trimStart('\uFEFF', '\u200B', '\u200E').trim()
@@ -100,9 +129,12 @@ object LrcParser {
                 else if (m.groupValues[1].equals("offset", true)) offset = m.groupValues[2].trim().toLongOrNull() ?: 0L
                 continue
             }
+            val who = singer.find(rest)?.takeIf { it.groupValues[1].isNotEmpty() || letters }
+            if (who != null) rest = rest.substring(who.range.last + 1)
+            val second = who?.value?.trim()?.lowercase()?.let { it.startsWith("v2") || it.startsWith("f") } == true
             val words = words(rest)
             val clean = if (words.isEmpty()) rest.trim() else words.joinToString("") { it.text }.trim()
-            for (s in stamps) timed += LyricLine(s, clean, words)
+            for (s in stamps) timed += LyricLine(s, clean, words, second = second)
         }
         if (timed.isEmpty()) {
             // Plain lyrics: drop any leading/trailing blank lines, keep the verse breaks.

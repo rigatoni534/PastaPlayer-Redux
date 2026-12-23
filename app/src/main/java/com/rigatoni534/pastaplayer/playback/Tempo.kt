@@ -1,10 +1,6 @@
 package com.rigatoni534.pastaplayer.playback
 
 import android.content.Context
-import android.media.AudioFormat
-import android.media.MediaCodec
-import android.media.MediaExtractor
-import android.media.MediaFormat
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.OptIn
@@ -15,11 +11,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import androidx.media3.extractor.metadata.vorbis.VorbisComment
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
@@ -72,82 +66,29 @@ object Tempo {
         }
     }
 
-    /** Decodes ~30 s from a third of the way in, down to how loud each hundredth of a second is. */
+    /** Listens to ~30 s from a third of the way in, down to how loud each hundredth of a second is. */
     private suspend fun listen(context: Context, uri: Uri): Float? {
-        val extractor = MediaExtractor()
-        var codec: MediaCodec? = null
-        try {
-            extractor.setDataSource(context, uri, null)
-            val track = (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: return null
-            val format = extractor.getTrackFormat(track)
-            extractor.selectTrack(track)
-            val duration = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
-            if (duration > 60_000_000L) extractor.seekTo(duration / 3, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-            val c = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).also { codec = it }
-            c.configure(format, null, null, 0)
-            c.start()
-            var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            var float = false
-            val envelope = ArrayList<Float>()
-            var sum = 0.0
-            var count = 0
-            var low = 0f
-            val info = MediaCodec.BufferInfo()
-            var ended = false
-            while (envelope.size < 30 * Rate) {
-                kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                if (!ended) {
-                    val i = c.dequeueInputBuffer(5_000)
-                    if (i >= 0) {
-                        val n = extractor.readSampleData(c.getInputBuffer(i)!!, 0)
-                        if (n < 0) {
-                            c.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                            ended = true
-                        } else {
-                            c.queueInputBuffer(i, 0, n, extractor.sampleTime, 0)
-                            extractor.advance()
-                        }
-                    }
+        val envelope = ArrayList<Float>()
+        var sum = 0.0
+        var count = 0
+        var low = 0f
+        val heard = SongDecoder.decode(context, uri, startAt = { if (it > 60_000_000L) it / 3 else 0L }) { chunk ->
+            val window = chunk.rate / Rate
+            // Mostly the low end (a one-pole filter around 200 Hz): that's where the beat is.
+            val k = (1f - exp(-2f * Math.PI.toFloat() * 200f / chunk.rate))
+            for (i in 0 until chunk.count) {
+                val v = chunk.left[i]
+                low += (v - low) * k
+                sum += low * low + 0.15f * v * v
+                if (++count == window) {
+                    envelope += (sum / window).toFloat()
+                    sum = 0.0
+                    count = 0
                 }
-                val o = c.dequeueOutputBuffer(info, 5_000)
-                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    val f = c.outputFormat
-                    rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                    channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                    float = f.containsKey(MediaFormat.KEY_PCM_ENCODING) && f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
-                }
-                if (o < 0) continue
-                val buffer = c.getOutputBuffer(o)!!.order(ByteOrder.nativeOrder())
-                buffer.position(info.offset).limit(info.offset + info.size)
-                val window = rate / Rate
-                // Mostly the low end (a one-pole filter around 200 Hz): that's where the beat is.
-                val k = (1f - exp(-2f * Math.PI.toFloat() * 200f / rate))
-                fun sample(v: Float) {
-                    low += (v - low) * k
-                    sum += low * low + 0.15f * v * v
-                    if (++count == window) {
-                        envelope += (sum / window).toFloat()
-                        sum = 0.0
-                        count = 0
-                    }
-                }
-                if (float) {
-                    val f = buffer.asFloatBuffer()
-                    while (f.remaining() >= channels) { sample(f.get()); f.position(f.position() + channels - 1) }
-                } else {
-                    val s = buffer.asShortBuffer()
-                    while (s.remaining() >= channels) { sample(s.get() / 32768f); s.position(s.position() + channels - 1) }
-                }
-                c.releaseOutputBuffer(o, false)
-                if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
             }
-            return estimate(envelope.toFloatArray(), Rate.toFloat())
-        } finally {
-            runCatching { codec?.stop() }
-            codec?.release()
-            extractor.release()
+            envelope.size < 30 * Rate
         }
+        return if (heard) estimate(envelope.toFloatArray(), Rate.toFloat()) else null
     }
 
     private const val Rate = 100

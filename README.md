@@ -6,7 +6,7 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 0.7.1** (early preview). This is the `main` branch, the stable version of PastaPlayer.
+**Current version: 0.8.0** (early preview). This is the `main` branch, the stable version of PastaPlayer.
 New features are tried out first in [PastaPlayer Experimental](https://github.com/rigatoni534/PastaPlayer-Redux/tree/experimental),
 on the `experimental` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
@@ -21,11 +21,13 @@ on the `experimental` branch. The website lives on the [`pages`](https://github.
 - **Playback** (Media3): plays in the background with notification, lock-screen and headphone controls;
   pauses when headphones are unplugged. Shuffle, repeat all / one, Play next and Add to queue. The
   notification (and Samsung's Now Bar) shows the app's icon and name and has shuffle and repeat buttons too.
-- **Supersynced Lyrics**: read from the song file (MP3, FLAC, Ogg, M4A), `.lrc` files in a lyrics folder you choose
-  (Android won't let music apps read them otherwise), or LRCLIB if you allow it. Words light up one by one, for about as
-  long as each takes to sing (or by the file's own word times); the other lines shrink, dim and blur with distance and
-  scroll on behind the player's controls. Breaks show slow music notes, and ♪ fills the end of the song. Tap a line to
-  jump to it. With the lyrics closed, the line being sung shows over the album cover. Plain lyrics scroll too.
+- **Carbonara-Sync** (synced lyrics): read from the song file (MP3, FLAC, Ogg, M4A), `.lrc` files in a lyrics folder you
+  choose (Android won't let music apps read them otherwise), or LRCLIB if you allow it. PastaPlayer then listens to the
+  song, on the phone, and finds where each word is really sung by its sounds, fixing lyrics that run early or late.
+  Words fill syllable by syllable, held notes swell letter by letter, and the glow is as strong as the singer. It knows
+  the chorus, backing vocals (in brackets) and duets (`v1:` / `v2:`). The other lines shrink, dim and blur with distance
+  and scroll on behind the player's controls; breaks show slow music notes, and ♪ fills the end of the song. Tap a line
+  to jump to it. With the lyrics closed, the line being sung shows over the album cover. Plain lyrics scroll too.
 - **Mini player and full player**: a mini player over the tabs (swipe to skip) that grows into the full player, by tap or
   drag. The background swirls from album to album in the covers' colors, songs slide and spring in, buttons stretch and
   push each other aside when held, and there's a squiggly seek bar (which can follow the song's tempo), a sleep timer
@@ -114,7 +116,7 @@ app/src/main/java/com/rigatoni534/pastaplayer/
   playback/         The playback service (Media3 ExoPlayer + MediaSession) and the app's controller for it
   player/           Mini player, full player, Up next, sleep timer, album-cover colours
   settings/         Settings storage (DataStore) and the Settings screen
-  lyrics/           Supersynced Lyrics: finding, parsing, word timing and showing them
+  lyrics/           Carbonara-Sync: finding and parsing lyrics, hearing the words in the song, and showing them
   stats/            Listening statistics (recorded on the phone) and their page
   integrations/     Better Together with Pastaboard
   extras/           Snowfall

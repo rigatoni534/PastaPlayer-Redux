@@ -1,16 +1,31 @@
 package com.rigatoni534.pastaplayer.lyrics
 
 /** When one word of a line is sung: characters [from] until [to] of the line's text. */
-data class WordTiming(val from: Int, val to: Int, val startMs: Long, val endMs: Long) {
+data class WordTiming(
+    val from: Int,
+    val to: Int,
+    val startMs: Long,
+    val endMs: Long,
+    /** When each of its syllables after the first starts, if that was heard. */
+    val beats: List<Long> = emptyList(),
+) {
     /** Held longer than its length explains: the singer is holding the note. */
     val held: Boolean get() = endMs - startMs > 650
 
-    fun progress(now: Long): Float =
-        if (endMs <= startMs) (if (now >= startMs) 1f else 0f) else ((now - startMs).toFloat() / (endMs - startMs)).coerceIn(0f, 1f)
+    fun progress(now: Long): Float {
+        if (endMs <= startMs) return if (now >= startMs) 1f else 0f
+        if (beats.isEmpty() || now <= startMs || now >= endMs) return ((now - startMs).toFloat() / (endMs - startMs)).coerceIn(0f, 1f)
+        // Syllable by syllable, each an equal part of the word.
+        var k = 0
+        while (k < beats.size && beats[k] <= now) k++
+        val a = if (k == 0) startMs else beats[k - 1]
+        val b = if (k == beats.size) endMs else beats[k]
+        return (k + (now - a).toFloat() / (b - a).coerceAtLeast(1)) / (beats.size + 1)
+    }
 }
 
 /**
- * Supersynced Lyrics' timing: works out when each word is sung.
+ * Carbonara-Sync's timing: works out when each word is sung.
  *
  * Most synced lyrics only say when a line starts. How long a word takes to sing follows its
  * syllables more than its letters, so each word gets a weight from both (with a breath after
@@ -19,10 +34,13 @@ data class WordTiming(val from: Int, val to: Int, val startMs: Long, val endMs: 
  * takes about as long as its words need at that pace, instead of stretching to the next line, so a
  * short line before a long gap finishes when the singer does.
  *
+ * When the song's been listened to, [heard] says where the words really are. Then every word goes where it's heard, notes are held for as long as the singer holds them,
+ * lines start when the singing does, and lyrics that run early or late all through are put right.
+ *
  * Lyrics that already time each word keep their times; only how long each word stays lit is worked
  * out, so the last word before a pause doesn't crawl.
  */
-class Supersync(val lines: List<LyricLine>, private val endOf: (Int) -> Long) {
+class CarbonaraSync(val lines: List<LyricLine>, val heard: Performance? = null, private val endOf: (Int) -> Long) {
     /** Milliseconds per unit of weight in this song. */
     val pace: Float = run {
         val rates = lines.indices.mapNotNull { i ->
@@ -39,6 +57,34 @@ class Supersync(val lines: List<LyricLine>, private val endOf: (Int) -> Long) {
     }
 
     private val timed = arrayOfNulls<List<WordTiming>>(lines.size)
+
+    /** Lines found by ear start when their first word does. */
+    private val starts = LongArray(lines.size) { lines[it].startMs }
+
+    init {
+        if (heard != null) place(heard)
+    }
+
+    /** When line [index] starts. */
+    fun startOf(index: Int): Long = starts[index]
+
+    private fun place(p: Performance) {
+        val at = lines.indices.filter { byEar(lines[it]) }
+        for ((n, i) in at.withIndex()) {
+            starts[i] = lines[i].startMs + p.shiftMs
+            val found = p.lines.getOrNull(n) ?: continue
+            val words = words(lines[i].text)
+            if (found.size != words.size) continue
+            timed[i] = words.mapIndexed { k, w -> WordTiming(w.from, w.to, found[k].startMs, found[k].endMs, found[k].beats) }
+            starts[i] = found.first().startMs
+        }
+        for (i in 1 until lines.size) if (lines[i].isBreak && at.isNotEmpty()) {
+            // The band plays on from when the last word's really over.
+            starts[i] = maxOf(lines[i].startMs + p.shiftMs, timed[i - 1]?.last()?.endMs ?: 0)
+        }
+        // Still in order, whatever happened.
+        for (i in 1 until starts.size) if (starts[i] <= starts[i - 1]) starts[i] = starts[i - 1] + 1
+    }
 
     fun words(index: Int): List<WordTiming> = timed[index] ?: work(index).also { timed[index] = it }
 
@@ -87,12 +133,31 @@ class Supersync(val lines: List<LyricLine>, private val endOf: (Int) -> Long) {
         return out.takeIf { it.isNotEmpty() }
     }
 
-    internal class Word(val from: Int, val to: Int, val sung: Float, val pause: Float) {
+    internal class Word(val from: Int, val to: Int, val sung: Float, val pause: Float, val syllables: Int) {
         val weight get() = sung + pause
     }
 
     companion object {
         const val DefaultPace = 210f
+
+        /** Whether the line's words can be found by ear: there are some, and they aren't timed already. */
+        internal fun byEar(line: LyricLine) = !line.isBreak && !line.isNote && line.words.isEmpty() && line.text.any { it.isLetterOrDigit() }
+
+        /** Finds [lines]' words in [voice]. Takes a while; [check] is called along the way, to stop it. */
+        fun listen(lines: List<LyricLine>, voice: VoiceMap, endOf: (Int) -> Long, check: () -> Unit = {}): Performance {
+            val at = lines.indices.filter { byEar(lines[it]) }
+            val shift = VoiceFit.shift(voice, at.map { lines[it].startMs })
+            val sought = at.map { i ->
+                val words = words(lines[i].text)
+                Sought(
+                    words.map { Sound.of(lines[i].text.substring(it.from, it.to), it.syllables) },
+                    BooleanArray(words.size) { words[it].pause > 0.1f },
+                    lines[i].startMs + shift,
+                    endOf(i) + shift + 150,
+                )
+            }
+            return Performance(VoiceFit(voice, sought, check).run(), shift, voice.levels())
+        }
 
         /** The words of a line with how long each takes to sing, relative to one another. */
         internal fun words(text: String): List<Word> {
@@ -118,7 +183,7 @@ class Supersync(val lines: List<LyricLine>, private val endOf: (Int) -> Long) {
                     '.', '!', '?', '…', '。', '！', '？', '-', '–', '—' -> 0.7f
                     else -> 0.06f
                 }
-                Word(r.first, r.last + 1, sung, if (n == spans.lastIndex) 0f else pause)
+                Word(r.first, r.last + 1, sung, if (n == spans.lastIndex) 0f else pause, syllables(w).coerceAtLeast(1))
             }
         }
 

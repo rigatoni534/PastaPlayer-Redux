@@ -495,13 +495,12 @@ private fun LyricsFolderRow(folder: String?, onPick: (String?) -> Unit) {
 }
 
 private fun LazyListScope.lyricsPage(settings: AppSettings, onChange: SettingsChange) {
+    item { SectionHeader("Carbonara-Sync") }
     item {
-        Text(
-            "Supersynced Lyrics work out when each word is sung from how long it takes to sing, and light it up for just that long.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp),
-        )
+        ToggleRow(GroupPosition.Single, true, R.drawable.ms_graphic_eq, "Listen for the words",
+            "PastaPlayer listens to each song to find where every word is really sung, holds notes as long as the singer does, and " +
+                "fixes lyrics that run early or late. It takes a few seconds, once per song, and stays on your phone. Off, it estimates from the words alone",
+            settings.lyricsListen) { v -> onChange { it.copy(lyricsListen = v) } }
     }
     item { SectionHeader("Finding lyrics") }
     item { LyricsFolderRow(settings.lyricsFolder) { f -> onChange { it.copy(lyricsFolder = f) } } }
@@ -519,7 +518,7 @@ private fun LazyListScope.lyricsPage(settings: AppSettings, onChange: SettingsCh
     }
     item {
         ToggleRow(GroupPosition.Middle, true, R.drawable.ms_light_mode, "Glow",
-            "In the lyrics, each word glows softly in the song's colour as it's sung", settings.lyricsGlow) { v -> onChange { it.copy(lyricsGlow = v) } }
+            "In the lyrics, words glow in the song's colour, as strongly as the singer sings them", settings.lyricsGlow) { v -> onChange { it.copy(lyricsGlow = v) } }
     }
     item {
         ToggleRow(GroupPosition.Middle, true, R.drawable.ms_album, "On the cover",

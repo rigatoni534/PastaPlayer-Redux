@@ -134,6 +134,8 @@ data class AppSettings(
     val lyricsFolder: String? = null,
     /** The line being sung shows over the cover while the lyrics are closed. */
     val lyricsOnCover: Boolean = true,
+    /** Carbonara-Sync listens to songs, on the phone, to find when each word is sung. */
+    val lyricsListen: Boolean = true,
     /** The seek bar's squiggle moves at the speed of the song's beat. */
     val squiggleBeat: Boolean = false,
     /** What separates several artists in a song's tag (see ArtistSeparator). */
@@ -208,6 +210,7 @@ object SettingsRepository {
     private val LYRICS_SIZE = floatPreferencesKey("lyrics_size")
     private val LYRICS_FOLDER = stringPreferencesKey("lyrics_folder")
     private val LYRICS_ON_COVER = booleanPreferencesKey("lyrics_on_cover")
+    private val LYRICS_LISTEN = booleanPreferencesKey("lyrics_listen")
     private val SQUIGGLE_BEAT = booleanPreferencesKey("squiggle_beat")
     private val ARTIST_SEPARATORS = stringPreferencesKey("artist_separators")
     private val COOL_NOW_PLAYING = booleanPreferencesKey("cool_now_playing")
@@ -253,6 +256,7 @@ object SettingsRepository {
             lyricsSize = p[LYRICS_SIZE] ?: d.lyricsSize,
             lyricsFolder = p[LYRICS_FOLDER]?.takeIf { it.isNotEmpty() },
             lyricsOnCover = p[LYRICS_ON_COVER] ?: d.lyricsOnCover,
+            lyricsListen = p[LYRICS_LISTEN] ?: d.lyricsListen,
             squiggleBeat = p[SQUIGGLE_BEAT] ?: d.squiggleBeat,
             artistSeparators = p[ARTIST_SEPARATORS] ?: d.artistSeparators,
             coolNowPlaying = p[COOL_NOW_PLAYING] ?: d.coolNowPlaying,
@@ -305,6 +309,7 @@ object SettingsRepository {
             p[LYRICS_SIZE] = new.lyricsSize
             if (new.lyricsFolder != null) p[LYRICS_FOLDER] = new.lyricsFolder else p.remove(LYRICS_FOLDER)
             p[LYRICS_ON_COVER] = new.lyricsOnCover
+            p[LYRICS_LISTEN] = new.lyricsListen
             p[SQUIGGLE_BEAT] = new.squiggleBeat
             p[ARTIST_SEPARATORS] = new.artistSeparators
             p[COOL_NOW_PLAYING] = new.coolNowPlaying

@@ -350,7 +350,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
             onOpenAlbum = ::openAlbum,
             coverColors = !settings.songColors,
             prefs = PlayerPrefs(
-                lyrics = LyricsPrefs(settings.lyricsOnline, settings.lyricsBlur, settings.lyricsGlow, settings.lyricsSize, settings.lyricsFolder, settings.lyricsOnCover),
+                lyrics = LyricsPrefs(settings.lyricsOnline, settings.lyricsBlur, settings.lyricsGlow, settings.lyricsSize, settings.lyricsFolder, settings.lyricsOnCover, settings.lyricsListen),
                 snow = if (snowing) PlayerSnowPrefs(settings.snowSpeed, snowAmount(settings.snowRate).coerceAtMost(2.2f), settings.snowPile) else null,
                 beat = settings.squiggleBeat,
             ),

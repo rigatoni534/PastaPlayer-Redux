@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.music
 
+import androidx.compose.ui.graphics.FilterQuality
 import com.rigatoni534.pastaplayer.ui.rememberSpin
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.graphicsLayer
@@ -82,6 +83,8 @@ fun AlbumArt(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(12.dp),
     iconSize: Dp = 24.dp,
+    /** The same cover at its best, shown over the quick one as soon as it's there. */
+    full: FullCover? = null,
 ) {
     // In glass mode a missing cover is a tinted lens instead of a flat square.
     val fill = if (glassActive() && !com.rigatoni534.pastaplayer.ui.GlassLook.style.faithful) {
@@ -101,6 +104,16 @@ fun AlbumArt(
                 model = uri,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        if (full != null) {
+            val context = LocalContext.current
+            AsyncImage(
+                model = remember(full) { full.request(context) },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.High,
                 modifier = Modifier.fillMaxSize(),
             )
         }

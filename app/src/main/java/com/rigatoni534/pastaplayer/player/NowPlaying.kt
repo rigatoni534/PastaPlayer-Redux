@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.player
 
+import com.rigatoni534.pastaplayer.music.FullCover
 import com.kyant.backdrop.highlight.Highlight
 import android.content.ContentUris
 import android.provider.MediaStore
@@ -181,6 +182,10 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
     val clearControls = glass != null && !GlassLook.style.faithful
 
     val loader = rememberLyrics(item, prefs.lyrics)
+    // The next song's cover too, so it's sharp from the start.
+    val context = LocalContext.current
+    val next = PlayerController.queue.let { q -> q.getOrNull(q.indexOfFirst { it.index == PlayerController.currentIndex } + 1)?.item }
+    LaunchedEffect(next?.mediaId) { next?.fullCover?.let { coil3.SingletonImageLoader.get(context).enqueue(it.request(context)) } }
     val stages = remember { StageHolder() }
     val stage = stages.of(item.mediaId)
     val lyricsOpen = LyricsMode.open
@@ -491,6 +496,7 @@ private fun CoverArt(
                 },
                 androidx.compose.ui.graphics.RectangleShape,
                 iconSize = 96.dp,
+                full = remember(it.mediaId) { it.fullCover },
             )
         }
         Box(
@@ -534,3 +540,5 @@ private fun SeekBar(item: MediaItem, beat: Boolean, onTimer: () -> Unit) {
         }
     }
 }
+
+private val MediaItem.fullCover: FullCover? get() = mediaId.toLongOrNull()?.let { FullCover(it, cover) }

@@ -15,7 +15,7 @@ fun Lyrics.withOutro(durationMs: Long): Lyrics {
     val last = lines.lastOrNull() ?: return this
     if (!synced || durationMs <= 0 || last.isNote) return this
     // The end of the last line: as the lyrics say, or as long as its words take to sing.
-    val timing = Supersync(lines) { i -> lines.getOrNull(i + 1)?.startMs ?: (lines[i].startMs + 12_000L) }
+    val timing = CarbonaraSync(lines) { i -> lines.getOrNull(i + 1)?.startMs ?: (lines[i].startMs + 12_000L) }
     val from = endMs?.takeIf { it > last.startMs } ?: (if (last.isBreak) last.startMs else timing.sungUntil(lines.lastIndex) + 600)
     val left = durationMs - from
     if (left < OutroFromMs) return this
