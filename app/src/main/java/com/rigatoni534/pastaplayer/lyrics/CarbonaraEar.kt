@@ -72,7 +72,7 @@ class Performance internal constructor(
 
     companion object {
         /** Goes up when songs should be listened to again. */
-        private const val Version = 2
+        private const val Version = 3
 
         fun fromBytes(b: ByteArray): Performance? = runCatching {
             DataInputStream(ByteArrayInputStream(b)).run {

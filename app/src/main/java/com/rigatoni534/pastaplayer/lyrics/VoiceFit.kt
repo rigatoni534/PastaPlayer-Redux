@@ -266,12 +266,14 @@ internal class VoiceFit(
             val sums = fit[u.sound.ordinal]
             val b = back[i]
             if (u.rest) {
-                // Skipped, or as long as it likes. Where the others rested, it's free.
+                // Skipped, or as long as it likes before and after the line. Within it, the longer the
+                // less likely: or an instrumental that sounds a bit like singing would pull the last word in.
+                val drag = if (u.cost > 0f) Drag else 0f
                 val cost = if (usually != null && usually[i] > 4f) u.cost * 0.15f else u.cost
                 var run = Float.NEGATIVE_INFINITY
                 var since = 0
                 for (t in 0..w) {
-                    if (t > 0) run += sums[from + t] - sums[from + t - 1]
+                    if (t > 0) run += sums[from + t] - sums[from + t - 1] - drag
                     if (before[t] > now[t]) {
                         now[t] = before[t]
                         b[t] = 0
@@ -388,6 +390,9 @@ internal class VoiceFit(
         /** What a rest between words costs, where one's to be expected and where it isn't. */
         private const val Pause = 0.66f
         private const val Gap = 9.7f
+
+        /** What every frame of a rest between words costs. */
+        private const val Drag = 0.05f
 
         /** What it's worth for a word, or a syllable, to start where a start is heard. */
         private const val First = 0.28f

@@ -2,26 +2,13 @@
 
 package com.rigatoni534.pastaplayer.settings
 
-import com.rigatoni534.pastaplayer.integrations.KeyboardPreview
-import com.rigatoni534.pastaplayer.integrations.TogetherHero
-import com.rigatoni534.pastaplayer.integrations.TogetherPerks
-import com.rigatoni534.pastaplayer.music.ArtistNames
-import com.rigatoni534.pastaplayer.music.ArtistSeparator
-import com.rigatoni534.pastaplayer.ui.screenSlide
+import android.app.Activity
 import android.net.Uri
-import com.rigatoni534.pastaplayer.ui.glass.TextButton
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
-import com.rigatoni534.pastaplayer.lyrics.CarbonaraEar
-import com.rigatoni534.pastaplayer.lyrics.LyricsFolder
-import kotlinx.coroutines.launch
-import com.rigatoni534.pastaplayer.integrations.CoolIntegrations
-import com.rigatoni534.pastaplayer.integrations.PastaboardDetails
-import com.rigatoni534.pastaplayer.integrations.PastaboardStatus
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -37,10 +24,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ToggleButtonDefaults
-import com.rigatoni534.pastaplayer.settings.SongBackground
-import com.rigatoni534.pastaplayer.ui.glass.ToggleButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -61,19 +44,24 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,9 +75,21 @@ import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import com.rigatoni534.pastaplayer.R
+import com.rigatoni534.pastaplayer.extras.PastaSongs
 import com.rigatoni534.pastaplayer.extras.SnowBus
 import com.rigatoni534.pastaplayer.extras.SuperstormFrom
 import com.rigatoni534.pastaplayer.extras.snowSeason
+import com.rigatoni534.pastaplayer.integrations.CoolIntegrations
+import com.rigatoni534.pastaplayer.integrations.KeyboardPreview
+import com.rigatoni534.pastaplayer.integrations.PastaboardDetails
+import com.rigatoni534.pastaplayer.integrations.PastaboardStatus
+import com.rigatoni534.pastaplayer.integrations.TogetherHero
+import com.rigatoni534.pastaplayer.integrations.TogetherPerks
+import com.rigatoni534.pastaplayer.lyrics.CarbonaraEar
+import com.rigatoni534.pastaplayer.lyrics.LyricsFolder
+import com.rigatoni534.pastaplayer.music.ArtistNames
+import com.rigatoni534.pastaplayer.music.ArtistSeparator
+import com.rigatoni534.pastaplayer.settings.SongBackground
 import com.rigatoni534.pastaplayer.ui.LocalBottomBarSpace
 import com.rigatoni534.pastaplayer.ui.MorphShape
 import com.rigatoni534.pastaplayer.ui.PredictiveBackHost
@@ -101,6 +101,10 @@ import com.rigatoni534.pastaplayer.ui.glass.IconButton
 import com.rigatoni534.pastaplayer.ui.glass.LargeFlexibleTopAppBar
 import com.rigatoni534.pastaplayer.ui.glass.Slider
 import com.rigatoni534.pastaplayer.ui.glass.Surface
+import com.rigatoni534.pastaplayer.ui.glass.TextButton
+import com.rigatoni534.pastaplayer.ui.glass.ToggleButton
+import com.rigatoni534.pastaplayer.ui.screenSlide
+import kotlinx.coroutines.launch
 
 typealias SettingsChange = ((AppSettings) -> AppSettings) -> Unit
 
@@ -114,7 +118,7 @@ private enum class SettingsPage(
     Glass("Liquid glass", "Glass bars, cards and popups, and where they show", R.drawable.ms_water_drop),
     Expressive("Expressive", "Faithful, Ultra and Smart Expressive", R.drawable.ms_auto_awesome),
     Lyrics("Lyrics", "Synced lyrics, their effects, and finding them online", R.drawable.ms_lyrics),
-    Player("Player", "The seek bar, and how artists are written", R.drawable.ms_graphic_eq),
+    Player("Player", "The seek bar, how artists are written, and a few songs", R.drawable.ms_graphic_eq),
     // Keeps its old name in code: Better Together used to be called Cool Integrations.
     Cool("Better Together", "PastaPlayer and Pastaboard, the keyboard, as a pair", R.drawable.ms_interests),
 }
@@ -604,6 +608,58 @@ private fun LazyListScope.playerPage(settings: AppSettings, onChange: SettingsCh
             if (settings.artistSeparators.any { it != ';' }) {
                 SettingSubtitle("Slashes, commas and bars are in some artists' own names too, so a few might get split by mistake.")
             }
+        }
+    }
+    item { SectionHeader("Something to play") }
+    item { PastaSongsRow() }
+}
+
+/** Adds the songs from PastaPlayer's screenshots to the phone's music, or takes them out again. */
+@Composable
+private fun PastaSongsRow() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val here = PastaSongs.here
+    val progress = PastaSongs.progress
+    LaunchedEffect(Unit) { PastaSongs.check(context) }
+    // Android may ask before deleting; once that's allowed, look again if everything's gone.
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) scope.launch { PastaSongs.remove(context) }
+        else scope.launch { PastaSongs.check(context) }
+    }
+    val on = progress != null || (here ?: 0) > 0
+    val some = progress == null && here != null && here in 1 until PastaSongs.count
+    fun change(v: Boolean) {
+        if (v) PastaSongs.add(context)
+        else scope.launch { PastaSongs.remove(context)?.let { ask.launch(IntentSenderRequest.Builder(it).build()) } }
+    }
+    Group(position = GroupPosition.Single, onClick = if (here != null) ({ change(!on) }) else null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                SettingTitle(R.drawable.ms_music_note, "The Pasta Collection")
+                SettingSubtitle(
+                    when {
+                        progress != null -> "Getting song ${PastaSongs.current.coerceAtLeast(1)} of ${PastaSongs.count}"
+                        PastaSongs.problem != null -> PastaSongs.problem!!
+                        some -> "$here of ${PastaSongs.count} songs are on your phone"
+                        on -> "${PastaSongs.count} songs, in Music/PastaPlayer. Turn off to delete them from your phone"
+                        else -> "The songs from PastaPlayer's screenshots, made for real: ${PastaSongs.count} originals with covers, " +
+                            "seven of them with synced lyrics. Downloads ${PastaSongs.megabytes}\u00A0MB to your Music folder"
+                    },
+                )
+            }
+            if (some) {
+                Spacer(Modifier.width(8.dp))
+                TextButton(onClick = { change(true) }) { Text("Get the rest") }
+            }
+            Spacer(Modifier.width(12.dp))
+            ExpressiveSwitch(on, ::change, here != null)
+        }
+        if (progress != null) {
+            LinearWavyProgressIndicator(
+                progress = { PastaSongs.progress ?: 1f },
+                modifier = Modifier.fillMaxWidth().padding(start = 34.dp, top = 12.dp),
+            )
         }
     }
 }
