@@ -60,6 +60,7 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+        player.playInOrder()
         // Tapping the notification or the Now Bar opens the full player.
         val open = PendingIntent.getActivity(
             this, 0,

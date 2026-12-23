@@ -34,8 +34,13 @@ data class WordTiming(
  * takes about as long as its words need at that pace, instead of stretching to the next line, so a
  * short line before a long gap finishes when the singer does.
  *
- * When the song's been listened to, [heard] says where the words really are. Then every word goes where it's heard, notes are held for as long as the singer holds them,
- * lines start when the singing does, and lyrics that run early or late all through are put right.
+ * When the song's been listened to, [heard] says where the words really are. Then every word goes
+ * where it's heard, notes are held for as long as the singer holds them, lines start when the singing
+ * does, and lyrics that run early or late all through are put right.
+ *
+ * Backing vocals (in brackets) are timed on their own, over the top of the singer if that's where
+ * they are: [words] are the singer's, by their place in [Vocals.lead], and [backing] the others', by
+ * their place in [Vocals.backing].
  *
  * Lyrics that already time each word keep their times; only how long each word stays lit is worked
  * out, so the last word before a pause doesn't crawl.
@@ -56,7 +61,10 @@ class CarbonaraSync(val lines: List<LyricLine>, val heard: Performance? = null, 
         (if (rates.isEmpty()) DefaultPace else rates[(rates.size * 0.4f).toInt()]).coerceIn(90f, 420f)
     }
 
+    val vocals: List<Vocals> = lines.map { Vocals(it.text) }
+
     private val timed = arrayOfNulls<List<WordTiming>>(lines.size)
+    private val behind = arrayOfNulls<List<WordTiming>>(lines.size)
 
     /** Lines found by ear start when their first word does. */
     private val starts = LongArray(lines.size) { lines[it].startMs }
@@ -72,24 +80,52 @@ class CarbonaraSync(val lines: List<LyricLine>, val heard: Performance? = null, 
         val at = lines.indices.filter { byEar(lines[it]) }
         for ((n, i) in at.withIndex()) {
             starts[i] = lines[i].startMs + p.shiftMs
-            val found = p.lines.getOrNull(n) ?: continue
-            val words = words(lines[i].text)
-            if (found.size != words.size) continue
-            timed[i] = words.mapIndexed { k, w -> WordTiming(w.from, w.to, found[k].startMs, found[k].endMs, found[k].beats) }
-            starts[i] = found.first().startMs
+            fun timings(text: String, found: List<Heard>?): List<WordTiming>? {
+                val words = words(text)
+                if (found == null || found.size != words.size) return null
+                return words.mapIndexed { k, w -> WordTiming(w.from, w.to, found[k].startMs, found[k].endMs, found[k].beats) }
+            }
+            val v = vocals[i]
+            // A line that's all backing is just a line.
+            val lead = timings(v.lead.ifEmpty { v.backing }, p.lines.getOrNull(n)) ?: continue
+            timed[i] = if (v.lead.isEmpty()) emptyList() else lead
+            behind[i] = if (v.lead.isEmpty()) lead else timings(v.backing, p.backing.getOrNull(n)) ?: guess(i).second.map { it.copy(startMs = it.startMs + p.shiftMs, endMs = it.endMs + p.shiftMs) }
+            // Backing vocals only start a line that's written that way.
+            val opens = behind[i]!!.firstOrNull()?.startMs.takeIf { v.after.firstOrNull() == 0 }
+            starts[i] = minOf(lead.first().startMs, opens ?: Long.MAX_VALUE)
         }
         for (i in 1 until lines.size) if (lines[i].isBreak && at.isNotEmpty()) {
             // The band plays on from when the last word's really over.
-            starts[i] = maxOf(lines[i].startMs + p.shiftMs, timed[i - 1]?.last()?.endMs ?: 0)
+            starts[i] = maxOf(lines[i].startMs + p.shiftMs, timed[i - 1]?.lastOrNull()?.endMs ?: 0)
         }
         // Still in order, whatever happened.
         for (i in 1 until starts.size) if (starts[i] <= starts[i - 1]) starts[i] = starts[i - 1] + 1
     }
 
-    fun words(index: Int): List<WordTiming> = timed[index] ?: work(index).also { timed[index] = it }
+    /** The singer's words in line [index]. */
+    fun words(index: Int): List<WordTiming> = timed[index] ?: guess(index).also { both(index, it) }.first
+
+    /** The backing vocals' words in line [index]. */
+    fun backing(index: Int): List<WordTiming> = behind[index] ?: guess(index).also { both(index, it) }.second
+
+    private fun both(index: Int, found: Pair<List<WordTiming>, List<WordTiming>>) {
+        if (timed[index] == null) timed[index] = found.first
+        if (behind[index] == null) behind[index] = found.second
+    }
 
     /** When the last word of line [index] is done. */
-    fun sungUntil(index: Int): Long = words(index).lastOrNull()?.endMs ?: endOf(index)
+    fun sungUntil(index: Int): Long = maxOf(words(index).lastOrNull()?.endMs ?: 0, backing(index).lastOrNull()?.endMs ?: 0).takeIf { it > 0 } ?: endOf(index)
+
+    /** The words' times as far as the lyrics tell, the singer's and the backing vocals'. */
+    private fun guess(index: Int): Pair<List<WordTiming>, List<WordTiming>> {
+        val lead = ArrayList<WordTiming>()
+        val back = ArrayList<WordTiming>()
+        for (w in work(index)) {
+            val (at, isBack) = vocals[index].find(w.from, w.to) ?: continue
+            (if (isBack) back else lead) += w.copy(from = at.first, to = at.last + 1)
+        }
+        return lead to back
+    }
 
     private fun work(index: Int): List<WordTiming> {
         val line = lines[index]
@@ -141,22 +177,50 @@ class CarbonaraSync(val lines: List<LyricLine>, val heard: Performance? = null, 
         const val DefaultPace = 210f
 
         /** Whether the line's words can be found by ear: there are some, and they aren't timed already. */
-        internal fun byEar(line: LyricLine) = !line.isBreak && !line.isNote && line.words.isEmpty() && line.text.any { it.isLetterOrDigit() }
+        internal fun byEar(line: LyricLine) = !line.isBreak && !line.isNote && line.words.isEmpty() && Vocals(line.text).run { words(lead.ifEmpty { backing }) }.isNotEmpty() && line.text.any { it.isLetterOrDigit() }
 
-        /** Finds [lines]' words in [voice]. Takes a while; [check] is called along the way, to stop it. */
-        fun listen(lines: List<LyricLine>, voice: VoiceMap, endOf: (Int) -> Long, check: () -> Unit = {}): Performance {
-            val at = lines.indices.filter { byEar(lines[it]) }
-            val shift = VoiceFit.shift(voice, at.map { lines[it].startMs })
-            val sought = at.map { i ->
-                val words = words(lines[i].text)
+        /** Finds [lines]' words in [song], as it [expects][expect] them to sound. Takes a while; [check] is called along the way, to stop it. */
+        internal fun listen(lines: List<LyricLine>, song: Hearing, endOf: (Int) -> Long, expect: Expectation? = null, knew: Int = 0, check: () -> Unit = {}): Performance {
+            val plain = lines.indices.filter { byEar(lines[it]) }
+            // Lines that come with word times don't need finding, but there's a lot to learn from them.
+            val stamped = lines.indices.filter { !lines[it].isBreak && lines[it].words.isNotEmpty() && '(' !in lines[it].text }.takeIf { it.size >= 5 }.orEmpty()
+            val at = (plain + stamped).sorted()
+            val shift = VoiceFit.shift(song.voice, plain.map { lines[it].startMs })
+            fun sounds(text: String, words: List<Word>) = words.map { Sound.of(text.substring(it.from, it.to), it.syllables) }
+            val behind = ArrayList<Behind>()
+            val numbers = HashMap<String, Int>()
+            val sought = at.mapIndexed { n, i ->
+                val line = lines[i]
+                if (line.words.isNotEmpty()) {
+                    val said = line.words.filter { w -> w.text.any { it.isLetterOrDigit() } }
+                    return@mapIndexed Sought(
+                        said.map { Sound.of(it.text, syllables(it.text)) }, BooleanArray(said.size) { true }, line.startMs, endOf(i) + 100, stamps = said.map { it.startMs },
+                    )
+                }
+                val v = Vocals(line.text)
+                val text = v.lead.ifEmpty { v.backing }
+                val words = words(text)
+                if (v.lead.isNotEmpty()) for ((g, group) in v.groups.withIndex()) {
+                    val part = v.backing.substring(group)
+                    behind += Behind(n, words.count { it.to <= v.after[g] }, sounds(part, words(part)))
+                }
                 Sought(
-                    words.map { Sound.of(lines[i].text.substring(it.from, it.to), it.syllables) },
+                    sounds(text, words),
                     BooleanArray(words.size) { words[it].pause > 0.1f },
-                    lines[i].startMs + shift,
+                    line.startMs + shift,
                     endOf(i) + shift + 150,
+                    same = numbers.getOrPut(text.lowercase().filter { it.isLetterOrDigit() }) { numbers.size },
                 )
             }
-            return Performance(VoiceFit(voice, sought, check).run(), shift, voice.levels())
+            val fit = VoiceFit(song, sought, behind, expect, check)
+            val (lead, back) = fit.run()
+            val own = at.indices.filter { lines[at[it]].words.isEmpty() }
+            return Performance(
+                own.map { lead[it] }, shift, song.voice.levels(),
+                own.map { n -> behind.indices.filter { behind[it].line == n }.map { back[it] }.let { g -> if (g.any { it == null }) null else g.flatMap { it!! } } },
+                fit.lesson,
+                knew,
+            )
         }
 
         /** The words of a line with how long each takes to sing, relative to one another. */
@@ -198,6 +262,7 @@ class CarbonaraSync(val lines: List<LyricLine>, val heard: Performance? = null, 
             if (w.isEmpty()) return 0
             if (w.any(::isIdeograph)) return w.length
             if (w.all { it.isDigit() }) return w.length
+            Sound.sung(w)?.let { return it }
             var n = 0
             var inVowel = false
             for (c in w) {

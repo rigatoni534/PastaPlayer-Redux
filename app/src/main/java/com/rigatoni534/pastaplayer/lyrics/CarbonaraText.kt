@@ -1,16 +1,14 @@
 package com.rigatoni534.pastaplayer.lyrics
 
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.em
 import kotlin.math.cos
 import kotlin.math.exp
 import android.os.Build
@@ -69,12 +67,6 @@ private fun boxes(l: TextLayoutResult, words: List<WordTiming>): List<WordBox> {
     }
 }
 
-/** Words in brackets are backing vocals: a bit smaller than the singer's own. */
-private fun withBacking(text: String): AnnotatedString = buildAnnotatedString {
-    append(text)
-    for (m in Regex("""\([^)]*\)""").findAll(text)) addStyle(SpanStyle(fontSize = 0.78.em, fontWeight = FontWeight.SemiBold), m.range.first, m.range.last + 1)
-}
-
 /** The light that follows the words, which moves on smoothly from one to the next. */
 private class Aura {
     var x = Float.NaN
@@ -105,6 +97,10 @@ private class Aura {
  * the word being sung, and as an aura behind the line that moves with the singer, all as strong as
  * the singer is loud ([power], 0..1). [lit] (0..1) is how much the line is "the one being sung": at
  * 0 it's plain text.
+ *
+ * [textLayer] fades or blurs the words, but not the glow: a layer like that is only as big as the
+ * line, and would cut the light off at its edges. For the same reason nothing around the line should
+ * be such a layer. [padding] is room for the words to move in.
  */
 @Composable
 fun CarbonaraLine(
@@ -119,10 +115,11 @@ fun CarbonaraLine(
     maxLines: Int = Int.MAX_VALUE,
     textAlign: TextAlign? = null,
     power: () -> Float = { 0.6f },
+    textLayer: (GraphicsLayerScope.() -> Unit)? = null,
+    padding: PaddingValues = PaddingValues(),
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val placed = remember(layout, words) { layout?.let { boxes(it, words) }.orEmpty() }
-    val shown = remember(text) { withBacking(text) }
     // The glow blurs copies of the words themselves, so it needs layers of its own (Android 12+).
     // They aren't there at all for lines that aren't being sung.
     val glowing by remember { derivedStateOf { lit() > 0.01f } }
@@ -130,14 +127,15 @@ fun CarbonaraLine(
         if (glow != null && glowing) {
             val aura = remember { Aura() }
             Box(
-                Modifier.matchParentSize().drawBehind {
+                Modifier.matchParentSize().padding(padding).drawBehind {
                     val t = now()
                     val b = placed.lastOrNull { it.word.startMs <= t } ?: placed.firstOrNull() ?: return@drawBehind
                     val p = b.word.progress(t)
                     val singing = t < b.word.endMs + 120
                     aura.follow(
                         b.rect.left + b.rect.width * (if (b.rtl) 1f - p else p), b.rect.center.y,
-                        if (singing) 0.35f + 0.65f * power() else 0.12f,
+                        // Dark until its first word is about to be sung.
+                        if (t < placed.first().word.startMs - 150) 0f else if (singing) 0.35f + 0.65f * power() else 0.12f,
                     )
                     val s = aura.power * lit().coerceIn(0f, 1f)
                     val r = (120 + 50 * aura.power).dp.toPx()
@@ -152,7 +150,7 @@ fun CarbonaraLine(
                 },
             )
             if (CanBlur) {
-                Glow(24.dp, { lit() }) {
+                Glow(24.dp, padding, { lit() }) {
                     val l = layout ?: return@Glow
                     val t = now()
                     val loud = power()
@@ -164,7 +162,7 @@ fun CarbonaraLine(
                         if (p > 0f && s > 0.01f) sweep(l, b, p, glow.copy(alpha = s), glow.copy(alpha = 0f), rise(b, p, t))
                     }
                 }
-                Glow(8.dp, { lit() }) {
+                Glow(8.dp, padding, { lit() }) {
                     val l = layout ?: return@Glow
                     val t = now()
                     val loud = power()
@@ -180,14 +178,17 @@ fun CarbonaraLine(
             }
         }
         Text(
-            shown,
+            text,
             style = style,
             color = color,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
             textAlign = textAlign,
             onTextLayout = { layout = it },
-            modifier = (if (textAlign == TextAlign.End) Modifier.fillMaxWidth() else Modifier).drawWithContent {
+            modifier = (if (textAlign == TextAlign.End) Modifier.fillMaxWidth() else Modifier)
+                .then(if (textLayer != null) Modifier.graphicsLayer(textLayer) else Modifier)
+                .padding(padding)
+                .drawWithContent {
                 val on = lit().coerceIn(0f, 1f)
                 val l = layout
                 if (on <= 0.01f || l == null || placed.isEmpty()) {
@@ -208,7 +209,7 @@ fun CarbonaraLine(
 
 /** A layer of light: whatever's drawn in it, blurred by [radius]. */
 @Composable
-private fun BoxScope.Glow(radius: Dp, strength: () -> Float, draw: DrawScope.() -> Unit) = Box(
+private fun BoxScope.Glow(radius: Dp, padding: PaddingValues, strength: () -> Float, draw: DrawScope.() -> Unit) = Box(
     Modifier
         .matchParentSize()
         .graphicsLayer {
@@ -216,6 +217,7 @@ private fun BoxScope.Glow(radius: Dp, strength: () -> Float, draw: DrawScope.() 
             renderEffect = BlurEffect(r, r, TileMode.Decal)
             alpha = strength().coerceIn(0f, 1f)
         }
+        .padding(padding)
         .drawBehind(draw),
 )
 

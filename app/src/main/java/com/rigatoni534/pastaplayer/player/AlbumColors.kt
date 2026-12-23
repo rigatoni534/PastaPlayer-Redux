@@ -2,6 +2,7 @@ package com.rigatoni534.pastaplayer.player
 
 import android.content.Context
 import android.net.Uri
+import android.util.LruCache
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -21,10 +22,12 @@ import coil3.toBitmap
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
-import com.materialkolor.ktx.animateColorScheme
 import com.materialkolor.ktx.themeColorOrNull
 import com.rigatoni534.pastaplayer.ui.LocalGlassBase
 import com.rigatoni534.pastaplayer.ui.LocalSolidSurface
+import com.rigatoni534.pastaplayer.ui.coverColors
+import com.rigatoni534.pastaplayer.ui.theme.afterSongChange
+import com.rigatoni534.pastaplayer.ui.theme.blendInto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
@@ -56,6 +59,14 @@ fun rememberCoverSeed(cover: Uri?): Color? {
     return seed
 }
 
+/** Finds [cover]'s colours ahead of time, so they're there when its song comes on. */
+suspend fun prepareCoverColors(context: Context, cover: Uri) {
+    runCatching {
+        CoverColors.of(context, cover)
+        coverColors(context, cover)
+    }
+}
+
 /**
  * The app's colours, re-made from the main colour of [cover] (as Material You does from a
  * wallpaper), so the player matches the album. Light or dark, pure black and liquid glass stay
@@ -64,6 +75,8 @@ fun rememberCoverSeed(cover: Uri?): Color? {
 @Composable
 fun rememberCoverScheme(cover: Uri?): ColorScheme {
     val base = MaterialTheme.colorScheme
+    // The theme already follows the song (or shouldn't).
+    if (cover == null) return base
     val glassBase = LocalGlassBase.current
     val glass = glassBase != Color.Transparent
     // The real surface colour (the theme's own may be see-through over a song backdrop).
@@ -71,15 +84,12 @@ fun rememberCoverScheme(cover: Uri?): ColorScheme {
     val see = base.surface == Color.Transparent
     val dark = floor.luminance() < 0.5f
     val amoled = floor == Color.Black
-    val seed = rememberCoverSeed(cover)
-    val scheme = remember(seed, dark, amoled, glass, see, base) {
-        val s = seed ?: return@remember base
-        val made = dynamicColorScheme(
-            seedColor = s,
-            isDark = dark,
-            style = PaletteStyle.Content,
-            specVersion = ColorSpec.SpecVersion.SPEC_2025,
-        )
+    val seed = afterSongChange(rememberCoverSeed(cover))
+    // Working out a whole scheme takes a few milliseconds, so not in the middle of a frame.
+    val fresh by produceState(SongSchemes.known(seed, dark), seed, dark) { value = seed?.let { SongSchemes.of(it, dark) } }
+    val made = fresh
+    val scheme = remember(made, amoled, glass, see, base) {
+        if (made == null) return@remember base
         when {
             // Glass shows the wallpaper through see-through surfaces; keep them clear.
             glass || see -> made.copy(surface = Color.Transparent, background = Color.Transparent)
@@ -92,5 +102,16 @@ fun rememberCoverScheme(cover: Uri?): ColorScheme {
             else -> made
         }
     }
-    return animateColorScheme(scheme)
+    return blendInto(scheme)
+}
+
+/** Colour schemes made for songs, light and dark. */
+private object SongSchemes {
+    private val cache = LruCache<Pair<Color, Boolean>, ColorScheme>(24)
+
+    fun known(seed: Color?, dark: Boolean): ColorScheme? = seed?.let { cache.get(it to dark) }
+
+    suspend fun of(seed: Color, dark: Boolean): ColorScheme = known(seed, dark) ?: withContext(Dispatchers.Default) {
+        dynamicColorScheme(seedColor = seed, isDark = dark, style = PaletteStyle.Content, specVersion = ColorSpec.SpecVersion.SPEC_2025)
+    }.also { cache.put(seed to dark, it) }
 }

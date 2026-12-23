@@ -64,16 +64,19 @@ class CarbonaraSyncTest {
     @Test fun spellsOutSounds() {
         fun of(w: String) = Sound.of(w, CarbonaraSync.syllables(w)).map { it.sound.name }
         assertEquals(listOf("Hiss", "I"), of("see"))
-        assertEquals(listOf("Hum", "U", "Hum"), of("moon"))
+        assertEquals(listOf("Nasal", "U", "Nasal"), of("moon"))
         // The e of "time" isn't sung, and its i is two sounds.
-        assertEquals(listOf("Stop", "A", "I", "Hum"), of("time"))
-        for (w in listOf("imagination", "carbonara", "everybody", "holding", "water", "beautiful"))
+        assertEquals(listOf("Stop", "A", "I", "Nasal"), of("time"))
+        // Not said how it's spelled.
+        assertEquals(listOf("Air", "Glide", "U"), of("through"))
+        for (w in listOf("imagination", "carbonara", "everybody", "holding", "water", "beautiful", "every", "forever", "because", "gonna", "something", "together"))
             assertEquals(CarbonaraSync.syllables(w), Sound.of(w, CarbonaraSync.syllables(w)).count { it.syllable }, w)
+        assertEquals(listOf(2, 4, 2, 3), listOf("every", "everybody", "something", "together").map(CarbonaraSync::syllables))
         assertEquals(2, Sound.of("愛し", 2).count { it.syllable })
     }
 
     /** A made-up singer: hisses for S, a dark hum for "oo" and a bright one for "ee", over a kick drum. */
-    private fun sing(words: List<Triple<String, Long, Long>>, seconds: Int): VoiceMap {
+    private fun sing(words: List<Triple<String, Long, Long>>, seconds: Int): Hearing {
         val rate = 22_050
         val rnd = java.util.Random(1)
         val x = FloatArray(seconds * rate)
@@ -140,5 +143,53 @@ class CarbonaraSyncTest {
         val song = listOf("Verse one is here", "And goes on", "This is the big chorus", "Everybody sing along (hey)", "Verse two is new", "Oh", "This is the big chorus", "Everybody sing along")
         val c = chorus(song.mapIndexed { i, t -> LyricLine(i * 1000L, t) })
         assertEquals(listOf(2, 3, 6, 7), c.indices.filter { c[it] })
+    }
+
+    @Test fun takesBackingVocalsApart() {
+        val v = Vocals("Hold me now (hold me), forever (oh yeah)")
+        assertEquals("Hold me now, forever", v.lead.replace(" ,", ","))
+        assertEquals("hold me oh yeah", v.backing)
+        assertEquals(listOf("hold me", "oh yeah"), v.groups.map { v.backing.substring(it) })
+        assertEquals("(ooh) Wait", "(ooh) Wait".also { assertEquals(listOf(0), Vocals(it).after) })
+        assertEquals("ooh" to "", Vocals("(ooh").run { backing to lead })
+        assertEquals("Smile :)", Vocals("Smile :)").lead)
+        assertEquals("" to "", Vocals("()").run { backing to lead })
+        // Each keeps to its own words, however they're timed.
+        val l = parse("[00:01.00]Hold me now (hold me)\n[00:05.00]<00:05.00>Stay <00:06.00>here <00:07.00>(stay)\n[00:09.00](Ooh)")
+        val s = CarbonaraSync(l.lines) { l.endOf(it, 12_000) }
+        fun lead(i: Int) = s.words(i).map { s.vocals[i].lead.substring(it.from, it.to) }
+        fun back(i: Int) = s.backing(i).map { s.vocals[i].backing.substring(it.from, it.to) }
+        assertEquals(listOf("Hold", "me", "now"), lead(0))
+        assertEquals(listOf("hold", "me"), back(0))
+        assertEquals(listOf("Stay", "here"), lead(1))
+        assertEquals(listOf("stay") to 7_000L, back(1) to s.backing(1)[0].startMs)
+        assertEquals(listOf<String>() to listOf("Ooh"), lead(2) to back(2))
+    }
+
+    @Test fun findsBackingVocalsByEar() {
+        // The backing "sue" comes in a good while after the line's own words, further on than they'd suggest.
+        val lines = (0 until 8).map { 2_000L + it * 4_000L }
+        val sung = lines.flatMap { t -> listOf(Triple("see", t, t + 400), Triple("see", t + 420, t + 800), Triple("sue", t + 1_900, t + 2_500)) }
+        val l = parse(lines.joinToString("\n") { "[00:%02d.000]see see (sue)".format(it / 1000) })
+        val s = CarbonaraSync(l.lines, CarbonaraSync.listen(l.lines, sing(sung, 36), { l.endOf(it, 36_000) })) { l.endOf(it, 36_000) }
+        val off = lines.indices.map { kotlin.math.abs(s.backing(it).single().startMs - lines[it] - 1_900) }.sorted()
+        assertTrue(off[4] <= 80, "off by $off")
+        // The singer's own words are theirs, wherever the backing is.
+        assertTrue(lines.indices.all { i -> s.words(i).size == 2 && kotlin.math.abs(s.words(i)[0].startMs - lines[i]) <= 80 }, "lead")
+    }
+
+    @Test fun learnsFromSongs() {
+        val words = (0 until 40).map { Triple(if (it % 3 == 0) "sue" else "see", 1_000L + it * 700L, 1_000L + it * 700L + 500) }
+        val l = parse(words.chunked(4).joinToString("\n") { w -> "[00:%02d.%03d]%s".format(w[0].second / 1000, w[0].second % 1000, w.joinToString(" ") { it.first }) })
+        val lesson = CarbonaraSync.listen(l.lines, sing(words, 32), { l.endOf(it, 32_000) }).lesson!!
+        val net = SoundNet()
+        val before = net.agrees(lesson.voice, lesson.labels)
+        repeat(3) { net.learn(lesson.voice, lesson.labels, it) }
+        assertTrue(net.agrees(lesson.voice, lesson.labels) > before + 0.5f)
+        // A song without an A in it isn't much of a lesson.
+        assertEquals(false, Experience().learn("song", lesson))
+        val x = Experience()
+        assertEquals(x.expect().vowel, Experience.fromBytes(x.toBytes())!!.expect().vowel)
+        assertEquals(null, Experience.fromBytes(byteArrayOf(0, 0)))
     }
 }

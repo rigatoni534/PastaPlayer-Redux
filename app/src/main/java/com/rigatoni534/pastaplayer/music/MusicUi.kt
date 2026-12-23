@@ -86,8 +86,10 @@ fun AlbumArt(
     /** The same cover at its best, shown over the quick one as soon as it's there. */
     full: FullCover? = null,
 ) {
-    // In glass mode a missing cover is a tinted lens instead of a flat square.
-    val fill = if (glassActive() && !com.rigatoni534.pastaplayer.ui.GlassLook.style.faithful) {
+    // In glass mode a missing cover is a tinted lens instead of a flat square. Not while there's a cover
+    // over it, though: bending what's behind takes work, and nobody would see it.
+    var missing by remember(uri) { mutableStateOf(uri == null) }
+    val fill = if (missing && glassActive() && !com.rigatoni534.pastaplayer.ui.GlassLook.style.faithful) {
         Modifier.glassFill(shape, MaterialTheme.colorScheme.secondaryContainer, 0.6f, refraction = 10.dp).clip(shape)
     } else {
         Modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer)
@@ -104,6 +106,7 @@ fun AlbumArt(
                 model = uri,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onError = { missing = true },
                 modifier = Modifier.fillMaxSize(),
             )
         }

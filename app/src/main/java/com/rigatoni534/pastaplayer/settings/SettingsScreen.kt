@@ -12,7 +12,11 @@ import android.net.Uri
 import com.rigatoni534.pastaplayer.ui.glass.TextButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import com.rigatoni534.pastaplayer.lyrics.CarbonaraEar
 import com.rigatoni534.pastaplayer.lyrics.LyricsFolder
+import kotlinx.coroutines.launch
 import com.rigatoni534.pastaplayer.integrations.CoolIntegrations
 import com.rigatoni534.pastaplayer.integrations.PastaboardDetails
 import com.rigatoni534.pastaplayer.integrations.PastaboardStatus
@@ -459,6 +463,37 @@ private fun LazyListScope.expressivePage(settings: AppSettings, onChange: Settin
     }
 }
 
+/** How much Carbonara-Sync has learned, and a way to start it over. */
+@Composable
+private fun LearnedRow() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val songs = CarbonaraEar.learned
+    LaunchedEffect(Unit) { CarbonaraEar.remember(context) }
+    Group(position = GroupPosition.Last) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                SettingTitle(
+                    R.drawable.ms_auto_awesome,
+                    when (songs) {
+                        null, 0 -> "Nothing learned yet"
+                        1 -> "Learned from 1 song"
+                        else -> "Learned from $songs songs"
+                    },
+                )
+                SettingSubtitle(
+                    "Every song with synced lyrics teaches it what words sound like in music, so it gets better the more you play. " +
+                        "Songs it heard early on get another listen once it knows more",
+                )
+            }
+            if (songs != null && songs > 0) {
+                Spacer(Modifier.width(8.dp))
+                TextButton(onClick = { scope.launch { CarbonaraEar.forget(context) } }) { Text("Reset") }
+            }
+        }
+    }
+}
+
 /**
  * Where the .lrc files are. Android won't let a music app read them by itself, so the user picks the
  * folder once and PastaPlayer keeps access to it.
@@ -495,13 +530,14 @@ private fun LyricsFolderRow(folder: String?, onPick: (String?) -> Unit) {
 }
 
 private fun LazyListScope.lyricsPage(settings: AppSettings, onChange: SettingsChange) {
-    item { SectionHeader("Carbonara-Sync") }
+    item { SectionHeader("Carbonara-Sync 1.50") }
     item {
-        ToggleRow(GroupPosition.Single, true, R.drawable.ms_graphic_eq, "Listen for the words",
+        ToggleRow(GroupPosition.First, true, R.drawable.ms_graphic_eq, "Listen for the words",
             "PastaPlayer listens to each song to find where every word is really sung, holds notes as long as the singer does, and " +
                 "fixes lyrics that run early or late. It takes a few seconds, once per song, and stays on your phone. Off, it estimates from the words alone",
             settings.lyricsListen) { v -> onChange { it.copy(lyricsListen = v) } }
     }
+    item { LearnedRow() }
     item { SectionHeader("Finding lyrics") }
     item { LyricsFolderRow(settings.lyricsFolder) { f -> onChange { it.copy(lyricsFolder = f) } } }
     item {

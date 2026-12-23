@@ -95,6 +95,7 @@ import com.rigatoni534.pastaplayer.ui.glass.IconButton
 import com.rigatoni534.pastaplayer.ui.glassOver
 import com.rigatoni534.pastaplayer.ui.pageFloor
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -185,7 +186,12 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
     // The next song's cover too, so it's sharp from the start.
     val context = LocalContext.current
     val next = PlayerController.queue.let { q -> q.getOrNull(q.indexOfFirst { it.index == PlayerController.currentIndex } + 1)?.item }
-    LaunchedEffect(next?.mediaId) { next?.fullCover?.let { coil3.SingletonImageLoader.get(context).enqueue(it.request(context)) } }
+    LaunchedEffect(next?.mediaId) {
+        // Not while this one's still arriving.
+        delay(1_500)
+        next?.fullCover?.let { coil3.SingletonImageLoader.get(context).enqueue(it.request(context)) }
+        next?.cover?.let { prepareCoverColors(context, it) }
+    }
     val stages = remember { StageHolder() }
     val stage = stages.of(item.mediaId)
     val lyricsOpen = LyricsMode.open

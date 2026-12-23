@@ -48,6 +48,9 @@ object LyricsRepository {
     /** Songs LRCLIB had nothing for, this session. */
     private val noneOnline = HashSet<String>()
 
+    /** Songs LRCLIB has no timed lyrics for, this session. */
+    private val noneSynced = HashSet<String>()
+
     private const val Api = "https://lrclib.net/api"
     private const val Agent = "PastaPlayer ${AppChannel.displayVersion} (https://github.com/rigatoni534/PastaPlayer-Redux)"
 
@@ -138,6 +141,30 @@ object LyricsRepository {
         return true
     }
 
+    /** Whether LRCLIB has already been asked for timed lyrics for [item], and had none. */
+    fun knownUnsynced(item: MediaItem): Boolean = item.mediaId in noneSynced
+
+    /** How "Find synced lyrics" went. */
+    enum class Sought { Found, None, Error }
+
+    /** For a song that only has lyrics without times: asks LRCLIB for timed ones, and keeps them. */
+    suspend fun findSynced(context: Context, item: MediaItem): Sought = withContext(Dispatchers.IO) {
+        val key = item.mediaId
+        val text = try {
+            lrclib(item, syncedOnly = true)
+        } catch (_: Exception) {
+            return@withContext Sought.Error
+        }
+        val lyrics = text?.let { LrcParser.parse(it, LyricsSource.Online) }?.takeIf { it.synced }
+        if (lyrics == null) {
+            noneSynced += key
+            return@withContext Sought.None
+        }
+        runCatching { cacheFile(context, key).apply { parentFile?.mkdirs() }.writeText(text) }
+        memory.put(key, lyrics)
+        Sought.Found
+    }
+
     /** Asks LRCLIB, even when automatic lookups are off (the person tapped "Search online"). */
     suspend fun search(context: Context, item: MediaItem): LyricsState = withContext(Dispatchers.IO) {
         val key = item.mediaId
@@ -148,6 +175,7 @@ object LyricsRepository {
             return@withContext LyricsState.Missing(searched = true, error = true)
         }
         val lyrics = text?.let { LrcParser.parse(it, LyricsSource.Online) }
+        if (lyrics?.synced != true) noneSynced += key
         if (lyrics == null) {
             noneOnline += key
             return@withContext LyricsState.Missing(searched = true)
@@ -205,14 +233,15 @@ object LyricsRepository {
             if (album.isNotBlank()) append("&album_name=").append(enc(album))
             if (seconds > 0) append("&duration=").append(seconds)
         }
-        get(exact)?.let { JSONObject(it) }?.let { pick(it, syncedOnly) }?.let { return it }
-        // Then a search, taking the closest in length.
-        val found = get("$Api/search?track_name=${enc(title)}&artist_name=${enc(names[0])}")?.let { JSONArray(it) } ?: return null
+        val match = get(exact)?.let { JSONObject(it) }
+        match?.let { pick(it, syncedOnly = true) }?.let { return it }
+        // Then a search for another version of the song with times, near enough as long.
+        val found = get("$Api/search?track_name=${enc(title)}&artist_name=${enc(names[0])}")?.let { JSONArray(it) } ?: JSONArray()
         val results = (0 until found.length()).map { found.getJSONObject(it) }
             .filter { !it.optBoolean("instrumental") }
             .filter { seconds <= 0 || abs(it.optDouble("duration", 0.0) - seconds) <= 4 }
         return results.firstNotNullOfOrNull { r -> r.optString("syncedLyrics").takeIf { it.isNotBlank() && it != "null" } }
-            ?: if (syncedOnly) null else results.firstNotNullOfOrNull { pick(it) }
+            ?: if (syncedOnly) null else match?.let { pick(it) } ?: results.firstNotNullOfOrNull { pick(it) }
     }
 
     private fun pick(o: JSONObject, syncedOnly: Boolean = false): String? =

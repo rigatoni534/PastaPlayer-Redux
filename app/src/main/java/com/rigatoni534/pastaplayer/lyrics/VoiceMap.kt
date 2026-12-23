@@ -29,10 +29,14 @@ class VoiceMap(val size: Int, private val data: ByteArray) {
     }
 }
 
+/** A song's sound, ready to look for words in: the singer in the middle, and what's spread [wide] (if anything is). */
+class Hearing(val voice: VoiceMap, val wide: VoiceMap?)
+
 /**
  * Listens for the singer. Voices are nearly always mixed in the middle, between the two speakers,
  * so it takes what both sides share, less what's spread wide (guitars, synths) and less what stays
- * put (held chords), in bands from the bottom of the voice to the hiss of an S.
+ * put (held chords), in bands from the bottom of the voice to the hiss of an S. Backing vocals are
+ * often spread wide instead, so it listens to the sides on their own too.
  */
 class VoiceEar(rate: Int) {
     /** One band-pass filter, over the middle and over the sides. */
@@ -76,6 +80,7 @@ class VoiceEar(rate: Int) {
     private val upper = floatArrayOf(5_500f, 8_000f).map { Band(it, 1.2f, rate.toFloat()) }
     private val bands = lower + upper
     private val energy = Array(bands.size) { Curve() }
+    private val sides = Array(bands.size) { Curve() }
     private val bass = Curve()
 
     private var sumM = 0f
@@ -86,6 +91,7 @@ class VoiceEar(rate: Int) {
     private val bassK = 1 - exp(-2 * PI.toFloat() * 110f / (rate / skip))
     private var heard = 0L
     private var frames = 0
+    private val all = DoubleArray(2)
 
     private class Curve {
         var v = FloatArray(4096)
@@ -120,6 +126,9 @@ class VoiceEar(rate: Int) {
     private fun endFrame() {
         for ((i, b) in bands.withIndex()) {
             energy[i].add((b.mid - 0.9f * b.side).coerceAtLeast(0.04f * b.mid))
+            sides[i].add(b.side)
+            all[0] += b.mid.toDouble()
+            all[1] += b.side.toDouble()
             b.mid = 0f
             b.side = 0f
         }
@@ -128,7 +137,9 @@ class VoiceEar(rate: Int) {
         frames++
     }
 
-    fun finish(): VoiceMap {
+    fun finish(): Hearing = Hearing(map(energy), if (all[1] > all[0] * 0.01) map(sides) else null)
+
+    private fun map(energy: Array<Curve>): VoiceMap {
         val n = frames
         if (n < 50) return VoiceMap(0, ByteArray(0))
         val onset = FloatArray(n)
@@ -156,7 +167,7 @@ class VoiceEar(rate: Int) {
         // Compared with what's usual around it, so quiet verses count as much as loud choruses.
         val sum = DoubleArray(n + 1)
         for (i in 0 until n) sum[i + 1] = sum[i] + onset[i] * onset[i]
-        val all = sqrt(sum[n] / n).toFloat()
+        val overall = sqrt(sum[n] / n).toFloat()
         // Loudness in steps the ear hears, from 26 dB under the loudest singing up to it.
         val v = smooth(smooth(voice))
         val loud = v.copyOf().also { it.sort() }[(n * 0.96f).toInt()] + 1e-9f
@@ -172,7 +183,7 @@ class VoiceEar(rate: Int) {
         for (i in 0 until n) {
             val a = maxOf(0, i - 300)
             val z = minOf(n, i + 300)
-            val usual = maxOf(sqrt((sum[z] - sum[a]) / (z - a)).toFloat(), all * 0.35f) + 1e-6f
+            val usual = maxOf(sqrt((sum[z] - sum[a]) / (z - a)).toFloat(), overall * 0.35f) + 1e-6f
             out[i * VoiceMap.Stride + Sound.Dims] = (255 * (onset[i] / (3.2f * usual)).coerceIn(0f, 1f)).toInt().toByte()
             out[i * VoiceMap.Stride + Sound.Dims + 1] = (255 * (1 + 10 * log10(v[i] / loud + 1e-6f) / 26f).coerceIn(0f, 1f)).toInt().toByte()
         }

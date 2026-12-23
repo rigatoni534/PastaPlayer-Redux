@@ -66,10 +66,12 @@ fun PastaPlayerTheme(
     // Faithful Expressive: Material 3 Expressive by the book, none of PastaPlayer's own extras.
     val byTheBook = settings.faithfulExpressive
     val ultraMax = settings.ultraMax && !byTheBook
-    val targetScheme: ColorScheme = remember(useDynamic, dark, amoled, settings.seedColor, settings.colorStyle, settings.contrast, ultraMax, songSeed) {
-        val base = if (songSeed != null) {
+    // (Once the new cover's in place: see [afterSongChange].)
+    val seed = afterSongChange(songSeed)
+    val targetScheme: ColorScheme = remember(useDynamic, dark, amoled, settings.seedColor, settings.colorStyle, settings.contrast, ultraMax, seed) {
+        val base = if (seed != null) {
             dynamicColorScheme(
-                seedColor = songSeed,
+                seedColor = seed,
                 isDark = dark,
                 style = songStyle(settings, ultraMax),
                 contrastLevel = settings.contrast.toDouble(),
@@ -89,7 +91,7 @@ fun PastaPlayerTheme(
         if (amoled) base.pureBlack() else base
     }
     // Song changes (and theme changes) fade from one set of colours to the next.
-    val colorScheme = com.materialkolor.ktx.animateColorScheme(targetScheme)
+    val colorScheme = blendInto(targetScheme)
     val typography = remember(settings.fontName) {
         settings.fontName?.let { Typography(fontFamily = googleFontFamily(it)) } ?: Typography()
     }

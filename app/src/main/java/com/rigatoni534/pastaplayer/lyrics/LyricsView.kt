@@ -24,7 +24,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.SizeTransform
@@ -146,6 +146,15 @@ class LyricsLoader internal constructor(val item: MediaItem) {
     fun search() {
         searching = true
     }
+
+    /** How looking for synced lyrics (when these aren't) is going. */
+    enum class Hunt { Idle, Looking, None, Error }
+    var hunt by mutableStateOf(Hunt.Idle)
+        internal set
+
+    fun findSynced() {
+        hunt = Hunt.Looking
+    }
 }
 
 /** Finds the lyrics for [item], and keeps up when better ones turn up. */
@@ -171,12 +180,30 @@ fun rememberLyrics(item: MediaItem, prefs: LyricsPrefs): LyricsLoader {
             loader.searching = false
         }
     }
+    LaunchedEffect(loader, loader.hunt) {
+        if (loader.hunt != LyricsLoader.Hunt.Looking) return@LaunchedEffect
+        loader.hunt = when (LyricsRepository.findSynced(context, item)) {
+            LyricsRepository.Sought.Found -> {
+                LyricsRepository.cached(item)?.let { loader.state = LyricsState.Found(it) }
+                LyricsLoader.Hunt.Idle
+            }
+            LyricsRepository.Sought.None -> LyricsLoader.Hunt.None
+            LyricsRepository.Sought.Error -> LyricsLoader.Hunt.Error
+        }
+    }
     if (prefs.listen) {
         val found = (loader.state as? LyricsState.Found)?.lyrics
         val length = PlayerController.duration
         LaunchedEffect(loader, found, length > 0) {
             if (found == null || !found.synced || length <= 0) return@LaunchedEffect
-            loader.heard = listenTo(context, item, found, length)
+            // Straight away if it's been heard before; otherwise once the song change has settled.
+            val before = CarbonaraEar.recall(context, item.mediaId, found)
+            if (before != null) loader.heard = before
+            CarbonaraEar.remember(context)
+            if (before == null || CarbonaraEar.outgrown(before)) {
+                delay(1_200)
+                loader.heard = listenTo(context, item, found, length)
+            }
             // Then the next song, so it's ready when it comes.
             val queue = PlayerController.queue
             val next = queue.getOrNull(queue.indexOfFirst { it.index == PlayerController.currentIndex } + 1)?.item ?: return@LaunchedEffect
@@ -398,7 +425,7 @@ fun LyricsPane(
                 if (s.lyrics.synced) {
                     val position = PlayerController.rememberFramePosition()
                     SyncedLyrics(rememberCarbonara(from, s.lyrics, position), prefs, position, here, top, cover, bottom, behindControls, Modifier.fillMaxSize())
-                } else PlainLyrics(s.lyrics, prefs, here, top, cover, bottom, behindControls, Modifier.fillMaxSize())
+                } else PlainLyrics(from, s.lyrics, prefs, here, top, cover, bottom, behindControls, Modifier.fillMaxSize())
         }
     }
 }
@@ -555,7 +582,7 @@ fun SyncedLyrics(
                     } else {
                         LyricLineText(
                             line = line,
-                            words = synced.timing.words(i),
+                            index = i,
                             synced = synced,
                             chorus = synced.chorus[i],
                             right = synced.duet && line.second,
@@ -588,7 +615,7 @@ fun SyncedLyrics(
 @Composable
 private fun LyricLineText(
     line: LyricLine,
-    words: List<WordTiming>,
+    index: Int,
     synced: CarbonaraLyrics,
     chorus: Boolean,
     right: Boolean,
@@ -631,29 +658,60 @@ private fun LyricLineText(
             .fillMaxWidth()
             .padding(vertical = 2.dp)
             .clickable(press, indication = null, onClick = onClick)
+            // Only a change of size: anything more would cut the glow off at the line's edges.
             .graphicsLayer {
                 scaleX = scale.value
                 scaleY = scale.value
-                this.alpha = alpha.value.coerceIn(0f, 1f)
                 transformOrigin = TransformOrigin(if (right) 1f else 0f, 0.5f)
-                val r = blur.value.dp.toPx()
-                renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Decal) else null
             },
     ) {
         // The ripple keeps to the line; the glow doesn't.
         Box(Modifier.matchParentSize().clip(RoundedCornerShape(20.dp)).indication(press, LocalIndication.current))
-        CarbonaraLine(
-            line.text, words,
-            now = { position.value + synced.wordLead },
-            lit = { lit.value },
-            style = style,
-            color = content,
-            glow = if (prefs.glow) MaterialTheme.colorScheme.primary else null,
-            textAlign = if (right) TextAlign.End else null,
-            // Everyone knows the chorus.
-            power = { (synced.power(position.value) * (if (chorus) 1.25f else 1f) + (if (chorus) 0.12f else 0f)).coerceAtMost(1.15f) },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-        )
+        val vocals = synced.timing.vocals[index]
+        val behind = synced.timing.backing(index)
+        // Backing vocals often carry on after the next line has started: they stay lit until they're done.
+        val still by remember(synced, index) {
+            derivedStateOf { behind.isNotEmpty() && position.value in behind.first().startMs - 100..behind.last().endMs + 150 }
+        }
+        val backLit = animateFloatAsState(if (isActive || (still && distance in -2..0)) 1f else 0f, soft, label = "backingLit")
+        val glow = if (prefs.glow) MaterialTheme.colorScheme.primary else null
+
+        @Composable
+        fun Part(back: Boolean) {
+            val on = if (back) backLit else lit
+            CarbonaraLine(
+                if (back) vocals.backing else vocals.lead,
+                if (back) behind else synced.timing.words(index),
+                now = { position.value + synced.wordLead },
+                lit = { on.value },
+                style = if (back) lyricStyle(MaterialTheme.typography.titleMedium, prefs.size * 1.08f) else style,
+                color = content,
+                glow = glow,
+                textAlign = if (right) TextAlign.End else null,
+                // Everyone knows the chorus.
+                power = {
+                    val p = (synced.power(position.value) * (if (chorus) 1.25f else 1f) + (if (chorus) 0.12f else 0f)).coerceAtMost(1.15f)
+                    if (back) p * 0.5f else p
+                },
+                textLayer = {
+                    // Always a layer of its own: turning into one as the line starts to blur leaves it out for a frame.
+                    compositingStrategy = CompositingStrategy.Offscreen
+                    val up = if (back) (on.value - lit.value).coerceIn(0f, 1f) else 0f
+                    this.alpha = (alpha.value + (1f - alpha.value) * up).coerceIn(0f, 1f) * (if (back) 0.85f else 1f)
+                    val r = blur.value.dp.toPx() * (1f - up)
+                    renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Decal) else null
+                },
+                padding = PaddingValues(horizontal = 12.dp, vertical = if (back) 4.dp else 10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Column {
+            // Where they're written: before the singer's words, or under them.
+            val first = vocals.after.firstOrNull() == 0
+            if (behind.isNotEmpty() && first) Part(back = true)
+            if (vocals.lead.isNotEmpty()) Part(back = false)
+            if (behind.isNotEmpty() && !first) Part(back = true)
+        }
     }
 }
 
@@ -690,17 +748,26 @@ fun CoverLyric(loader: LyricsLoader, prefs: LyricsPrefs, modifier: Modifier = Mo
             if (at == null) Spacer(Modifier.fillMaxWidth())
             else {
                 val (from, i) = at
-                CarbonaraLine(
-                    from.full.lines[i].text, from.timing.words(i),
-                    now = { position.value + from.wordLead },
-                    lit = { 1f },
-                    style = lyricStyle(MaterialTheme.typography.titleLarge, prefs.size.coerceAtMost(1.2f)),
-                    color = Color.White,
-                    glow = null, // Glow is only for the lyrics view itself.
-                    maxLines = 3,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 24.dp).wrapContentWidth(),
-                )
+                val v = from.timing.vocals[i]
+                Column(
+                    Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    for (back in if (v.after.firstOrNull() == 0) listOf(true, false) else listOf(false, true)) {
+                        val text = if (back) v.backing else v.lead
+                        if (text.isNotEmpty()) CarbonaraLine(
+                            text, if (back) from.timing.backing(i) else from.timing.words(i),
+                            now = { position.value + from.wordLead },
+                            lit = { 1f },
+                            style = lyricStyle(if (back) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge, prefs.size.coerceAtMost(1.2f)),
+                            color = if (back) Color.White.copy(alpha = 0.85f) else Color.White,
+                            glow = null, // Glow is only for the lyrics view itself.
+                            maxLines = if (back) 1 else 3,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
             }
         }
     }
@@ -785,9 +852,50 @@ private fun BreakNotes(active: Boolean, end: Long, position: State<Long>) {
     }
 }
 
+/** Offers to look for a synced version of lyrics that aren't, and says how that went. */
+@Composable
+private fun FindSynced(loader: LyricsLoader, muted: Color, modifier: Modifier = Modifier) {
+    // Already asked for this song (maybe by itself, if that's on): then there's nothing to offer.
+    val hunt = if (loader.hunt == LyricsLoader.Hunt.Idle && LyricsRepository.knownUnsynced(loader.item)) LyricsLoader.Hunt.None else loader.hunt
+    val motion = MaterialTheme.motionScheme
+    AnimatedContent(
+        hunt,
+        transitionSpec = { fadeIn(motion.defaultEffectsSpec()).togetherWith(fadeOut(motion.fastEffectsSpec())) },
+        modifier = modifier,
+        label = "findSynced",
+    ) { h ->
+        when (h) {
+            LyricsLoader.Hunt.Idle, LyricsLoader.Hunt.Error -> Column {
+                Text(
+                    if (h == LyricsLoader.Hunt.Error) "Couldn't reach LRCLIB. Check your connection."
+                    else "LRCLIB, a free lyrics library, might have these synced to the song.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = muted,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                FilledTonalButton(onClick = { loader.findSynced() }) {
+                    Icon(painterResource(R.drawable.ms_search), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (h == LyricsLoader.Hunt.Error) "Try again" else "Find synced lyrics")
+                }
+            }
+            LyricsLoader.Hunt.Looking -> Row(verticalAlignment = Alignment.CenterVertically) {
+                LoadingIndicator(Modifier.size(36.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Searching LRCLIB…", style = MaterialTheme.typography.bodyMedium, color = muted)
+            }
+            LyricsLoader.Hunt.None -> Text(
+                "LRCLIB doesn't have these synced yet.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = muted,
+            )
+        }
+    }
+}
+
 /** Lyrics without timings: just the words, to scroll through. */
 @Composable
-private fun PlainLyrics(lyrics: Lyrics, prefs: LyricsPrefs, stage: LyricsStage, top: Dp, cover: Dp, bottom: Dp, behindControls: Boolean, modifier: Modifier = Modifier) {
+private fun PlainLyrics(loader: LyricsLoader, lyrics: Lyrics, prefs: LyricsPrefs, stage: LyricsStage, top: Dp, cover: Dp, bottom: Dp, behindControls: Boolean, modifier: Modifier = Modifier) {
     val style = lyricStyle(MaterialTheme.typography.titleLarge, prefs.size)
     val muted = LocalContentColor.current.copy(alpha = 0.6f)
     LazyColumn(
@@ -801,8 +909,8 @@ private fun PlainLyrics(lyrics: Lyrics, prefs: LyricsPrefs, stage: LyricsStage, 
                 "Not synced · ${lyrics.source.label}",
                 style = MaterialTheme.typography.labelMedium,
                 color = muted,
-                modifier = Modifier.padding(bottom = 16.dp),
             )
+            FindSynced(loader, muted, Modifier.padding(top = 8.dp, bottom = 20.dp))
         }
         itemsIndexed(lyrics.lines) { _, line ->
             if (line.isBreak) Spacer(Modifier.height(20.dp))

@@ -60,7 +60,9 @@ object PlayerController {
     val currentSongId: Long? get() = current?.mediaId?.toLongOrNull()
 
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = sync(player)
+        override fun onEvents(player: Player, events: Player.Events) =
+            // Going through the whole queue is a lot of work for a long one: only when it's changed.
+            sync(player, events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED))
     }
 
     /** Connects to the playback service (call when the app comes to the front). */
@@ -98,7 +100,7 @@ object PlayerController {
         controller?.let(action) ?: waiting.add(action)
     }
 
-    private fun sync(p: Player) {
+    private fun sync(p: Player, queueToo: Boolean = true) {
         val next = p.currentMediaItem
         if (next?.mediaId != current?.mediaId) {
             // Where the new song sits in the old queue's play order says which way this went.
@@ -113,7 +115,7 @@ object PlayerController {
         shuffle = p.shuffleModeEnabled
         repeat = p.repeatMode
         currentIndex = p.currentMediaItemIndex
-        queue = orderedQueue(p)
+        if (queueToo) queue = orderedQueue(p)
     }
 
     private fun orderedQueue(p: Player): List<QueueEntry> {
