@@ -94,6 +94,7 @@ internal class DiscordLink(
         var pipe: DiscordPipe? = null
         var sentAt = 0L
         var plain = false
+        var wasOn = false
         fun drop() { pipe?.close(); pipe = null }
         while (true) {
             var wanted = false
@@ -106,11 +107,13 @@ internal class DiscordLink(
                 wanted = on
             }
             if (!wanted) {
-                // Hanging up takes the song off Discord too.
+                // Hanging up takes the song off Discord too. A song from before it's turned on is no news.
                 drop()
-                onState(Discord.State.Off)
+                if (wasOn) onState(Discord.State.Off)
+                wasOn = false
                 continue
             }
+            wasOn = true
             val wait = sentAt + gap - now()
             if (sentAt != 0L && wait > 0) {
                 Thread.sleep(wait)
