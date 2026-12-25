@@ -105,6 +105,8 @@ import com.rigatoni534.pastaplayer.ui.WavySeekBar
 import com.rigatoni534.pastaplayer.ui.glass.FilledTonalIconButton
 import com.rigatoni534.pastaplayer.ui.glass.IconButton
 import com.rigatoni534.pastaplayer.ui.glassOver
+import com.rigatoni534.pastaplayer.ui.TitleBar
+import com.rigatoni534.pastaplayer.ui.movesWindow
 import com.rigatoni534.pastaplayer.ui.pageFloor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -442,7 +444,9 @@ private fun androidx.compose.ui.layout.LayoutCoordinates.positionIn(sheet: Playe
 private fun TopBar(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Long) -> Unit, onQueue: (() -> Unit)?, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     val glass = LocalLiquidGlass.current
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+    // On a PC it's the window's title bar too, with its buttons at the end.
+    val windowed = TitleBar.height > 0.dp
+    Box(modifier.fillMaxWidth().movesWindow(everywhere = true), contentAlignment = Alignment.BottomCenter) {
         Box(
             Modifier
                 .matchParentSize()
@@ -460,15 +464,15 @@ private fun TopBar(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Long) -> U
         Box(
             Modifier
                 .statusBarsPadding()
-                .widthIn(max = if (LocalWide.current) 1480.dp else 560.dp)
+                .widthIn(max = if (windowed) Dp.Infinity else if (LocalWide.current) 1480.dp else 560.dp)
                 .fillMaxWidth()
-                .height(64.dp)
-                .padding(horizontal = 14.dp),
+                .height(if (windowed) 52.dp else 64.dp)
+                .padding(start = if (windowed) 8.dp else 14.dp, end = if (windowed) TitleBar.buttons + 10.dp else 14.dp),
             contentAlignment = Alignment.Center,
         ) {
             IconButton(onClick = { sheet.close() }, modifier = Modifier.align(Alignment.CenterStart)) { Icon(painterResource(R.drawable.ms_keyboard_arrow_down), "Close player") }
             // In the middle of the screen, with the same room on both sides: that of the two buttons on the right.
-            Column(Modifier.fillMaxWidth().padding(horizontal = 112.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().padding(start = 112.dp + TitleBar.buttons, end = 112.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Now playing", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1)
                 val album = item.mediaMetadata.albumTitle?.toString()
                 if (album != null) {

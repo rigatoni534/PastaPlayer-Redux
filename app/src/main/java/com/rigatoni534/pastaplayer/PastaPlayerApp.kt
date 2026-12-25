@@ -93,6 +93,9 @@ import com.rigatoni534.pastaplayer.ui.SeeThroughSurfaces
 import com.rigatoni534.pastaplayer.ui.SmartBurstOverlay
 import com.rigatoni534.pastaplayer.ui.SmartMotion
 import com.rigatoni534.pastaplayer.ui.glass.Surface
+import com.rigatoni534.pastaplayer.ui.TitleBar
+import com.rigatoni534.pastaplayer.ui.WindowButtons
+import com.rigatoni534.pastaplayer.ui.movesWindow
 import com.rigatoni534.pastaplayer.ui.pageFloor
 import com.rigatoni534.pastaplayer.ui.rememberSongBackdrop
 import com.rigatoni534.pastaplayer.ui.screenSlide
@@ -175,7 +178,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
     val glassPage = LocalLiquidGlass.current?.takeIf { settings.glassTabBar }?.let { rememberLayerBackdrop() }
     val wide = LocalWide.current
     val sides = LocalPageSides.current
-    Box(Modifier.fillMaxSize().smartRoot()) {
+    Box(Modifier.fillMaxSize().smartRoot().movesWindow()) {
         Scaffold(
             bottomBar = {
               Column {
@@ -237,7 +240,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
             if (wide) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
                 AnimatedVisibility(
                     panel,
-                    Modifier.padding(top = 24.dp, end = sides.end, bottom = padding.calculateBottomPadding() + 6.dp),
+                    Modifier.padding(top = maxOf(24.dp, TitleBar.height + 4.dp), end = sides.end, bottom = padding.calculateBottomPadding() + 6.dp),
                     enter = slideInHorizontally(motion.defaultSpatialSpec()) { it / 2 } + fadeIn(),
                     exit = slideOutHorizontally(motion.defaultSpatialSpec()) { it / 2 } + fadeOut(motion.fastEffectsSpec()),
                 ) { UpNextPanel(glassPage, onOpen = { sheet.open() }, modifier = Modifier.width(PanelWidth).fillMaxHeight()) }
@@ -267,6 +270,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
             ),
             onLyricsFolder = { folder -> change { it.copy(lyricsFolder = folder) } },
         )
+        WindowButtons(Modifier.align(Alignment.TopCenter))
         SmartBurstOverlay()
         UpdatePopup()
     }

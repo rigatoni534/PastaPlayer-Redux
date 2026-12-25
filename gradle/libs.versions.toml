@@ -19,6 +19,7 @@ ffmpeg = "8.1.2-1.5.14"
 json = "20250517"
 sqlite = "3.55.0.0"
 coroutines = "1.10.2"
+jna = "5.18.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -46,6 +47,7 @@ json = { group = "org.json", name = "json", version.ref = "json" }
 ffmpeg = { group = "org.bytedeco", name = "ffmpeg", version.ref = "ffmpeg" }
 sqlite-jdbc = { group = "org.xerial", name = "sqlite-jdbc", version.ref = "sqlite" }
 kotlinx-coroutines-swing = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-swing", version.ref = "coroutines" }
+jna = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
 lifecycle-desktop = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-runtime-compose", version = "2.11.0" }
 
 [plugins]

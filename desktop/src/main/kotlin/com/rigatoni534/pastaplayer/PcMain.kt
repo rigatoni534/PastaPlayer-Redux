@@ -20,10 +20,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -37,6 +40,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowDecoration
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
@@ -48,6 +52,9 @@ import com.rigatoni534.pastaplayer.playback.PlayerController
 import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.settings.SettingsRepository
 import com.rigatoni534.pastaplayer.ui.Beat
+import com.rigatoni534.pastaplayer.ui.TitleBar
+import com.rigatoni534.pastaplayer.ui.WindowEdges
+import com.rigatoni534.pastaplayer.ui.roundWindow
 import com.rigatoni534.pastaplayer.ui.theme.DefaultFontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -55,13 +62,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.awt.AWTEvent
 import java.awt.Dimension
+import java.awt.EventQueue
 import java.awt.Toolkit
 import java.awt.event.AWTEventListener
 import java.awt.event.MouseEvent
 import kotlin.math.roundToInt
 
 /** The PC version: the phone app's screens in a 16:9 window. */
+@OptIn(ExperimentalComposeUiApi::class)
 fun main() {
+    if (OnlyOne.isOpen()) return
     setUpCovers()
     val app = Context.app
     // Read before the window opens, so it opens in the right colours.
@@ -74,11 +84,33 @@ fun main() {
         LaunchedEffect(window) { snapshotFlow { Triple(window.size, window.position, window.placement) }.collectLatest { delay(500); WindowMemory.save(window) } }
         val scope = rememberCoroutineScope()
         val settings by remember { SettingsRepository.flow(app) }.collectAsState(first)
-        Window(onCloseRequest = ::exitApplication, state = window, title = "PastaPlayer", icon = appIcon(), onKeyEvent = { shortcut(it, window) }) {
+        // Shift and the close button put the window in the tray, with the music still going.
+        var shown by remember { mutableStateOf(true) }
+        if (!shown) PcTray(onOpen = { shown = true }, onQuit = ::exitApplication)
+        Window(
+            onCloseRequest = ::exitApplication, state = window, visible = shown, title = "PastaPlayer", icon = appIcon(),
+            decoration = if (TitleBar.roundsItself) WindowDecoration.Undecorated(resizerThickness = 0.dp) else WindowDecoration.SystemDefault,
+            transparent = TitleBar.roundsItself, onKeyEvent = { shortcut(it, window) },
+        ) {
             // Nothing needs to move in a window that's put away.
-            LaunchedEffect(window.isMinimized) { Beat.seen = !window.isMinimized }
+            LaunchedEffect(window.isMinimized, shown) { Beat.seen = shown && !window.isMinimized }
+            LaunchedEffect(shown) {
+                if (shown) this@Window.window.toFront()
+            }
             LaunchedEffect(Unit) {
                 this@Window.window.minimumSize = Dimension(420, 560)
+                TitleBar.takeOver(this@Window.window, window, close = ::exitApplication, hide = { if (hasTray) shown = false else window.isMinimized = true })
+                OnlyOne.onAgain = {
+                    EventQueue.invokeLater {
+                        shown = true
+                        window.isMinimized = false
+                        // Windows only lets another app's window come forward like this.
+                        val w = this@Window.window
+                        w.isAlwaysOnTop = true
+                        w.toFront()
+                        w.isAlwaysOnTop = false
+                    }
+                }
                 // The mouse's back button.
                 Toolkit.getDefaultToolkit().addAWTEventListener(MouseBack, AWTEvent.MOUSE_EVENT_MASK)
             }
@@ -95,8 +127,9 @@ fun PcApp(settings: AppSettings, change: ((AppSettings) -> AppSettings) -> Unit)
     val window = LocalWindowInfo.current.containerSize
     val grow = (minOf(window.width / 1400f, window.height / 780f) / density.density).coerceIn(1f, 2f)
     CompositionLocalProvider(LocalDensity provides Density(density.density * grow, density.fontScale)) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().roundWindow()) {
             PastaPlayerApp(settings, change)
+            WindowEdges()
             PcToasts(Modifier.align(Alignment.BottomCenter))
         }
     }

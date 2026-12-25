@@ -21,6 +21,7 @@ val androidOnly = listOf(
     "music/CoverPixels.kt",
     "ui/Pace.kt",
     "ui/PageBackdrop.kt",
+    "ui/TitleBar.kt",
     "ui/theme/GoogleFonts.kt",
     "playback/PlaybackService.kt",
     "playback/SongDecoder.kt",
@@ -145,6 +146,8 @@ dependencies {
     // Android has these two built in.
     implementation(libs.json)
     implementation(libs.sqlite.jdbc)
+    // Talks to Windows, for the title bar.
+    implementation(libs.jna)
     // Reads every kind of music file (LGPL build).
     implementation(libs.ffmpeg)
     val ffmpeg = libs.versions.ffmpeg.get()

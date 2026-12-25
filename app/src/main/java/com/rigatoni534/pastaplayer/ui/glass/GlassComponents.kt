@@ -112,6 +112,8 @@ import com.kyant.backdrop.highlight.Highlight
 import com.rigatoni534.pastaplayer.R
 import com.rigatoni534.pastaplayer.ui.GlassLook
 import com.rigatoni534.pastaplayer.ui.LocalGlassBase
+import com.rigatoni534.pastaplayer.ui.TitleBar
+import androidx.compose.foundation.layout.add
 import com.rigatoni534.pastaplayer.ui.LocalLiquidGlass
 import kotlin.math.max
 import kotlin.math.min
@@ -714,9 +716,11 @@ fun LargeFlexibleTopAppBar(
         )
         return
     }
+    // Under the window's buttons, if there are any.
+    val insets = TopAppBarDefaults.windowInsets.add(WindowInsets(top = TitleBar.height))
     if (!glassActive()) {
         M3LargeFlexibleTopAppBar(
-            title = title, modifier = modifier, subtitle = subtitle, navigationIcon = navigationIcon, actions = actions,
+            title = title, modifier = modifier, windowInsets = insets, subtitle = subtitle, navigationIcon = navigationIcon, actions = actions,
             colors = colors, scrollBehavior = scrollBehavior,
         )
         return
@@ -727,7 +731,7 @@ fun LargeFlexibleTopAppBar(
         modifier = modifier.scrollEdge(base) { scrollBehavior?.state?.let { max(it.collapsedFraction, it.overlappedFraction) } ?: 0f },
         subtitle = subtitle, navigationIcon = navigationIcon, actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
-        scrollBehavior = scrollBehavior,
+        scrollBehavior = scrollBehavior, windowInsets = insets,
     )
 }
 
