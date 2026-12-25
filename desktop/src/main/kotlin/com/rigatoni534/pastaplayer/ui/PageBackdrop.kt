@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.highlight.Highlight
+import org.jetbrains.skia.CubicResampler
 import org.jetbrains.skia.FilterTileMode
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.Matrix33
@@ -43,7 +44,6 @@ import org.jetbrains.skia.Path
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
-import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Shader
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -113,9 +113,9 @@ private class SmallPicture(size: IntSize, scale: Float, density: Density, draw: 
     private val bitmap = picture(density, size, scale, draw).asSkiaBitmap()
     private val image = Image.makeFromBitmap(bitmap)
 
-    /** In the page's own pixels, smoothly. */
+    /** In the page's own pixels, softly: this is the glass's blur. */
     val shader: Shader = image.makeShader(
-        FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.CATMULL_ROM,
+        FilterTileMode.CLAMP, FilterTileMode.CLAMP, CubicResampler(1f, 0f),
         Matrix33.makeScale(size.width / bitmap.width.toFloat(), size.height / bitmap.height.toFloat()),
     )
 

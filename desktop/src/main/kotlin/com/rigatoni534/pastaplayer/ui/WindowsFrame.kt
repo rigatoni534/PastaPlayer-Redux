@@ -51,9 +51,9 @@ internal class WindowsFrame private constructor(private val window: Pointer, pri
             NC_CALC_SIZE if bare && wParam != null -> null
             NC_PAINT if bare -> null
             NC_ACTIVATE if bare -> user.CallWindowProcW(before, w, message, wParam, Pointer(-1))
-            MIN_MAX if bare && lParam != null -> {
+            MOVING if bare && lParam != null -> {
                 val said = user.CallWindowProcW(before, w, message, wParam, lParam)
-                if (hasTitle()) fitScreen(lParam)
+                if (user.IsZoomed(w) && hasTitle()) fitScreen(lParam)
                 said
             }
             NC_CALC_SIZE if wParam != null && lParam != null && hasTitle() -> {
@@ -75,17 +75,19 @@ internal class WindowsFrame private constructor(private val window: Pointer, pri
     /** Not in full screen. */
     private fun hasTitle() = Pointer.nativeValue(user.GetWindowLongPtrW(window, STYLE)) and CAPTION == CAPTION
 
-    /** Maximized, a window without a frame would cover the taskbar. [limits] is Windows' MINMAXINFO. */
-    private fun fitScreen(limits: Pointer) {
+    /** Maximized, a window is a little bigger than the screen, to put its frame out of sight. This one has none. [place] is a WINDOWPOS. */
+    private fun fitScreen(place: Pointer) {
+        // Only when it's getting a size.
+        if (place.getInt(32) and KEEP_SIZE != 0) return
         // Its size, the screen, and the screen without the taskbar: left, top, right, bottom.
         val info = IntArray(10).also { it[0] = 40 }
         if (!user.GetMonitorInfoW(user.MonitorFromWindow(window, NEAREST), info)) return
         val whole = info[5] == info[1] && info[6] == info[2] && info[7] == info[3] && info[8] == info[4]
-        limits.setInt(8, info[7] - info[5])
+        place.setInt(16, info[5])
+        place.setInt(20, info[6])
+        place.setInt(24, info[7] - info[5])
         // A taskbar that hides itself needs a sliver to come back from.
-        limits.setInt(12, info[8] - info[6] - if (whole) 1 else 0)
-        limits.setInt(16, info[5] - info[1])
-        limits.setInt(20, info[6] - info[2])
+        place.setInt(28, info[8] - info[6] - if (whole) 1 else 0)
     }
 
     private fun edge(): Int {
@@ -136,7 +138,7 @@ internal class WindowsFrame private constructor(private val window: Pointer, pri
         private const val CORNERS = 33
         private const val ROUND = 2
         private const val NEAREST = 2
-        private const val MIN_MAX = 0x24
+        private const val MOVING = 0x46
         private const val NC_PAINT = 0x85
         private const val NC_ACTIVATE = 0x86
         private const val NC_CALC_SIZE = 0x83

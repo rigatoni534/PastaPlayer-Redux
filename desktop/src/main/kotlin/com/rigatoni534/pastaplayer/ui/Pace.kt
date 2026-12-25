@@ -15,8 +15,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.awaitCancellation
+import java.awt.EventQueue
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -31,7 +32,7 @@ import kotlin.math.roundToInt
  * Calls [onFrame] with the time in nanoseconds, over and over until it's cancelled, for things that
  * keep moving by themselves. [smooth] is for what people follow closely, like the words of a song.
  */
-suspend fun keepMoving(smooth: Boolean = false, onFrame: (Long) -> Unit): Nothing = Beat.join(smooth) { onFrame(it) }
+suspend fun keepMoving(smooth: Boolean = false, onFrame: (Long) -> Unit): Nothing = Beat.join(smooth, onFrame)
 
 /** The beat everything moves on. It only runs while something wants it and the window can be seen. */
 object Beat {
@@ -42,7 +43,9 @@ object Beat {
     private val lock = Object()
     private var calm = 0
     private var smooth = 0
-    private val beats = MutableSharedFlow<Long>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    /** What moves. Only touched on the window's own thread. */
+    private val moving = LinkedHashSet<(Long) -> Unit>()
+    private val waiting = AtomicBoolean()
 
     /** Whether the window can be seen at all. */
     var seen = true
@@ -54,12 +57,26 @@ object Beat {
     /** How long until the next beat, or null while nobody's waiting for one. */
     internal fun pause(): Long? = synchronized(lock) { if (!seen || calm + smooth == 0) null else if (smooth > 0) SMOOTH else CALM }
 
-    suspend fun join(smooth: Boolean, onBeat: suspend (Long) -> Unit): Nothing {
+    suspend fun join(smooth: Boolean, onBeat: (Long) -> Unit): Nothing {
+        // One of its own, in case the same one joins twice.
+        val mine: (Long) -> Unit = { onBeat(it) }
+        moving += mine
         count(smooth, 1)
         try {
-            beats.collect { onBeat(it) }
+            awaitCancellation()
         } finally {
+            moving -= mine
             count(smooth, -1)
+        }
+    }
+
+    /** Everything moves in one go, so the window is drawn once for all of it. A window that's too busy skips a beat. */
+    private fun beat() {
+        if (!waiting.compareAndSet(false, true)) return
+        EventQueue.invokeLater {
+            waiting.set(false)
+            val now = System.nanoTime()
+            moving.toList().forEach { it(now) }
         }
     }
 
@@ -82,7 +99,7 @@ object Beat {
                 val left = (next - System.nanoTime()) / 1_000_000
                 // After a hiccup it carries on from now, instead of catching up.
                 if (left > 0) Thread.sleep(left) else next = System.nanoTime().also { Thread.sleep(1) }
-                beats.tryEmit(System.nanoTime())
+                beat()
             }
         }
     }
@@ -128,6 +145,7 @@ class Still {
 class Stamp(private val path: Path, private val size: Float) {
     private var image: ImageBitmap? = null
 
+    /** Smooth when it's drawn smaller too, for the glass. */
     fun draw(scope: DrawScope, color: Color) {
         // A little room around it, so its edges stay smooth however it's turned.
         val made = image ?: ceil(size + 2 * ROOM).toInt().let { px ->
@@ -135,7 +153,7 @@ class Stamp(private val path: Path, private val size: Float) {
         }.also { image = it }
         with(scope) {
             translate(-ROOM, -ROOM) {
-                drawImage(made, IntOffset.Zero, IntSize(made.width, made.height), colorFilter = ColorFilter.tint(color.copy(alpha = 1f)), alpha = color.alpha, filterQuality = FilterQuality.Low)
+                drawImage(made, IntOffset.Zero, IntSize(made.width, made.height), colorFilter = ColorFilter.tint(color.copy(alpha = 1f)), alpha = color.alpha, filterQuality = FilterQuality.Medium)
             }
         }
     }
