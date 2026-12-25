@@ -143,6 +143,7 @@ class DiscordTest {
         assertEquals(ProcessHandle.current().pid(), told.getJSONObject("args").getLong("pid"))
         val a = told.getJSONObject("args").getJSONObject("activity")
         assertEquals(2, a.getInt("type"))
+        assertEquals("PastaPlayer", a.getString("name"))
         assertEquals("Al Forno", a.getString("details"))
         assertEquals("The Noodles", a.getString("state"))
         assertEquals(1_700_000_072_000, a.getJSONObject("timestamps").getLong("end"))

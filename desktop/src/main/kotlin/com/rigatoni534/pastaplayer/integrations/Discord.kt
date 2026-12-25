@@ -29,6 +29,8 @@ internal data class DiscordSong(val title: String, val artist: String, val album
         put("assets", JSONObject().put("large_image", Icon).put("large_text", fit(album.ifBlank { "PastaPlayer" })))
         // "Listening to <the song>" in the list of friends, instead of "Listening to PastaPlayer".
         if (!plain) put("status_display_type", 2)
+        // Instead of what the application is called on discord.com.
+        if (!plain) put("name", "PastaPlayer")
     }
 
     private companion object {
@@ -135,10 +137,10 @@ internal class DiscordLink(private val id: String, private val gap: Long = 4_000
 /** Shows the song that's playing on the user's Discord profile, through the Discord app on this computer. Off until they turn it on. */
 object Discord {
     /**
-     * PastaPlayer's application ID, from discord.com/developers/applications. It isn't a secret; the
-     * app's name there is what Discord shows. Without one there's nothing to connect as, and no Discord page.
+     * PastaPlayer's application ID, from discord.com/developers/applications. It isn't a secret. A
+     * Discord that doesn't take a name from the app itself shows the one it has there.
      */
-    private const val AppId = ""
+    private const val AppId = "1405290307788214282"
 
     enum class State { Off, Looking, Connected, Refused }
 
