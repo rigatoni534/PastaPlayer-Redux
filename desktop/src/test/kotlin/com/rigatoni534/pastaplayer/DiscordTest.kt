@@ -109,9 +109,9 @@ class DiscordTest {
 
     init { System.setProperty("pastaplayer.discord.pipe", if (windows) """\\.\pipe\$name""" else socket.path) }
 
-    private fun start(fake: FakeDiscord? = if (windows) WindowsDiscord(name) else SocketDiscord(socket)) {
+    private fun start(fake: FakeDiscord? = if (windows) WindowsDiscord(name) else SocketDiscord(socket), cover: (DiscordSong) -> String? = { null }) {
         discord = fake
-        link = DiscordLink("123", gap = 300, retry = 200) { states += it }
+        link = DiscordLink("123", gap = 300, retry = 200, cover = cover) { states += it }
     }
 
     @After fun hangUp() {
@@ -203,6 +203,29 @@ class DiscordTest {
         start(SocketDiscord(socket, refuse = true))
         link!!.turn(true)
         assertEquals(Discord.State.Refused, states.poll(5, TimeUnit.SECONDS))
+    }
+
+    @Test fun theCoverIsBigAndTheAppsIconSmall() {
+        start(cover = { "https://covers.example/${it.album}.jpg" })
+        link!!.show(song.copy(album = "Boil"))
+        link!!.turn(true)
+        val a = hearSong()!!.getJSONObject("assets")
+        assertEquals("https://covers.example/Boil.jpg", a.getString("large_image"))
+        assertTrue(a.getString("small_image").endsWith("PastaPlayer.png"))
+        // Without one, the icon's the big one again.
+        val none = song.activity().getJSONObject("assets")
+        assertTrue(none.getString("large_image").endsWith("PastaPlayer.png"))
+        assertFalse(none.has("small_image"))
+    }
+
+    @Test fun aSongSkippedWhileLookingForItsCoverIsNotSent() {
+        val looking = LinkedBlockingQueue<String>()
+        start(cover = { looking += it.title; if (it.title == "Slow") Thread.sleep(600); null })
+        link!!.show(song.copy(title = "Slow"))
+        link!!.turn(true)
+        assertEquals("Slow", looking.poll(20, TimeUnit.SECONDS))
+        link!!.show(song.copy(title = "Next"))
+        assertEquals("Next", hearSong()!!.getString("details"))
     }
 
     @Test fun textsFitWhatDiscordTakes() {

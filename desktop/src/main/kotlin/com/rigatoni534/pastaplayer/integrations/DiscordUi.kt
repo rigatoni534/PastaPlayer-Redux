@@ -20,6 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import com.rigatoni534.pastaplayer.music.AlbumArt
+import com.rigatoni534.pastaplayer.player.cover
 import com.rigatoni534.pastaplayer.R
 import com.rigatoni534.pastaplayer.music.ArtistNames
 import com.rigatoni534.pastaplayer.playback.PlayerController
@@ -43,6 +47,11 @@ internal fun LazyListScope.discordPage() {
             Discord.on, Discord::turn)
     }
     item {
+        SwitchRow(GroupPosition.Middle, R.drawable.ms_album, "Album covers",
+            "Discord can't show the covers in your files, so PastaPlayer looks for the same ones online. That sends the artist and album or song name to Apple's music search.",
+            Discord.covers, Discord::turnCovers)
+    }
+    item {
         val (title, about) = when (Discord.state) {
             Discord.State.Off -> "Not connected" to "Turn it on to connect to Discord"
             Discord.State.Looking -> "Looking for Discord" to "Open the Discord app on this PC. Discord in a browser can't do this"
@@ -61,12 +70,11 @@ internal fun LazyListScope.discordPage() {
             Group(GroupPosition.Single) {
                 Text("Listening to PastaPlayer", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // Covers stay on this PC, so Discord gets the app's icon.
-                    Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp))) {
-                        // The launcher's icon has room around it for Android to cut off.
-                        for (layer in listOf(R.mipmap.ic_launcher_background, R.mipmap.ic_launcher_foreground)) {
-                            Image(painterResource(layer), null, Modifier.fillMaxSize().scale(1.5f))
-                        }
+                    Box(Modifier.size(68.dp)) {
+                        if (Discord.showsCover(song)) {
+                            AlbumArt(song.cover, Modifier.size(64.dp), RoundedCornerShape(10.dp))
+                            AppIcon(Modifier.align(Alignment.BottomEnd).size(24.dp).clip(CircleShape))
+                        } else AppIcon(Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)))
                     }
                     Spacer(Modifier.width(14.dp))
                     Column {
@@ -79,5 +87,13 @@ internal fun LazyListScope.discordPage() {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AppIcon(modifier: Modifier) = Box(modifier) {
+    // The launcher's icon has room around it for Android to cut off.
+    for (layer in listOf(R.mipmap.ic_launcher_background, R.mipmap.ic_launcher_foreground)) {
+        Image(painterResource(layer), null, Modifier.fillMaxSize().scale(1.5f))
     }
 }
