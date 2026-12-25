@@ -2,6 +2,11 @@
 
 package com.rigatoni534.pastaplayer.player
 
+import com.rigatoni534.pastaplayer.ui.Look
+import com.rigatoni534.pastaplayer.ui.isSoft
+import com.rigatoni534.pastaplayer.ui.pageBackdrop
+import com.rigatoni534.pastaplayer.ui.pageFloorLook
+import com.rigatoni534.pastaplayer.ui.rememberPageBackdrop
 import com.rigatoni534.pastaplayer.VolumeBar
 import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.layout.width
@@ -186,7 +191,15 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
 
     // Everything the glass on top bends: the background, snow, cover and lyrics, recorded as one.
     val glass = LocalLiquidGlass.current
-    val behind = rememberLayerBackdrop()
+    val all = rememberLayerBackdrop()
+    // In a wide window nothing's under the glass but the background, which some have a quicker glass for.
+    val floor = pageFloorLook()
+    val pools = remember { Look() }
+    val plain = rememberPageBackdrop {
+        floor()
+        pools.draw(this)
+    }
+    val behind: com.kyant.backdrop.Backdrop = if (plain.isSoft && LocalWide.current) plain else all
     val clearControls = glass != null && !GlassLook.style.faithful
 
     val loader = rememberLyrics(item, prefs.lyrics)
@@ -274,8 +287,8 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
         val drag = remember { Animatable(0f) }
 
         // ---- Behind the glass ----
-        Box(Modifier.fillMaxSize().then(if (glass != null) Modifier.layerBackdrop(behind).pageFloor() else Modifier)) {
-            PlayerBackground(item.cover, playing && sheet.covering)
+        Box(Modifier.fillMaxSize().then(if (glass != null) (if (behind === all) Modifier.layerBackdrop(all) else Modifier.pageBackdrop(behind)).pageFloor() else Modifier)) {
+            PlayerBackground(item.cover, playing && sheet.covering, look = pools)
             if (snow != null) {
                 FallingSnow(
                     snow, prefs.snow, running = sheet.showing,

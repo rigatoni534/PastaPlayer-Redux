@@ -20,6 +20,7 @@ val androidOnly = listOf(
     "music/FullCover.kt",
     "music/CoverPixels.kt",
     "ui/Pace.kt",
+    "ui/PageBackdrop.kt",
     "ui/theme/GoogleFonts.kt",
     "playback/PlaybackService.kt",
     "playback/SongDecoder.kt",

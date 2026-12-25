@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.getValue
@@ -20,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -29,6 +31,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.graphics.shapes.toPath
+import com.rigatoni534.pastaplayer.ui.Look
 import com.rigatoni534.pastaplayer.ui.Stamp
 import com.rigatoni534.pastaplayer.ui.keepMoving
 import com.rigatoni534.pastaplayer.ui.theme.LocalUltraExpressive
@@ -183,6 +186,8 @@ fun BouncingShapes(
     sizeScale: Float = 1f,
     /** False pauses the motion (when nobody can see it). */
     running: Boolean = true,
+    /** Told how they look, for glass over them. */
+    look: Look? = null,
 ) {
     val ultra = LocalUltraExpressive.current
     val max = LocalUltraMax.current
@@ -291,6 +296,33 @@ fun BouncingShapes(
         }
     }
 
+    val draw: DrawScope.() -> Unit = draw@{
+        // Reading the frame clock makes this redraw every frame; nothing to draw before the first one.
+        if (frame == 0L) return@draw
+        val fadeStart = size.height * fadeFrom
+        val fadeLength = size.height * 0.3f
+        floaters.forEach { f ->
+            val stamp = f.stamp ?: return@forEach
+            val half = f.sizePx / 2
+            // Squish along the direction it was hit (flatter that way, wider across), then wobble back.
+            val pivot = Offset(half, half)
+            val hitDeg = Math.toDegrees(f.squashDir.toDouble()).toFloat()
+            translate(f.x - half, f.y - half) {
+                rotate(hitDeg, pivot = pivot) {
+                    scale(1f - f.squash * f.jellyAmt, 1f + f.squash * f.jellyAmt, pivot = pivot) {
+                        rotate(f.angle - hitDeg, pivot = pivot) {
+                            val base = (if (f.fast) 0.5f else 0.55f) * opacity
+                            // Fade by where it is: full above fadeFrom, a faint 15% once well below it.
+                            val below = ((f.y - fadeStart) / fadeLength).coerceIn(0f, 1f)
+                            val eased = below * below * (3 - 2 * below)
+                            stamp.draw(this, palette[f.colorIndex].copy(alpha = (base * (1f - 0.85f * eased)).coerceIn(0f, 1f)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (look != null) SideEffect { look.draw = draw }
     val poke by rememberUpdatedState(onPoke)
     Canvas(
         modifier
@@ -323,32 +355,8 @@ fun BouncingShapes(
                     }
                 },
             ),
-    ) {
-        // Reading the frame clock makes this redraw every frame; nothing to draw before the first one.
-        if (frame == 0L) return@Canvas
-        val fadeStart = size.height * fadeFrom
-        val fadeLength = size.height * 0.3f
-        floaters.forEach { f ->
-            val stamp = f.stamp ?: return@forEach
-            val half = f.sizePx / 2
-            // Squish along the direction it was hit (flatter that way, wider across), then wobble back.
-            val pivot = Offset(half, half)
-            val hitDeg = Math.toDegrees(f.squashDir.toDouble()).toFloat()
-            translate(f.x - half, f.y - half) {
-                rotate(hitDeg, pivot = pivot) {
-                    scale(1f - f.squash * f.jellyAmt, 1f + f.squash * f.jellyAmt, pivot = pivot) {
-                        rotate(f.angle - hitDeg, pivot = pivot) {
-                            val base = (if (f.fast) 0.5f else 0.55f) * opacity
-                            // Fade by where it is: full above fadeFrom, a faint 15% once well below it.
-                            val below = ((f.y - fadeStart) / fadeLength).coerceIn(0f, 1f)
-                            val eased = below * below * (3 - 2 * below)
-                            stamp.draw(this, palette[f.colorIndex].copy(alpha = (base * (1f - 0.85f * eased)).coerceIn(0f, 1f)))
-                        }
-                    }
-                }
-            }
-        }
-    }
+        onDraw = draw,
+    )
 }
 
 /** React: a key was pressed at [at]. Everything wakes up a bit, and nearby shapes get shoved and squished. */

@@ -3,7 +3,6 @@ package com.rigatoni534.pastaplayer.ui
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.asComposePath
@@ -42,6 +41,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import com.kyant.backdrop.highlight.Highlight
+import androidx.compose.ui.draw.drawBehind
 import com.rigatoni534.pastaplayer.ui.glass.glassFill
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -175,16 +175,22 @@ fun LiquidGlassRoot(enabled: Boolean, inside: @Composable () -> Unit) {
         content()
         return
     }
-    val backdrop = rememberLayerBackdrop()
+    val scheme = MaterialTheme.colorScheme
+    val song = songBackdropLook()
+    val spots = glassWallpaperLook()
+    val backdrop = rememberPageBackdrop {
+        drawRect(scheme.surface)
+        song?.invoke(this)
+        spots?.invoke(this)
+    }
     // Everything on screen, for popups to bend: they float over the whole app.
     val appLayer = rememberLayerBackdrop()
     val overlays = remember { GlassOverlayHost() }
-    val scheme = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize()) {
         // Copying the whole app every frame is costly, so it's only recorded while a popup needs it.
         val recordApp = overlays.entries.isNotEmpty()
         Box(Modifier.fillMaxSize().then(if (recordApp) Modifier.layerBackdrop(appLayer) else Modifier)) {
-            Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(scheme.surface).songBackdrop().glassWallpaper())
+            Box(Modifier.fillMaxSize().pageBackdrop(backdrop).background(scheme.surface).songBackdrop().glassWallpaper())
             MaterialTheme(
                 colorScheme = scheme.copy(background = Color.Transparent, surface = Color.Transparent),
                 motionScheme = MaterialTheme.motionScheme,
@@ -242,25 +248,24 @@ fun glassOverlay(content: @Composable () -> Unit): Boolean {
  * has something to bend. The same spots every time, so every copy lines up.
  */
 @Composable
-fun Modifier.glassWallpaper(): Modifier {
+fun Modifier.glassWallpaper(): Modifier = glassWallpaperLook()?.let { drawBehind(it) } ?: this
+
+@Composable
+fun glassWallpaperLook(): (DrawScope.() -> Unit)? {
     // Hidden in settings: the page stays plain and the glass only bends what's on it.
     // Apple's apps keep their own plain backgrounds; and the shapes can be turned off.
-    if (GlassLook.style.faithful || !GlassLook.style.shapes) return this
+    if (GlassLook.style.faithful || !GlassLook.style.shapes) return null
     val c = MaterialTheme.colorScheme
     val palette = listOf(c.primaryContainer, c.tertiaryContainer, c.secondaryContainer, c.primary, c.tertiary)
     // Over a song's backdrop the shapes step back, so the cover shows through.
     val song = LocalSongBackdrop.current?.showing == true
     val strength by animateFloatAsState(if (song) 0.22f else 0.8f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "wallpaper")
     val still = remember { Still() }
-    return drawWithCache {
+    val cut = remember { WallpaperPaths() }
+    return {
         val u = minOf(size.width, size.height)
-        val paths = WallpaperSpots.map { spot ->
-            val px = spot.size * u
-            Polygons[spot.shape].toPath().apply {
-                transform(android.graphics.Matrix().apply { setScale(px, px) })
-            }.asComposePath()
-        }
         fun DrawScope.spots() {
+            val paths = cut.at(u)
             WallpaperSpots.forEachIndexed { i, spot ->
                 val px = spot.size * u
                 translate(spot.x * size.width - px / 2, spot.y * size.height - px / 2) {
@@ -270,10 +275,27 @@ fun Modifier.glassWallpaper(): Modifier {
                 }
             }
         }
-        onDrawBehind {
-            // Not worth keeping while it's still fading.
-            if (strength == 0.22f || strength == 0.8f) still.draw(this, palette to strength) { spots() } else spots()
+        // Not worth keeping while it's still fading.
+        if (strength == 0.22f || strength == 0.8f) still.draw(this, palette to strength) { spots() } else spots()
+    }
+}
+
+/** The spots' outlines, for the last size of screen they were wanted at. */
+private class WallpaperPaths {
+    private var unit = 0f
+    private var paths = emptyList<androidx.compose.ui.graphics.Path>()
+
+    fun at(u: Float): List<androidx.compose.ui.graphics.Path> {
+        if (u != unit) {
+            unit = u
+            paths = WallpaperSpots.map { spot ->
+                val px = spot.size * u
+                Polygons[spot.shape].toPath().apply {
+                    transform(android.graphics.Matrix().apply { setScale(px, px) })
+                }.asComposePath()
+            }
         }
+        return paths
     }
 }
 
@@ -342,6 +364,8 @@ fun Modifier.glassOver(
     // The lens only knows rounded rectangles; other shapes (a cookie key, say) skip the bend.
     val bends = shape is CornerBasedShape && look.bend > 0.01f
     val alpha = (tintAlpha * (if (respectClarity) clarityScale(look.clarity) else 1f)).coerceIn(0f, 1f)
+    val shine = (highlight ?: if (sheen || look.faithful) PaneHighlight else null)?.takeIf { look.highlights || keepHighlight }
+    quickGlass(backdrop, shape, tint.copy(alpha = tint.alpha * alpha), refraction, look, shine, layerBlock)?.let { return it }
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
@@ -351,8 +375,7 @@ fun Modifier.glassOver(
             if (b > 0.1f) blur(b)
             if (bends) lens(refraction.toPx() * look.bend, refraction.toPx() * 2f * look.bend, chromaticAberration = look.rainbow)
         },
-        highlight = (highlight ?: if (sheen || look.faithful) PaneHighlight else null)
-            ?.takeIf { look.highlights || keepHighlight }?.let { h -> { h } },
+        highlight = shine?.let { h -> { h } },
         shadow = null,
         layerBlock = layerBlock,
         onDrawSurface = {

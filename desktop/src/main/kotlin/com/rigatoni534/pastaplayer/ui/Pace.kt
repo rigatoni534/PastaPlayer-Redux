@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlin.concurrent.thread
@@ -87,12 +88,15 @@ object Beat {
     }
 }
 
-private fun picture(density: Density, w: Int, h: Int, block: DrawScope.() -> Unit): ImageBitmap = ImageBitmap(w, h).also {
-    // One of its own when it's drawn from inside another's drawing.
-    CanvasDrawScope().draw(density, androidx.compose.ui.unit.LayoutDirection.Ltr, Canvas(it), Size(w.toFloat(), h.toFloat()), block)
-    // Never drawn on again, so the graphics card can hold on to it.
-    it.asSkiaBitmap().setImmutable()
-}
+/** What [block] draws on [size], kept as a picture [scale] times as sharp. It's never drawn on again, so the graphics card can hold on to it. */
+internal fun picture(density: Density, size: IntSize, scale: Float = 1f, block: DrawScope.() -> Unit): ImageBitmap =
+    ImageBitmap((size.width * scale).roundToInt().coerceAtLeast(1), (size.height * scale).roundToInt().coerceAtLeast(1)).also {
+        val canvas = Canvas(it)
+        canvas.scale(it.width / size.width.toFloat(), it.height / size.height.toFloat())
+        // One of its own when it's drawn from inside another's drawing.
+        CanvasDrawScope().draw(density, LayoutDirection.Ltr, canvas, Size(size.width.toFloat(), size.height.toFloat()), block)
+        it.asSkiaBitmap().setImmutable()
+    }
 
 /** Something that takes work to draw, but rarely changes. */
 class Still {
@@ -108,10 +112,9 @@ class Still {
         val full = IntSize(ceil(scope.size.width).toInt(), ceil(scope.size.height).toInt())
         if (full.width <= 0 || full.height <= 0) return
         val image = kept?.takeIf { size == full && this.key == key } ?: run {
-            val w = (full.width * scale).roundToInt().coerceAtLeast(1)
-            val h = (full.height * scale).roundToInt().coerceAtLeast(1)
-            // Sizes inside [block] in dp come out right too.
-            picture(Density(scope.density * scale, scope.fontScale), w, h, block).also {
+            picture(scope, full, scale, block).also {
+                // Whoever's still drawing the last one has what they need of it.
+                kept?.asSkiaBitmap()?.close()
                 kept = it
                 size = full
                 this.key = key
@@ -128,7 +131,7 @@ class Stamp(private val path: Path, private val size: Float) {
     fun draw(scope: DrawScope, color: Color) {
         // A little room around it, so its edges stay smooth however it's turned.
         val made = image ?: ceil(size + 2 * ROOM).toInt().let { px ->
-            picture(Density(1f), px, px) { translate(ROOM, ROOM) { drawPath(path, Color.White) } }
+            picture(Density(1f), IntSize(px, px)) { translate(ROOM, ROOM) { drawPath(path, Color.White) } }
         }.also { image = it }
         with(scope) {
             translate(-ROOM, -ROOM) {

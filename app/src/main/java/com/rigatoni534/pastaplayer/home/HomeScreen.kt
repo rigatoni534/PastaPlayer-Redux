@@ -5,6 +5,10 @@ package com.rigatoni534.pastaplayer.home
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.IntrinsicSize
+import com.rigatoni534.pastaplayer.ui.Look
+import com.rigatoni534.pastaplayer.ui.pageBackdrop
+import com.rigatoni534.pastaplayer.ui.rememberPageBackdrop
+import com.rigatoni534.pastaplayer.ui.songBackdropLook
 import com.rigatoni534.pastaplayer.ui.LocalWide
 import com.rigatoni534.pastaplayer.Device
 import com.rigatoni534.pastaplayer.music.albumArtUri
@@ -23,8 +27,6 @@ import com.rigatoni534.pastaplayer.settings.springIn
 import com.rigatoni534.pastaplayer.settings.rememberEntrance
 import com.rigatoni534.pastaplayer.settings.SectionHeader
 import com.rigatoni534.pastaplayer.settings.Entrance
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
@@ -106,15 +108,24 @@ fun HomeScreen(onOpenAlbum: (Album) -> Unit, onOpenArtist: (Artist) -> Unit = {}
     // Like Pastaboard: Expressive shapes drift behind Home. In glass mode they get their own layer,
     // so the cards on top bend and blur them.
     val outerGlass = LocalLiquidGlass.current
-    val homeLayer = outerGlass?.let { rememberLayerBackdrop() }
+    val shapes = remember { Look() }
+    val base = LocalGlassBase.current
+    val songLook = songBackdropLook()
+    val homeLayer = outerGlass?.let {
+        rememberPageBackdrop {
+            drawRect(base)
+            songLook?.invoke(this)
+            shapes.draw(this)
+        }
+    }
     val song = LocalSongBackdrop.current?.showing == true
     val running = !LocalTabsCovered.current
     Box(Modifier.fillMaxSize()) {
         if (homeLayer != null) {
-            Box(Modifier.fillMaxSize().layerBackdrop(homeLayer).background(LocalGlassBase.current).songBackdrop()) {
+            Box(Modifier.fillMaxSize().pageBackdrop(homeLayer).background(base).songBackdrop()) {
                 // Under glass the shapes are the point: full colour, all the way down the page
                 // (quieter over a song's cover, so it still shows).
-                BouncingShapes(Modifier.fillMaxSize(), config = ExpressiveConfig.Home.copy(opacity = if (song) 0.7f else 1.6f), running = running)
+                BouncingShapes(Modifier.fillMaxSize(), config = ExpressiveConfig.Home.copy(opacity = if (song) 0.7f else 1.6f), running = running, look = shapes)
             }
         } else {
             BouncingShapes(Modifier.fillMaxSize(), fadeFrom = 0.18f, config = ExpressiveConfig.Home.copy(opacity = if (song) 0.6f else 1f), running = running)

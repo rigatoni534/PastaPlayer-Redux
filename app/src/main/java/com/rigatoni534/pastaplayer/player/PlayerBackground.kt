@@ -24,6 +24,9 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import com.rigatoni534.pastaplayer.ui.coverColors
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import com.rigatoni534.pastaplayer.ui.Look
 import com.rigatoni534.pastaplayer.ui.Still
 import com.rigatoni534.pastaplayer.ui.keepMoving
 import kotlin.math.PI
@@ -39,7 +42,7 @@ private const val Pools = 5
  * old picture is stirred into the new one.
  */
 @Composable
-fun PlayerBackground(cover: Uri?, playing: Boolean, modifier: Modifier = Modifier) {
+fun PlayerBackground(cover: Uri?, playing: Boolean, modifier: Modifier = Modifier, look: Look? = null) {
     val context = LocalContext.current
     val c = MaterialTheme.colorScheme
     val plain = listOf(c.primaryContainer, c.tertiaryContainer, c.secondaryContainer, c.primaryContainer, c.tertiaryContainer)
@@ -87,9 +90,8 @@ fun PlayerBackground(cover: Uri?, playing: Boolean, modifier: Modifier = Modifie
     }
     val dark = c.onSurface.luminanceIsLight()
     val still = remember { Still() }
-    Spacer(
-        modifier.fillMaxSize().drawBehind {
-            still.draw(this, listOf(swirl.value, drift, mix.value, from, to, dark, plain), scale = 0.125f) {
+    val draw: DrawScope.() -> Unit = {
+        still.draw(this, listOf(swirl.value, drift, mix.value, from, to, dark, plain), scale = 0.125f) {
             val turn = (swirl.value + drift) * 2 * PI.toFloat()
             // Mid-swirl the pools draw in toward the middle, like water going round.
             val stirring = sin((mix.value.coerceIn(0f, 1f)) * PI.toFloat())
@@ -117,9 +119,10 @@ fun PlayerBackground(cover: Uri?, playing: Boolean, modifier: Modifier = Modifie
             // Calmer and darker (or lighter) toward the bottom, for the controls.
             val floor = if (dark) Color.Black else Color.White
             drawRect(Brush.verticalGradient(listOf(floor.copy(alpha = if (dark) 0.18f else 0.22f), floor.copy(alpha = if (dark) 0.42f else 0.4f))))
-            }
-        },
-    )
+        }
+    }
+    if (look != null) SideEffect { look.draw = draw }
+    Spacer(modifier.fillMaxSize().drawBehind(draw))
 }
 
 private fun Color.luminanceIsLight() = red * 0.299f + green * 0.587f + blue * 0.114f > 0.5f

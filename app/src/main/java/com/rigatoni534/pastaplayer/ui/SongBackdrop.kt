@@ -85,13 +85,16 @@ fun rememberSongBackdrop(mode: SongBackground, strength: Float, cover: Uri?): So
  * of the surface colour on top so text stays easy to read.
  */
 @Composable
-fun Modifier.songBackdrop(): Modifier {
-    val backdrop = LocalSongBackdrop.current ?: return this
+fun Modifier.songBackdrop(): Modifier = songBackdropLook()?.let { drawBehind(it) } ?: this
+
+@Composable
+fun songBackdropLook(): (DrawScope.() -> Unit)? {
+    val backdrop = LocalSongBackdrop.current ?: return null
     val floor = LocalSolidSurface.current.takeIf { it != Color.Unspecified } ?: MaterialTheme.colorScheme.surface
     val still = remember { Still() }
     // A blur has nothing sharp in it to lose. While it fades it's a new picture every time, which
     // a small one is no trouble for.
-    return drawBehind {
+    return {
         if (backdrop.current != null || backdrop.previous != null) still.draw(
             this, listOf(backdrop.current, backdrop.previous, backdrop.fade.value, backdrop.mode, backdrop.strength, floor), scale = 0.25f,
         ) { drawSongBackdrop(backdrop, floor) }
@@ -108,6 +111,21 @@ fun Modifier.pageFloor(): Modifier {
     val solid = LocalSolidSurface.current.takeIf { it != Color.Unspecified }
         ?: glassBase.takeIf { it != Color.Transparent } ?: MaterialTheme.colorScheme.surface
     return background(solid).songBackdrop().then(if (glassBase != Color.Transparent) Modifier.glassWallpaper() else Modifier)
+}
+
+/** The same as [pageFloor], for glass to bend. */
+@Composable
+fun pageFloorLook(): DrawScope.() -> Unit {
+    val glassBase = LocalGlassBase.current
+    val solid = LocalSolidSurface.current.takeIf { it != Color.Unspecified }
+        ?: glassBase.takeIf { it != Color.Transparent } ?: MaterialTheme.colorScheme.surface
+    val song = songBackdropLook()
+    val spots = glassWallpaperLook()
+    return {
+        drawRect(solid)
+        song?.invoke(this)
+        spots?.invoke(this)
+    }
 }
 
 private fun Modifier.background(color: Color): Modifier = drawBehind { drawRect(color) }
