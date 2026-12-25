@@ -47,15 +47,13 @@ internal class WindowsFrame private constructor(private val window: Pointer, pri
     /** Held on to for as long as the window is: Windows calls it, but doesn't count as using it. */
     private val proc = Proc { w, message, wParam, lParam ->
         when (message) {
-            // All of it is ours.
-            NC_CALC_SIZE if bare && wParam != null -> null
+            // All of it is ours, that's on the screen.
+            NC_CALC_SIZE if bare && wParam != null -> {
+                if (lParam != null && user.IsZoomed(w) && hasTitle()) fitScreen(lParam)
+                null
+            }
             NC_PAINT if bare -> null
             NC_ACTIVATE if bare -> user.CallWindowProcW(before, w, message, wParam, Pointer(-1))
-            MOVING if bare && lParam != null -> {
-                val said = user.CallWindowProcW(before, w, message, wParam, lParam)
-                if (user.IsZoomed(w) && hasTitle()) fitScreen(lParam)
-                said
-            }
             NC_CALC_SIZE if wParam != null && lParam != null && hasTitle() -> {
                 // The rectangle's second number: where the window's inside starts, from the top.
                 val top = lParam.getInt(4)
@@ -75,19 +73,14 @@ internal class WindowsFrame private constructor(private val window: Pointer, pri
     /** Not in full screen. */
     private fun hasTitle() = Pointer.nativeValue(user.GetWindowLongPtrW(window, STYLE)) and CAPTION == CAPTION
 
-    /** Maximized, a window is a little bigger than the screen, to put its frame out of sight. This one has none. [place] is a WINDOWPOS. */
-    private fun fitScreen(place: Pointer) {
-        // Only when it's getting a size.
-        if (place.getInt(32) and KEEP_SIZE != 0) return
-        // Its size, the screen, and the screen without the taskbar: left, top, right, bottom.
+    /** Maximized, a window is a little bigger than the screen, to put its frame out of sight. [inside] is where its inside goes: left, top, right, bottom. */
+    private fun fitScreen(inside: Pointer) {
+        // Its size, the screen, and the screen without the taskbar.
         val info = IntArray(10).also { it[0] = 40 }
         if (!user.GetMonitorInfoW(user.MonitorFromWindow(window, NEAREST), info)) return
-        val whole = info[5] == info[1] && info[6] == info[2] && info[7] == info[3] && info[8] == info[4]
-        place.setInt(16, info[5])
-        place.setInt(20, info[6])
-        place.setInt(24, info[7] - info[5])
+        val whole = (1..4).all { info[it] == info[it + 4] }
         // A taskbar that hides itself needs a sliver to come back from.
-        place.setInt(28, info[8] - info[6] - if (whole) 1 else 0)
+        inside.write(0, intArrayOf(info[5], info[6], info[7], info[8] - if (whole) 1 else 0), 0, 4)
     }
 
     private fun edge(): Int {
@@ -138,7 +131,6 @@ internal class WindowsFrame private constructor(private val window: Pointer, pri
         private const val CORNERS = 33
         private const val ROUND = 2
         private const val NEAREST = 2
-        private const val MOVING = 0x46
         private const val NC_PAINT = 0x85
         private const val NC_ACTIVATE = 0x86
         private const val NC_CALC_SIZE = 0x83

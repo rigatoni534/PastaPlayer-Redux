@@ -97,6 +97,13 @@ fun main() {
             LaunchedEffect(shown) {
                 if (shown) this@Window.window.toFront()
             }
+            LaunchedEffect(window.placement) {
+                // Java makes a window solid for full screen, and leaves it so.
+                val w = this@Window.window
+                if (!TitleBar.roundsItself || window.placement == WindowPlacement.Fullscreen) return@LaunchedEffect
+                while (w.graphicsConfiguration?.device?.fullScreenWindow != null) delay(30)
+                if (w.background?.alpha != 0) w.background = java.awt.Color(0, 0, 0, 0)
+            }
             LaunchedEffect(Unit) {
                 this@Window.window.minimumSize = Dimension(420, 560)
                 TitleBar.takeOver(this@Window.window, window, close = ::exitApplication, hide = { if (hasTray) shown = false else window.isMinimized = true })
