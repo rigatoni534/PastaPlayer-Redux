@@ -212,7 +212,7 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
         // Side by side in a wide window: the cover on the left and the controls on the right. With the
         // lyrics open, the controls slide under the cover and the lyrics get the right half.
         val wide = LocalWide.current
-        val cardW = if (wide) minOf(maxWidth * 0.4f, 480.dp) else 560.dp
+        val cardW = if (wide) minOf(maxWidth * 0.4f, 560.dp) else 560.dp
         val card = with(density) { cardW.toPx() }
         val side = with(density) { 28.dp.toPx() }
         val air = with(density) { 20.dp.toPx() }
@@ -419,7 +419,7 @@ private fun TopBar(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Long) -> U
         Box(
             Modifier
                 .statusBarsPadding()
-                .widthIn(max = if (LocalWide.current) 1240.dp else 560.dp)
+                .widthIn(max = if (LocalWide.current) 1480.dp else 560.dp)
                 .fillMaxWidth()
                 .height(64.dp)
                 .padding(horizontal = 14.dp),

@@ -25,7 +25,7 @@ val LocalPageSides = compositionLocalOf { PageSides(16.dp, 16.dp) }
 val RailWidth = 96.dp
 
 /** Pages don't get wider than this: on a big screen they stay in the middle. */
-private val PageMax = 1240.dp
+private val PageMax = 1480.dp
 
 @Composable
 fun isWideWindow(): Boolean {

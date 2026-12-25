@@ -1,6 +1,6 @@
 # PastaPlayer
 
-A Material 3 Expressive music player for Android, built with Kotlin, Jetpack Compose and Google's
+A Material 3 Expressive music player for Android and PC, built with Kotlin, Jetpack Compose and Google's
 `material3` library. It's the sister app of [Pastaboard](https://github.com/rigatoni534/Pastaboard)
 and shares its look: the same themes, liquid glass and seasonal snow.
 
