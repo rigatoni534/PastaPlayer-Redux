@@ -95,7 +95,8 @@ import androidx.graphics.shapes.Morph
 import com.rigatoni534.pastaplayer.R
 import com.rigatoni534.pastaplayer.ui.MorphShape
 import com.rigatoni534.pastaplayer.ui.ThemePresetRow
-import com.rigatoni534.pastaplayer.ui.theme.googleFontFamily
+import com.rigatoni534.pastaplayer.ui.theme.DefaultFontFamily
+import com.rigatoni534.pastaplayer.ui.theme.rememberGoogleFont
 import kotlin.math.roundToInt
 
 /**
@@ -287,10 +288,9 @@ internal fun FontSheet(current: String?, onDismiss: () -> Unit, onPick: (String?
                     modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
                 )
             }
-            item { FontRow("System font", FontFamily.Default, current == null) { onPick(null) } }
+            item { FontRow("System font", DefaultFontFamily ?: FontFamily.Default, current == null) { onPick(null) } }
             items(SuggestedFonts) { name ->
-                val family = remember(name) { googleFontFamily(name) }
-                FontRow(name, family, current == name) { onPick(name) }
+                FontRow(name, rememberGoogleFont(name), current == name) { onPick(name) }
             }
             item {
                 var custom by rememberSaveable { mutableStateOf("") }
@@ -403,6 +403,8 @@ internal fun CategoryRow(
     summary: String,
     /** Rows spring in one after another, in this order. */
     index: Int = 0,
+    /** Open right next to it (in a wide window). */
+    selected: Boolean = false,
     onClick: () -> Unit,
 ) {
     val ultra = LocalUltraExpressive.current
@@ -437,7 +439,7 @@ internal fun CategoryRow(
     Surface(
         onClick = onClick,
         shape = pressedShape,
-        color = colors.surfaceContainer,
+        color = if (selected) colors.secondaryContainer else colors.surfaceContainer,
         interactionSource = interaction,
         modifier = Modifier.fillMaxWidth().smartTap().graphicsLayer {
             val v = appear.value

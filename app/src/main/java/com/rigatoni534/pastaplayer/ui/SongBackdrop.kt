@@ -31,12 +31,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import coil3.imageLoader
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.request.allowHardware
-import coil3.toBitmap
 import com.rigatoni534.pastaplayer.settings.SongBackground
+import com.rigatoni534.pastaplayer.music.coverPixels
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -200,8 +196,7 @@ private object CoverBackdrops {
         val key = "$mode|$uri"
         cache.get(key)?.let { return it }
         val source = withContext(Dispatchers.IO) {
-            val request = ImageRequest.Builder(context).data(uri).size(96).allowHardware(false).build()
-            (context.imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap()
+            coverPixels(context, uri, 96)
         } ?: return null
         val made = withContext(Dispatchers.Default) {
             val small = Bitmap.createScaledBitmap(source.copy(Bitmap.Config.ARGB_8888, false), 72, 72, true)

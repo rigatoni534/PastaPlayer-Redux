@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.music
 
+import com.rigatoni534.pastaplayer.ui.LocalWide
 import androidx.compose.ui.graphics.FilterQuality
 import com.rigatoni534.pastaplayer.ui.rememberSpin
 import androidx.compose.ui.text.style.TextAlign
@@ -183,6 +184,17 @@ fun SongRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        // Room for the album too in a wide window (unless it's that album's page, or already there).
+        if (showArt && LocalWide.current && subtitle != song.album) {
+            Text(
+                song.album,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(0.7f).padding(horizontal = 16.dp),
+            )
+        }
         SongMenu(song)
     }
 }
@@ -319,7 +331,7 @@ fun PermissionCard(modifier: Modifier = Modifier) {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
             } else {
-                ask.launch(MusicLibrary.permission)
+                ask.launch(MusicSource.permission)
             }
         }) {
             Text(if (refused) "Open settings" else "Allow access")

@@ -1,0 +1,170 @@
+package com.rigatoni534.pastaplayer
+
+import android.content.Context
+import android.widget.Toast
+import androidx.activity.PcBack
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowPosition
+import androidx.compose.ui.window.WindowState
+import androidx.compose.ui.window.application
+import com.rigatoni534.pastaplayer.music.MusicLibrary
+import com.rigatoni534.pastaplayer.music.setUpCovers
+import com.rigatoni534.pastaplayer.playback.PlaybackService
+import com.rigatoni534.pastaplayer.playback.PlayerController
+import com.rigatoni534.pastaplayer.settings.AppSettings
+import com.rigatoni534.pastaplayer.settings.SettingsRepository
+import com.rigatoni534.pastaplayer.ui.theme.DefaultFontFamily
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import java.awt.AWTEvent
+import java.awt.Dimension
+import java.awt.Toolkit
+import java.awt.event.AWTEventListener
+import java.awt.event.MouseEvent
+import kotlin.math.roundToInt
+
+/** The PC version: the phone app's screens in a 16:9 window. */
+fun main() {
+    setUpCovers()
+    val app = Context.app
+    // Read before the window opens, so it opens in the right colours.
+    val first = runBlocking { SettingsRepository.current(app) }
+    MusicLibrary.refresh(app)
+    PlayerController.connect(app)
+    application {
+        PcFiles.quit = ::exitApplication
+        val window = remember { WindowMemory.load() }
+        LaunchedEffect(window) { snapshotFlow { Triple(window.size, window.position, window.placement) }.collectLatest { delay(500); WindowMemory.save(window) } }
+        val scope = rememberCoroutineScope()
+        val settings by remember { SettingsRepository.flow(app) }.collectAsState(first)
+        Window(onCloseRequest = ::exitApplication, state = window, title = "PastaPlayer", icon = appIcon(), onKeyEvent = { shortcut(it, window) }) {
+            LaunchedEffect(Unit) {
+                this@Window.window.minimumSize = Dimension(420, 560)
+                // The mouse's back button.
+                Toolkit.getDefaultToolkit().addAWTEventListener(MouseBack, AWTEvent.MOUSE_EVENT_MASK)
+            }
+            PcApp(settings) { change -> scope.launch { SettingsRepository.update(app, change) } }
+        }
+    }
+}
+
+/** Everything in the window. */
+@Composable
+fun PcApp(settings: AppSettings, change: ((AppSettings) -> AppSettings) -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        PastaPlayerApp(settings, change)
+        PcToasts(Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+/** Android's little messages, drawn like Android does. */
+@Composable
+private fun PcToasts(modifier: Modifier) {
+    val toast = Toast.now
+    LaunchedEffect(toast) {
+        if (toast != null) {
+            delay(if (toast.long) 3_500 else 2_000)
+            if (Toast.now === toast) Toast.now = null
+        }
+    }
+    val last = remember { arrayOfNulls<String>(1) }
+    toast?.let { last[0] = it.text }
+    AnimatedVisibility(toast != null, modifier.padding(bottom = 96.dp), enter = fadeIn(), exit = fadeOut()) {
+        Text(
+            last[0].orEmpty(), color = Color.White, fontSize = 14.sp, fontFamily = DefaultFontFamily,
+            modifier = Modifier.background(Color(0xF02B2B2B), CircleShape).padding(horizontal = 20.dp, vertical = 12.dp),
+        )
+    }
+}
+
+/** Keys that work anywhere nothing else (like a text box) has taken them. */
+private fun shortcut(e: KeyEvent, window: WindowState): Boolean {
+    if (e.type != KeyEventType.KeyDown) return false
+    val command = if (PcFiles.mac) e.isMetaPressed else e.isCtrlPressed
+    when (e.key) {
+        Key.Escape -> if (window.placement == WindowPlacement.Fullscreen && !PcBack.press()) window.placement = WindowPlacement.Floating
+        else if (window.placement != WindowPlacement.Fullscreen) return PcBack.press()
+        Key.F11 -> window.placement = if (window.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen
+        Key.Spacebar, Key.MediaPlayPause -> PlayerController.toggle()
+        Key.MediaNext -> PlayerController.next()
+        Key.MediaPrevious -> PlayerController.previous()
+        Key.DirectionRight -> if (command) PlayerController.next() else return false
+        Key.DirectionLeft -> if (command) PlayerController.previous() else return false
+        Key.DirectionUp -> if (command) volume(0.05f) else return false
+        Key.DirectionDown -> if (command) volume(-0.05f) else return false
+        else -> return false
+    }
+    return true
+}
+
+private fun volume(by: Float) {
+    val now = PlaybackService.changeVolume(by)
+    Toast.makeText(Context.app, "Volume ${(now * 100).roundToInt()}%", Toast.LENGTH_SHORT).show()
+}
+
+private object MouseBack : AWTEventListener {
+    override fun eventDispatched(event: AWTEvent) {
+        if (event is MouseEvent && event.id == MouseEvent.MOUSE_PRESSED && event.button == 4) PcBack.press()
+    }
+}
+
+/** The window opens where and how big it was left (16:9 the first time). */
+private object WindowMemory {
+    private val prefs get() = Context.app.getSharedPreferences("window", Context.MODE_PRIVATE)
+
+    fun load(): WindowState {
+        val screen = runCatching { Toolkit.getDefaultToolkit().screenSize }.getOrDefault(Dimension(1920, 1080))
+        // As big as fits comfortably, up to 1280 × 720.
+        val w = minOf(1280f, screen.width * 0.85f, screen.height * 0.85f * 16 / 9)
+        val size = DpSize(prefs.getFloat("w", w).dp, prefs.getFloat("h", w * 9 / 16).dp)
+        val x = prefs.getFloat("x", Float.NaN)
+        val y = prefs.getFloat("y", Float.NaN)
+        // Not off the edge of a screen that's gone.
+        val seen = x >= -20 && y >= -20 && x < screen.width - 100 && y < screen.height - 100
+        return WindowState(
+            placement = if (prefs.getBoolean("max", false)) WindowPlacement.Maximized else WindowPlacement.Floating,
+            position = if (seen) WindowPosition(x.dp, y.dp) else WindowPosition(Alignment.Center), size = size,
+        )
+    }
+
+    fun save(s: WindowState) {
+        val e = prefs.edit().putBoolean("max", s.placement == WindowPlacement.Maximized)
+        if (s.placement == WindowPlacement.Floating) {
+            e.putFloat("w", s.size.width.value).putFloat("h", s.size.height.value)
+            (s.position as? WindowPosition.Absolute)?.let { e.putFloat("x", it.x.value).putFloat("y", it.y.value) }
+        }
+        e.apply()
+    }
+}

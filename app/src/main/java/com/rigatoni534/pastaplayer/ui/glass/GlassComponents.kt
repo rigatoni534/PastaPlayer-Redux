@@ -2,6 +2,9 @@
 
 package com.rigatoni534.pastaplayer.ui.glass
 
+import androidx.compose.foundation.layout.WindowInsets
+import com.rigatoni534.pastaplayer.ui.LocalWide
+import com.rigatoni534.pastaplayer.ui.LocalPageSides
 import kotlinx.coroutines.launch
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -684,10 +687,13 @@ fun LargeFlexibleTopAppBar(
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
+    // The bar runs the width of the page; its title lines up with what's on the page.
+    val sides = LocalPageSides.current
+    val insets = if (LocalWide.current) WindowInsets(left = sides.start - 16.dp, right = sides.end - 16.dp) else TopAppBarDefaults.windowInsets
     if (!glassActive()) {
         M3LargeFlexibleTopAppBar(
             title = title, modifier = modifier, subtitle = subtitle, navigationIcon = navigationIcon, actions = actions,
-            colors = colors, scrollBehavior = scrollBehavior,
+            colors = colors, scrollBehavior = scrollBehavior, windowInsets = insets,
         )
         return
     }
@@ -697,7 +703,7 @@ fun LargeFlexibleTopAppBar(
         modifier = modifier.scrollEdge(base) { scrollBehavior?.state?.let { max(it.collapsedFraction, it.overlappedFraction) } ?: 0f },
         subtitle = subtitle, navigationIcon = navigationIcon, actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
-        scrollBehavior = scrollBehavior,
+        scrollBehavior = scrollBehavior, windowInsets = insets,
     )
 }
 
@@ -970,8 +976,8 @@ private fun GlassSheet(onDismissRequest: () -> Unit, modifier: Modifier, content
     ) {
         Column(
             modifier
-                .fillMaxWidth()
                 .widthIn(max = 640.dp)
+                .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(top = 48.dp)
                 .onSizeChanged { height = it.height }

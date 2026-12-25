@@ -2,7 +2,7 @@
 
 package com.rigatoni534.pastaplayer.more
 
-import android.os.Build
+import com.rigatoni534.pastaplayer.Device
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.rigatoni534.pastaplayer.extras.snowSeason
@@ -169,7 +169,8 @@ private fun MoreHome(settings: AppSettings, onOpen: (MorePage) -> Unit) {
         } }
 
         item(key = "music") { Box(Modifier.springIn(entrance, 4)) { SectionHeader("Music management") } }
-        item(key = "eq") { Box(Modifier.springIn(entrance, 5)) {
+        // PCs have no equalizer of their own to open.
+        if (!Device.isPc) item(key = "eq") { Box(Modifier.springIn(entrance, 5)) {
             CategoryRow(
                 position = GroupPosition.First,
                 icon = R.drawable.ms_equalizer,
@@ -179,7 +180,7 @@ private fun MoreHome(settings: AppSettings, onOpen: (MorePage) -> Unit) {
                 index = 2,
             ) { openEqualizer(context) }
         } }
-        if (ready != null) item(key = "lyricsSync") { Box(Modifier.springIn(entrance, 6)) { SyncLyricsRow(ready) } }
+        if (ready != null) item(key = "lyricsSync") { Box(Modifier.springIn(entrance, 6)) { SyncLyricsRow(ready, if (Device.isPc) GroupPosition.First else GroupPosition.Middle) } }
         item(key = "rescan") { Box(Modifier.springIn(entrance, 7)) {
             CategoryRow(
                 position = GroupPosition.Last,
@@ -318,7 +319,7 @@ private fun AboutCard(ready: LibraryState.Ready?) {
             Spacer(Modifier.height(16.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Fact(if (AppChannel.experimental) "Experimental channel" else "Stable channel")
-                Fact("Android ${Build.VERSION.RELEASE}")
+                Fact(Device.system)
                 if (ready != null) Fact(if (ready.songs.size == 1) "1 song" else "${ready.songs.size} songs")
             }
             Spacer(Modifier.height(12.dp))
@@ -385,7 +386,7 @@ private fun openEqualizer(context: Context) {
  * it's got, and tapping it stops.
  */
 @Composable
-private fun SyncLyricsRow(ready: LibraryState.Ready) {
+private fun SyncLyricsRow(ready: LibraryState.Ready, position: GroupPosition) {
     val context = LocalContext.current
     val p = LyricsSync.progress
     val summary = when {
@@ -394,7 +395,7 @@ private fun SyncLyricsRow(ready: LibraryState.Ready) {
         else -> "${p.synced} of ${p.total} songs have synced lyrics. Tap to check again"
     }
     CategoryRow(
-        position = GroupPosition.Middle,
+        position = position,
         icon = R.drawable.ms_lyrics,
         shape = MaterialShapes.Sunny,
         title = if (p?.running == true) "Getting synced lyrics…" else "Get synced lyrics",

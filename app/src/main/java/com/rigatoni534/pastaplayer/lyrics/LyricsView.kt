@@ -98,6 +98,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
+import com.rigatoni534.pastaplayer.Device
 import com.rigatoni534.pastaplayer.R
 import com.rigatoni534.pastaplayer.playback.PlayerController
 import com.rigatoni534.pastaplayer.ui.glass.FilledTonalButton
@@ -411,6 +412,8 @@ fun LyricsPane(
                 title = if (s.error) "Couldn't reach LRCLIB" else "No lyrics for this song",
                 body = when {
                     s.error -> "Check your connection and try again."
+                    prefs.folder == null && Device.isPc ->
+                        "There's nothing in the song file or next to it. Choose a folder if your .lrc files are somewhere else. LRCLIB, a free lyrics library, might have them too."
                     prefs.folder == null ->
                         "Got .lrc files? Android doesn't let music apps see them on their own: choose the folder they're in " +
                             "(like Music) and PastaPlayer will find them. LRCLIB, a free lyrics library, might have them too."

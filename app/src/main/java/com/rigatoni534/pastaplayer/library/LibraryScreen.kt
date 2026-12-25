@@ -2,6 +2,12 @@
 
 package com.rigatoni534.pastaplayer.library
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.roundToInt
+import com.rigatoni534.pastaplayer.ui.LocalWide
+import com.rigatoni534.pastaplayer.ui.LocalPageSides
+import com.rigatoni534.pastaplayer.Device
 import com.rigatoni534.pastaplayer.ui.screenSlide
 import com.rigatoni534.pastaplayer.music.LoadingMusic
 import androidx.compose.material3.toShape
@@ -186,6 +192,8 @@ private fun LibraryLists(library: LibraryState, open: (Page) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val ready = library as? LibraryState.Ready
     val subtitle = ready?.takeIf { it.songs.isNotEmpty() }?.let { countText(it.songs.size, "song") + " · " + countText(it.albums.size, "album") }
+    // As many albums to a row as fit.
+    val columns = albumColumns()
     TabPage("Library", subtitle) {
         when (library) {
             LibraryState.NeedsPermission -> item { PermissionCard() }
@@ -197,7 +205,8 @@ private fun LibraryLists(library: LibraryState, open: (Page) -> Unit) {
                         shape = MaterialShapes.Flower,
                         title = "No music yet",
                         body =
-                        "Songs saved on your phone show up here. Copy some music onto it (a Music folder works) and they'll appear by themselves.",
+                        if (Device.isPc) "Songs in your Music folder show up here. Copy some there (or add another folder in Settings → Player) and they'll appear by themselves."
+                        else "Songs saved on your phone show up here. Copy some music onto it (a Music folder works) and they'll appear by themselves.",
                     )
                 }
             } else {
@@ -219,7 +228,7 @@ private fun LibraryLists(library: LibraryState, open: (Page) -> Unit) {
                 val q = query.trim()
                 when (section) {
                     Section.Songs -> songList(library.songs.filter { it.matches(q) }, q)
-                    Section.Albums -> albumGrid(library.albums.filter { it.matches(q) }, q, open)
+                    Section.Albums -> albumGrid(library.albums.filter { it.matches(q) }, q, columns, open)
                     Section.Artists -> artistList(library.artists.filter { it.name.contains(q, ignoreCase = true) }, q, open)
                 }
             }
@@ -299,13 +308,21 @@ private fun LazyListScope.songList(songs: List<Song>, q: String) {
     }
 }
 
-private fun LazyListScope.albumGrid(albums: List<Album>, q: String, open: (Page) -> Unit) {
+/** Two on a phone; more in a wide window. */
+@Composable
+private fun albumColumns(): Int {
+    if (!LocalWide.current) return 2
+    val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val sides = LocalPageSides.current
+    return ((width - sides.start - sides.end) / 196.dp).roundToInt().coerceAtLeast(2)
+}
+
+private fun LazyListScope.albumGrid(albums: List<Album>, q: String, columns: Int, open: (Page) -> Unit) {
     if (albums.isEmpty()) return nothingFound(q)
-    // Two to a row.
-    items(albums.chunked(2), key = { row -> "albums:${row.first().id}" }) { row ->
+    items(albums.chunked(columns), key = { row -> "albums:${row.first().id}" }) { row ->
         Row(expressiveItem().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             row.forEach { album -> AlbumTile(album, Modifier.weight(1f)) { open(Page.OfAlbum(album.id)) } }
-            if (row.size == 1) Spacer(Modifier.weight(1f))
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -395,8 +412,9 @@ private fun AlbumPage(album: Album, onBack: () -> Unit, onArtist: (String) -> Un
         countText(album.songs.size, "song"),
         formatDuration(album.durationMs),
     ).joinToString(" · ")
-    TabPage(album.title, details, navigationIcon = { BackButton(onBack) }) {
-        item {
+    TabPage(
+        album.title, details, navigationIcon = { BackButton(onBack) },
+        about = {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -405,7 +423,7 @@ private fun AlbumPage(album: Album, onBack: () -> Unit, onArtist: (String) -> Un
                     .then(if (glassActive()) Modifier.padding(16.dp) else Modifier),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                AlbumArt(album.artUri, Modifier.fillMaxWidth(0.72f).aspectRatio(1f), RoundedCornerShape(28.dp), iconSize = 64.dp)
+                AlbumArt(album.artUri, Modifier.fillMaxWidth(if (LocalWide.current) 1f else 0.72f).aspectRatio(1f), RoundedCornerShape(28.dp), iconSize = 64.dp)
                 Spacer(Modifier.height(16.dp))
                 // The artists, each a link to their page.
                 Text(
@@ -423,7 +441,8 @@ private fun AlbumPage(album: Album, onBack: () -> Unit, onArtist: (String) -> Un
                     modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
                 )
             }
-        }
+        },
+    ) {
         itemsIndexed(album.songs, key = { _, s -> s.id }) { i, song ->
             SongRow(
                 song,
@@ -444,20 +463,20 @@ private fun ArtistPage(artist: Artist, onBack: () -> Unit, onAlbum: (Album) -> U
         artist.name,
         countText(artist.albums.size, "album") + " · " + countText(artist.songs.size, "song"),
         navigationIcon = { BackButton(onBack) },
-    ) {
-        item {
-            // The artist in the same shape they have in the list, nice and big.
-            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(176.dp), shapeFor(artist.name), iconSize = 64.dp)
+        about = {
+            Column {
+                // The artist in the same shape they have in the list, nice and big.
+                Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(if (LocalWide.current) 300.dp else 176.dp), shapeFor(artist.name), iconSize = 64.dp)
+                }
+                PlayButtons(
+                    onPlay = { PlayerController.play(artist.songs) },
+                    onShuffle = { PlayerController.play(artist.songs, shuffled = true) },
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
             }
-        }
-        item {
-            PlayButtons(
-                onPlay = { PlayerController.play(artist.songs) },
-                onShuffle = { PlayerController.play(artist.songs, shuffled = true) },
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
-        }
+        },
+    ) {
         item {
             Text(
                 "Albums",

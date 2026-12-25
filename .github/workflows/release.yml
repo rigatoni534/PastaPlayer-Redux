@@ -5,6 +5,9 @@
 #      branch, which GitHub Pages serves. The app's updater reads that version file first.
 #   2. GitHub Releases is the backup: a draft release with the same APK is made. Nothing is
 #      published there until someone presses Publish on GitHub.
+#   3. The PC version's Windows installer goes on that same draft release, after the phone's part is
+#      done (so trouble with it never holds up the phone's). The PC version's updater looks at the
+#      published GitHub releases for a newer installer.
 #
 # It runs by itself on every push to main or experimental: it always builds and tests, and it
 # publishes (website + draft release) when the version isn't on the website yet. It can also be run
@@ -43,11 +46,17 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      channel: ${{ steps.version.outputs.channel }}
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      github: ${{ steps.version.outputs.github }}
     steps:
       - name: Check out
         uses: actions/checkout@v4
 
       - name: Work out the channel and version
+        id: version
         run: |
           # versionName is appVersion, plus ".tinyNumber" when showTiny is true (see app/build.gradle.kts).
           version=$(sed -n 's/^val appVersion = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
@@ -93,6 +102,12 @@ jobs:
               echo "GITHUB_RELEASE=true" >> "$GITHUB_ENV"
             fi
           fi
+          {
+            echo "channel=$channel"
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "github=$(sed -n 's/^GITHUB_RELEASE=//p' "$GITHUB_ENV" | tail -1)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -182,3 +197,58 @@ jobs:
             gh release create "$TAG" "$APK" --draft "${pre[@]}" --target "$(git rev-parse HEAD)" \
               --title "$NAME" --notes-file "$notes"
           fi
+
+  pc:
+    needs: release
+    # Experimental is for the phone only.
+    if: needs.release.outputs.channel == 'stable'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      TAG: ${{ needs.release.outputs.tag }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Test and build the installer
+        run: |
+          bash ./gradlew --no-daemon :desktop:test :desktop:packageMsi
+          cp desktop/build/compose/binaries/main/msi/*.msi "PastaPlayer-$VERSION.msi"
+          ls -l *.msi
+          echo "SHA256=$(sha256sum "PastaPlayer-$VERSION.msi" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+      - name: Install it and play something
+        shell: pwsh
+        run: ./.github/try-pc.ps1 -Msi "PastaPlayer-$env:VERSION.msi"
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pc-pictures
+          path: |
+            pc-*.png
+            *.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Add it to the GitHub release
+        if: needs.release.outputs.github == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" "PastaPlayer-$VERSION.msi" --clobber
+          echo "PastaPlayer-$VERSION.msi: SHA-256 $SHA256"

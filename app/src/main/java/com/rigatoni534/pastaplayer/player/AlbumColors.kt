@@ -14,15 +14,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import coil3.imageLoader
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.request.allowHardware
-import coil3.toBitmap
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.ktx.themeColorOrNull
+import com.rigatoni534.pastaplayer.music.coverPixels
 import com.rigatoni534.pastaplayer.ui.LocalGlassBase
 import com.rigatoni534.pastaplayer.ui.LocalSolidSurface
 import com.rigatoni534.pastaplayer.ui.coverColors
@@ -40,8 +36,7 @@ private object CoverColors {
     suspend fun of(context: Context, uri: Uri): Color? {
         known[uri]?.let { return if (it == None) null else Color(it) }
         val color = withContext(Dispatchers.IO) {
-            val request = ImageRequest.Builder(context).data(uri).size(112).allowHardware(false).build()
-            val bitmap = (context.imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap() ?: return@withContext null
+            val bitmap = coverPixels(context, uri, 112) ?: return@withContext null
             withContext(Dispatchers.Default) { bitmap.asImageBitmap().themeColorOrNull() }
         }
         known[uri] = color?.copy(alpha = 1f)?.toArgb() ?: None

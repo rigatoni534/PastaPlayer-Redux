@@ -10,6 +10,21 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 New features are tried out first in [PastaPlayer Experimental](https://github.com/rigatoni534/PastaPlayer-Redux/tree/experimental),
 on the `experimental` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
+## PastaPlayer for PC
+
+The same app for Windows, laid out for a wide 16:9 window: tabs down the side, album and artist pages next to their
+songs, Settings in two panes, and the full player with the cover, controls and lyrics side by side. Make the window
+narrow and it's the phone's layout. The installer (`PastaPlayer-<version>.msi`) is with each
+[GitHub release](https://github.com/rigatoni534/PastaPlayer-Redux/releases).
+
+It plays your Music folder (add others in Settings → Player): MP3, FLAC, M4A, Ogg, Opus, WAV and more. Space plays and
+pauses, Ctrl+←/→ skip, Ctrl+↑/↓ change the volume, F11 fills the screen, Esc goes back, and media keys work while it's
+the window in front.
+
+It's in [`desktop`](desktop) and compiles the phone app's own source, so both always look and work the same; the few files
+that talk to Android have counterparts there. Sound and tags are read with FFmpeg (LGPL). To run it from the source:
+`./gradlew :desktop:run`.
+
 ## What's in it so far
 
 - **Library**: every song on the phone (read from Android's media library), sorted into Songs, Albums and

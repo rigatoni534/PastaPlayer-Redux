@@ -2,6 +2,11 @@
 
 package com.rigatoni534.pastaplayer.home
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
+import com.rigatoni534.pastaplayer.ui.LocalWide
+import com.rigatoni534.pastaplayer.Device
 import com.rigatoni534.pastaplayer.music.albumArtUri
 import com.rigatoni534.pastaplayer.stats.listeningTime
 import com.rigatoni534.pastaplayer.stats.rememberListeningSummary
@@ -89,7 +94,7 @@ import java.util.Calendar
 fun HomeScreen(onOpenAlbum: (Album) -> Unit, onOpenArtist: (Artist) -> Unit = {}, onOpenStats: () -> Unit = {}, pastaboard: Boolean = false) {
     val library = rememberLibrary()
     // A handful of songs, picked again each time the library changes or the app restarts.
-    val picks = remember(library) { (library as? LibraryState.Ready)?.songs?.shuffled()?.take(5).orEmpty() }
+    val picks = remember(library) { (library as? LibraryState.Ready)?.songs?.shuffled()?.take(if (Device.isPc) 6 else 5).orEmpty() }
     val rediscover = remember(library) {
         val ready = library as? LibraryState.Ready
         if (ready == null || ready.albums.size <= 12) emptyList() else {
@@ -133,6 +138,7 @@ private fun HomeList(
 ) {
     // Better Together: Pastaboard is waiting for the user to allow PastaPlayer.
     val allow = CoolIntegrations.needsAllowing?.takeIf { pastaboard && !PastaboardCard.dismissed }
+    val wide = LocalWide.current
     TabPage("PastaPlayer", greeting(), transparent = true) {
         if (allow != null) item(key = "pastaboard") { PastaboardAllowCard(allow, Modifier.animateItem().padding(bottom = 8.dp)) }
         when (library) {
@@ -145,12 +151,21 @@ private fun HomeList(
                         shape = MaterialShapes.Flower,
                         title = "No music yet",
                         body =
-                        "Copy some music onto your phone and it'll show up here, ready to play.",
+                        if (Device.isPc) "Copy some music into your Music folder and it'll show up here, ready to play."
+                        else "Copy some music onto your phone and it'll show up here, ready to play.",
                     )
                 }
             } else {
-                item { Box(Modifier.springIn(entrance, 0)) { ShuffleAllCard(library.songs.size) { PlayerController.play(library.songs, shuffled = true) } } }
-                item(key = "listening") { Box(Modifier.springIn(entrance, 1).padding(top = 8.dp)) { ListeningCard(onOpenStats) } }
+                val shuffleAll = { PlayerController.play(library.songs, shuffled = true) }
+                if (wide) item(key = "cards") {
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.weight(1f).springIn(entrance, 0)) { ShuffleAllCard(library.songs.size, Modifier.fillMaxHeight(), shuffleAll) }
+                        Box(Modifier.weight(1f).springIn(entrance, 1)) { ListeningCard(Modifier.fillMaxHeight(), onOpenStats) }
+                    }
+                } else {
+                    item { Box(Modifier.springIn(entrance, 0)) { ShuffleAllCard(library.songs.size, onClick = shuffleAll) } }
+                    item(key = "listening") { Box(Modifier.springIn(entrance, 1).padding(top = 8.dp)) { ListeningCard(onClick = onOpenStats) } }
+                }
                 item { Box(Modifier.springIn(entrance, 1)) { Heading("Recently added") } }
                 item { Box(Modifier.springIn(entrance, 2)) { AlbumRow(library.recentAlbums.take(12), onOpenAlbum) } }
                 if (picks.size >= 3) {
@@ -159,7 +174,20 @@ private fun HomeList(
                             Heading("Quick picks", HeadingAction("Shuffle these", R.drawable.ms_shuffle) { PlayerController.play(picks, shuffled = true) })
                         }
                     }
-                    itemsIndexed(picks, key = { _, s -> "pick:${s.id}" }) { i, song ->
+                    if (wide) item(key = "picks") {
+                        // Two lists side by side.
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            picks.indices.chunked((picks.size + 1) / 2).forEachIndexed { side, part ->
+                                Column(Modifier.weight(1f)) {
+                                    part.forEachIndexed { row, i ->
+                                        Box(Modifier.springIn(entrance, 4 + row * 2 + side)) {
+                                            SongRow(picks[i], onClick = { PlayerController.play(picks, i) }, index = row, count = part.size)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else itemsIndexed(picks, key = { _, s -> "pick:${s.id}" }) { i, song ->
                         Box(Modifier.springIn(entrance, 4 + i)) {
                             SongRow(song, onClick = { PlayerController.play(picks, i) }, index = i, count = picks.size)
                         }
@@ -205,14 +233,14 @@ private fun Heading(text: String, action: HeadingAction? = null) {
 
 /** How long you've listened: all of it big, today and this week next to it, and your top song. Opens the statistics. */
 @Composable
-private fun ListeningCard(onClick: () -> Unit) {
+private fun ListeningCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val stats = rememberListeningSummary()
     val press = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(pressedCorner(press, 28.dp, 40.dp))
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().pressSquish(press, 0.97f),
+        modifier = modifier.fillMaxWidth().pressSquish(press, 0.97f),
         shape = shape,
         interactionSource = press,
         color = c.surfaceContainer,
@@ -289,13 +317,13 @@ private fun ArtistRow(artists: List<Artist>, onOpen: (Artist) -> Unit) {
 @Composable
 private fun AlbumRow(albums: List<Album>, onOpen: (Album) -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        items(albums, key = { it.id }) { album -> AlbumTile(album, Modifier.width(156.dp)) { onOpen(album) } }
+        items(albums, key = { it.id }) { album -> AlbumTile(album, Modifier.width(if (LocalWide.current) 184.dp else 156.dp)) { onOpen(album) } }
     }
 }
 
 /** A big accent card that shuffles the whole library. */
 @Composable
-private fun ShuffleAllCard(count: Int, onClick: () -> Unit) {
+private fun ShuffleAllCard(count: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val press = remember { MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
@@ -303,7 +331,7 @@ private fun ShuffleAllCard(count: Int, onClick: () -> Unit) {
     val turn by animateFloatAsState(if (pressed) 45f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "shuffleTurn")
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().pressSquish(press, 0.97f),
+        modifier = modifier.fillMaxWidth().pressSquish(press, 0.97f),
         shape = RoundedCornerShape(pressedCorner(press, 32.dp, 48.dp)),
         interactionSource = press,
         color = c.accentCard,

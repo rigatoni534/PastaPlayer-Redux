@@ -6,6 +6,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.MediaStore
 import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import coil3.decode.DataSource
 import coil3.decode.ImageSource
 import coil3.fetch.FetchResult
@@ -33,6 +34,11 @@ class FullCover(val songId: Long, val album: Uri?) {
         .size(2_160)
         .precision(Precision.INEXACT)
         .build()
+
+    /** Gets it ready, so it's there when it's shown. */
+    fun load(context: Context) {
+        SingletonImageLoader.get(context).enqueue(request(context))
+    }
 
     private object Factory : Fetcher.Factory<FullCover> {
         override fun create(data: FullCover, options: Options, imageLoader: ImageLoader) = Fetcher { data.read(options.context) }

@@ -2,6 +2,13 @@
 
 package com.rigatoni534.pastaplayer.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,6 +47,8 @@ fun TabPage(
     listState: LazyListState = rememberLazyListState(),
     /** See-through page and title bar, for a page with its own background (Home's shapes). */
     transparent: Boolean = false,
+    /** What the page is about (an album's cover, say): above the list, or next to it in a wide window. */
+    about: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -58,11 +67,34 @@ fun TabPage(
             )
         },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            state = listState,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp + LocalBottomBarSpace.current),
-            content = content,
-        )
+        val sides = LocalPageSides.current
+        val top = padding.calculateTopPadding() + 8.dp
+        val bottom = 24.dp + LocalBottomBarSpace.current
+        if (about != null && LocalWide.current) {
+            Row(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = sides.start, top = top, bottom = bottom)
+                        .width(340.dp),
+                ) { about() }
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    state = listState,
+                    contentPadding = PaddingValues(start = 28.dp, end = sides.end, top = top, bottom = bottom),
+                    content = content,
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                state = listState,
+                contentPadding = PaddingValues(start = sides.start, end = sides.end, top = top, bottom = bottom),
+            ) {
+                if (about != null) item { about() }
+                content()
+            }
+        }
     }
 }

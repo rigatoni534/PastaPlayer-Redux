@@ -1,5 +1,8 @@
 package com.rigatoni534.pastaplayer.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -163,7 +166,10 @@ val LocalGlassBase = compositionLocalOf { Color.Transparent }
  * on top with see-through backgrounds, and [LocalLiquidGlass] set so cards and bars turn to glass.
  */
 @Composable
-fun LiquidGlassRoot(enabled: Boolean, content: @Composable () -> Unit) {
+fun LiquidGlassRoot(enabled: Boolean, inside: @Composable () -> Unit) {
+    // Turning glass on or off moves the app in or out of the glass; it stays on the page it was on.
+    val latest by androidx.compose.runtime.rememberUpdatedState(inside)
+    val content = remember { androidx.compose.runtime.movableContentOf { latest() } }
     if (!enabled) {
         content()
         return
@@ -385,6 +391,8 @@ fun GlassTabBar(
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** Down the side instead of along the bottom (a wide window). */
+    vertical: Boolean = false,
     item: @Composable (index: Int, selected: Boolean) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -397,44 +405,48 @@ fun GlassTabBar(
     // Held: the pill swells up and bends more, like a lens lifted off the bar.
     val lift by animateFloatAsState(if (dragging) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 500f), label = "pillLift")
     val shown = pos.value.roundToInt().coerceIn(0, count - 1)
-    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
+    Box(if (vertical) modifier else modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
         BoxWithConstraints(
             Modifier
-                .fillMaxWidth()
-                .height(64.dp)
+                .then(if (vertical) Modifier.width(76.dp).height(74.dp * count) else Modifier.fillMaxWidth().height(64.dp))
                 .glassOver(backdrop, CircleShape, colors.surfaceContainer, tintAlpha = 0.5f, blur = 8.dp, refraction = 20.dp, highlight = Highlight(alpha = 0.3f), keepHighlight = true)
-                .pointerInput(count) {
-                    val tabPx = size.width / count.toFloat()
+                .pointerInput(count, vertical) {
+                    val tabPx = (if (vertical) size.height else size.width) / count.toFloat()
                     fun release() {
                         val t = pos.value.roundToInt().coerceIn(0, count - 1)
                         dragging = false
                         scope.launch { pos.animateTo(t.toFloat(), settle) }
                         if (t != selected) onSelect(t)
                     }
-                    detectHorizontalDragGestures(
-                        onDragStart = { at ->
-                            dragging = true
-                            // The pill jumps to your finger.
-                            scope.launch { pos.animateTo((at.x / tabPx - 0.5f).coerceIn(0f, count - 1f), spring(0.7f, 900f)) }
-                        },
-                        onDragEnd = ::release,
-                        onDragCancel = ::release,
-                    ) { change, dx ->
+                    fun grab(at: Float) {
+                        dragging = true
+                        // The pill jumps to your finger.
+                        scope.launch { pos.animateTo((at / tabPx - 0.5f).coerceIn(0f, count - 1f), spring(0.7f, 900f)) }
+                    }
+                    fun slide(by: Float) {
+                        scope.launch { pos.snapTo((pos.value + by / tabPx).coerceIn(-0.25f, count - 0.75f)) }
+                    }
+                    if (vertical) detectVerticalDragGestures({ grab(it.y) }, ::release, ::release) { change, dy ->
                         change.consume()
-                        scope.launch { pos.snapTo((pos.value + dx / tabPx).coerceIn(-0.25f, count - 0.75f)) }
+                        slide(dy)
+                    } else detectHorizontalDragGestures({ grab(it.x) }, ::release, ::release) { change, dx ->
+                        change.consume()
+                        slide(dx)
                     }
                 },
         ) {
-            val w = maxWidth / count
+            val w = if (vertical) maxWidth else maxWidth / count
+            val h = if (vertical) maxHeight / count else maxHeight
             // Stretch along the way it's going, faster = longer and thinner, like a drop of liquid.
             val stretch = (kotlin.math.abs(pos.velocity) * 0.07f).coerceAtMost(0.5f)
-            val sx = 1f + stretch + lift * 0.16f
-            val sy = 1f - stretch * 0.28f + lift * 0.16f
+            val along = 1f + stretch + lift * 0.16f
+            val across = 1f - stretch * 0.28f + lift * 0.16f
+            val sx = if (vertical) across else along
+            val sy = if (vertical) along else across
             Box(
                 Modifier
-                    .offset(x = w * pos.value)
-                    .width(w)
-                    .fillMaxHeight()
+                    .offset(x = if (vertical) 0.dp else w * pos.value, y = if (vertical) h * pos.value else 0.dp)
+                    .size(w, h)
                     .padding(5.dp)
                     .glassOver(
                         // Tinted with primary container, so the picked tab (in primary) always stands out.
@@ -448,7 +460,11 @@ fun GlassTabBar(
                         },
                     ),
             )
-            Row(Modifier.fillMaxSize()) {
+            if (vertical) Column(Modifier.fillMaxSize()) {
+                repeat(count) { i ->
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { item(i, i == shown) }
+                }
+            } else Row(Modifier.fillMaxSize()) {
                 repeat(count) { i ->
                     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { item(i, i == shown) }
                 }

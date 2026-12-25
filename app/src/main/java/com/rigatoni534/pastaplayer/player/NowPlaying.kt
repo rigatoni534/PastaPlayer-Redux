@@ -2,6 +2,11 @@
 
 package com.rigatoni534.pastaplayer.player
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.geometry.Offset
+import com.rigatoni534.pastaplayer.ui.LocalWide
 import com.rigatoni534.pastaplayer.music.FullCover
 import com.kyant.backdrop.highlight.Highlight
 import android.content.ContentUris
@@ -189,7 +194,7 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
     LaunchedEffect(next?.mediaId) {
         // Not while this one's still arriving.
         delay(1_500)
-        next?.fullCover?.let { coil3.SingletonImageLoader.get(context).enqueue(it.request(context)) }
+        next?.fullCover?.let { it.load(context) }
         next?.cover?.let { prepareCoverColors(context, it) }
     }
     val stages = remember { StageHolder() }
@@ -203,18 +208,45 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
         val screenH = constraints.maxHeight
         var barBottom by remember { mutableIntStateOf(0) }
         var cardTop by remember { mutableIntStateOf(0) }
+        var cardHeight by remember { mutableIntStateOf(0) }
+        // Side by side in a wide window: the cover on the left and the controls on the right. With the
+        // lyrics open, the controls slide under the cover and the lyrics get the right half.
+        val wide = LocalWide.current
+        val cardW = if (wide) minOf(maxWidth * 0.4f, 480.dp) else 560.dp
+        val card = with(density) { cardW.toPx() }
         val side = with(density) { 28.dp.toPx() }
         val air = with(density) { 20.dp.toPx() }
-        val measured = barBottom > 0 && cardTop > barBottom
+        val measured = if (wide) barBottom > 0 && cardHeight > 0 else barBottom > 0 && cardTop > barBottom
+        val gap = with(density) { 56.dp.toPx() }
 
         // The cover's two places on the player: big in the middle, or small above the lyrics.
-        val big = remember(screenW, barBottom, cardTop) {
+        val big = remember(screenW, screenH, barBottom, if (wide) 0 else cardTop, wide) {
+            if (wide) {
+                val s = minOf(screenH - barBottom - 2 * gap * 0.75f, screenW - card - gap - 2 * side, with(density) { 720.dp.toPx() }).coerceAtLeast(1f)
+                val x = (screenW - s - gap - card) / 2
+                val y = (barBottom + screenH - s) / 2
+                return@remember Rect(x, y, x + s, y + s)
+            }
             val s = minOf(screenW - 2 * side, cardTop - barBottom - 2 * air, with(density) { 440.dp.toPx() }).coerceAtLeast(1f)
             val y = (barBottom + cardTop - s) / 2
             Rect((screenW - s) / 2, y, (screenW + s) / 2, y + s)
         }
         val smallDp = (maxWidth * 0.44f).coerceAtMost(200.dp)
         val small = with(density) { smallDp.toPx() }
+        // The cover and the controls next to the lyrics, one above the other.
+        val beside = remember(screenW, screenH, barBottom, cardHeight, wide) {
+            val room = screenH - barBottom - cardHeight - air * 3
+            val s = minOf(room, card).coerceAtLeast(1f)
+            val x = maxOf(side, (screenW * 0.44f - card) / 2)
+            val y = barBottom + air + (room - s) / 2
+            Rect(x + (card - s) / 2, y, x + (card + s) / 2, y + s)
+        }
+        fun cardPlace(): IntOffset {
+            val t = turn.value
+            val from = Offset(big.right + gap, (barBottom + screenH - cardHeight) / 2f)
+            val to = Offset(beside.center.x - card / 2, beside.bottom + air)
+            return IntOffset(lerp(from.x, to.x, t).toInt(), lerp(from.y, to.y, t).toInt())
+        }
         // Paused, the big cover steps back and its corners round off; playing, it springs forward.
         val step = animateFloatAsState(if (playing) 1f else 0.86f, motion.slowSpatialSpec(), label = "coverScale")
         val round = animateDpAsState(if (playing) 36.dp else 60.dp, motion.slowSpatialSpec(), label = "coverCorner")
@@ -224,7 +256,7 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
             val shrink = big.width * (1f - step.value) / 2
             val front = Rect(big.left + shrink, big.top + shrink, big.right - shrink, big.bottom - shrink)
             val top = stage.coverTop() ?: (-small * 1.5f)
-            val header = Rect((screenW - small) / 2, top + air, (screenW + small) / 2, top + air + small)
+            val header = if (wide) beside else Rect((screenW - small) / 2, top + air, (screenW + small) / 2, top + air + small)
             val open = lerp(front, header, turn.value)
             val from = sheet.miniCover
             return if (sheet.p >= 1f || from.width <= 0f) open else lerp(from, open, sheet.p)
@@ -258,7 +290,7 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
                     translationX = r.left - big.left
                     translationY = r.top - big.top
                     // Slips away under the bar at the top as the lyrics carry it up.
-                    val inView = ((r.bottom - barBottom) / (small * 0.7f)).coerceIn(0f, 1f)
+                    val inView = if (wide) 1f else ((r.bottom - barBottom) / (small * 0.7f)).coerceIn(0f, 1f)
                     alpha = if (!measured) 0f else lerp(1f, inView, (turn.value * sheet.p).coerceIn(0f, 1f))
                 },
                 spin = { (sheet.miniSpin() % 360f).let { if (it > 180f) it - 360f else it } * (1f - sheet.stage(0f, 0.75f)) },
@@ -277,10 +309,14 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
                 LyricsPane(
                     loader, prefs.lyrics, stage,
                     top = with(density) { barBottom.toDp() },
-                    cover = smallDp + 36.dp,
-                    bottom = with(density) { (screenH - cardTop).toDp() },
-                    behindControls = clearControls,
-                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                    // On their own side there's no cover above the first line, but it starts further down.
+                    cover = if (wide) with(density) { (screenH * 0.22f).toDp() } else smallDp + 36.dp,
+                    bottom = if (wide) 0.dp else with(density) { (screenH - cardTop).toDp() },
+                    behindControls = clearControls || wide,
+                    modifier = Modifier.fillMaxSize().padding(
+                        start = if (wide) with(density) { (beside.center.x + card / 2).toDp() } + 32.dp else 0.dp,
+                        end = if (wide) 32.dp else 0.dp,
+                    ).graphicsLayer {
                         val t = turn.value.coerceIn(0f, 1f)
                         alpha = t * sheet.stage(0.35f, 0.9f)
                         translationY = (1f - t) * 90.dp.toPx()
@@ -300,12 +336,13 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
                     .appearsWith(sheet, 0.4f, 0.9f, rise = -48f),
             )
             Column(
-                Modifier
+                (if (wide) Modifier.align(Alignment.TopStart).offset { cardPlace() }.width(cardW).onSizeChanged { cardHeight = it.height }
+                else Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(start = 14.dp, end = 14.dp, bottom = 14.dp)
                     .widthIn(max = 560.dp)
-                    .fillMaxWidth()
+                    .fillMaxWidth())
                     .onGloballyPositioned { cardTop = it.positionIn(sheet).top.toInt() }
                     .graphicsLayer { alpha = sheet.stage(0.06f, 0.45f) }
                     .then(
@@ -382,7 +419,7 @@ private fun TopBar(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Long) -> U
         Box(
             Modifier
                 .statusBarsPadding()
-                .widthIn(max = 560.dp)
+                .widthIn(max = if (LocalWide.current) 1240.dp else 560.dp)
                 .fillMaxWidth()
                 .height(64.dp)
                 .padding(horizontal = 14.dp),

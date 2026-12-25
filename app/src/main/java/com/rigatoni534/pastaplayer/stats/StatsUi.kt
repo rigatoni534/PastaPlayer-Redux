@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.stats
 
+import com.rigatoni534.pastaplayer.Device
 import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateContentSize
@@ -333,9 +334,9 @@ private fun ClearStats() {
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf(false) }
     Group(GroupPosition.Single) {
-        SettingTitle(R.drawable.ms_lock, "Only on this phone")
+        SettingTitle(R.drawable.ms_lock, "Only on this ${Device.name}")
         SettingSubtitle(
-            "PastaPlayer counts from version 0.7.0 on, and nothing leaves your phone. A play is 30 seconds or more of a song; " +
+            "PastaPlayer counts from version 0.7.0 on, and nothing leaves your ${Device.name}. A play is 30 seconds or more of a song; " +
                 "a skip is moving on before it's half over.",
         )
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {

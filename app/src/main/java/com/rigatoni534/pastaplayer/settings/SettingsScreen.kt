@@ -2,6 +2,16 @@
 
 package com.rigatoni534.pastaplayer.settings
 
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.fillMaxSize
+import com.rigatoni534.pastaplayer.ui.LocalWide
+import com.rigatoni534.pastaplayer.ui.PageSides
+import com.rigatoni534.pastaplayer.ui.LocalPageSides
+import com.rigatoni534.pastaplayer.musicPlaces
+import com.rigatoni534.pastaplayer.Device
 import android.app.Activity
 import android.net.Uri
 import android.os.Build
@@ -144,6 +154,30 @@ fun SettingsScreen(settings: AppSettings, onChange: SettingsChange) {
     val page = SettingsPage.entries.firstOrNull { it.name == pageName }
     val motion = MaterialTheme.motionScheme
 
+    // Wide windows have room for both: the categories on the left, the picked one on the right.
+    if (LocalWide.current) {
+        val sides = LocalPageSides.current
+        val shown = page ?: SettingsPage.Look
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.width(sides.start + 380.dp)) {
+                CompositionLocalProvider(LocalPageSides provides PageSides(sides.start, 14.dp)) { SettingsHome(shown) { pageName = it.name } }
+            }
+            CompositionLocalProvider(LocalPageSides provides PageSides(14.dp, sides.end)) {
+                AnimatedContent(
+                    shown,
+                    Modifier.weight(1f),
+                    transitionSpec = {
+                        val down = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                        (slideInVertically(motion.defaultSpatialSpec()) { it / 10 * down } + fadeIn(motion.defaultEffectsSpec()))
+                            .togetherWith(fadeOut(motion.fastEffectsSpec()))
+                    },
+                    label = "settingsPane",
+                ) { p -> SettingsPageScaffold(p.title, onBack = null) { settingsPage(p, settings, onChange) } }
+            }
+        }
+        return
+    }
+
     // Predictive back: swiping back shows the settings home underneath.
     PredictiveBackHost(
         current = page,
@@ -163,22 +197,25 @@ fun SettingsScreen(settings: AppSettings, onChange: SettingsChange) {
             }
         } else {
             SettingsPageScaffold(p.title, onBack = { pageName = null }) {
-                when (p) {
-                    SettingsPage.Look -> lookPage(settings, onChange)
-                    SettingsPage.Song -> songPage(settings, onChange)
-                    SettingsPage.Glass -> glassPage(settings, onChange)
-                    SettingsPage.Expressive -> expressivePage(settings, onChange)
-                    SettingsPage.Lyrics -> lyricsPage(settings, onChange)
-                    SettingsPage.Player -> playerPage(settings, onChange)
-                    SettingsPage.Cool -> coolPage(settings, onChange)
-                }
+                settingsPage(p, settings, onChange)
             }
         }
     }
 }
 
+private fun LazyListScope.settingsPage(page: SettingsPage, settings: AppSettings, onChange: SettingsChange) = when (page) {
+    SettingsPage.Look -> lookPage(settings, onChange)
+    SettingsPage.Song -> songPage(settings, onChange)
+    SettingsPage.Glass -> glassPage(settings, onChange)
+    SettingsPage.Expressive -> expressivePage(settings, onChange)
+    SettingsPage.Lyrics -> lyricsPage(settings, onChange)
+    SettingsPage.Player -> playerPage(settings, onChange)
+    SettingsPage.Cool -> coolPage(settings, onChange)
+}
+
+/** The categories. [shown] is the one that's open next to them, in a wide window. */
 @Composable
-private fun SettingsHome(onOpen: (SettingsPage) -> Unit) {
+private fun SettingsHome(shown: SettingsPage? = null, onOpen: (SettingsPage) -> Unit) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -192,10 +229,11 @@ private fun SettingsHome(onOpen: (SettingsPage) -> Unit) {
         },
     ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp + LocalBottomBarSpace.current),
+            contentPadding = PaddingValues(start = LocalPageSides.current.start, end = LocalPageSides.current.end, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp + LocalBottomBarSpace.current),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            val pages = SettingsPage.entries
+            // Pastaboard is a phone keyboard, so there's nothing to be together with on a PC.
+            val pages = SettingsPage.entries.filter { it != SettingsPage.Cool || !Device.isPc }
             items(pages.size) { i ->
                 val p = pages[i]
                 CategoryRow(
@@ -209,6 +247,7 @@ private fun SettingsHome(onOpen: (SettingsPage) -> Unit) {
                     title = p.title,
                     summary = p.summary,
                     index = i,
+                    selected = p == shown,
                 ) { onOpen(p) }
             }
         }
@@ -216,7 +255,7 @@ private fun SettingsHome(onOpen: (SettingsPage) -> Unit) {
 }
 
 @Composable
-internal fun SettingsPageScaffold(title: String, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
+internal fun SettingsPageScaffold(title: String, onBack: (() -> Unit)?, content: LazyListScope.() -> Unit) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -225,7 +264,7 @@ internal fun SettingsPageScaffold(title: String, onBack: () -> Unit, content: La
             LargeFlexibleTopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ms_arrow_back), "Back") }
+                    if (onBack != null) IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ms_arrow_back), "Back") }
                 },
                 scrollBehavior = scrollBehavior,
             )
@@ -233,7 +272,7 @@ internal fun SettingsPageScaffold(title: String, onBack: () -> Unit, content: La
     ) { padding ->
         val entrance = rememberEntrance()
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp + LocalBottomBarSpace.current),
+            contentPadding = PaddingValues(start = LocalPageSides.current.start, end = LocalPageSides.current.end, top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp + LocalBottomBarSpace.current),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             // Every row on every page springs in after the one above it.
@@ -285,7 +324,7 @@ private fun LazyListScope.lookPage(settings: AppSettings, onChange: SettingsChan
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         item {
-            SwitchRow(GroupPosition.Middle, R.drawable.ms_palette, "Wallpaper colors", "Match your wallpaper with Material You",
+            SwitchRow(GroupPosition.Middle, R.drawable.ms_palette, if (Device.isPc) "Windows colors" else "Wallpaper colors", if (Device.isPc) "Match the accent color you picked in Windows" else "Match your wallpaper with Material You",
                 settings.dynamicColor) { v -> onChange { it.copy(dynamicColor = v) } }
         }
     }
@@ -384,7 +423,7 @@ private fun LazyListScope.glassPage(settings: AppSettings, onChange: SettingsCha
     val tunable = glass && !settings.faithfulGlass
     item {
         ToggleRow(GroupPosition.First, true, R.drawable.ms_water_drop, "Liquid glass",
-            "Cards, bars, buttons and popups turn to glass that bends and blurs what's behind it. Bending needs Android 13 or newer.",
+            "Cards, bars, buttons and popups turn to glass that bends and blurs what's behind it." + if (Device.isPc) "" else " Bending needs Android 13 or newer.",
             settings.liquidGlass) { v -> onChange { it.copy(liquidGlass = v) } }
     }
     item {
@@ -439,7 +478,7 @@ private fun LazyListScope.glassPage(settings: AppSettings, onChange: SettingsCha
             "A thin shine along the edges of glass, like light catching it. Off, only the tab bar and the mini player keep theirs",
             settings.glassHighlights) { v -> onChange { it.copy(glassHighlights = v) } }
     }
-    item {
+    if (!Device.isPc) item {
         Text(
             "Bending and blurring what's behind the glass needs Android 13 or newer. On older versions the glass is a flat tint.",
             style = MaterialTheme.typography.bodySmall,
@@ -516,7 +555,8 @@ private fun LyricsFolderRow(folder: String?, onPick: (String?) -> Unit) {
             Column(Modifier.weight(1f)) {
                 SettingTitle(R.drawable.ms_library_music, "Lyrics folder")
                 SettingSubtitle(
-                    if (folder == null) "Got .lrc files? Android doesn't let music apps see them on their own. Choose the folder " +
+                    if (folder == null && Device.isPc) "Lyrics right next to a song are found by themselves. If your .lrc files are somewhere else, choose that folder"
+                    else if (folder == null) "Got .lrc files? Android doesn't let music apps see them on their own. Choose the folder " +
                         "they're in (like Music) and PastaPlayer finds the one for each song by its name"
                     else "${LyricsFolder.label(folder)}. Files are matched to songs by name, in any folder inside it",
                 )
@@ -538,7 +578,7 @@ private fun LazyListScope.lyricsPage(settings: AppSettings, onChange: SettingsCh
     item {
         ToggleRow(GroupPosition.First, true, R.drawable.ms_graphic_eq, "Listen for the words",
             "PastaPlayer listens to each song to find where every word is really sung, holds notes as long as the singer does, and " +
-                "fixes lyrics that run early or late. It takes a few seconds, once per song, and stays on your phone. Off, it estimates from the words alone",
+                "fixes lyrics that run early or late. It takes a few seconds, once per song, and stays on your ${Device.name}. Off, it estimates from the words alone",
             settings.lyricsListen) { v -> onChange { it.copy(lyricsListen = v) } }
     }
     item { LearnedRow() }
@@ -553,7 +593,7 @@ private fun LazyListScope.lyricsPage(settings: AppSettings, onChange: SettingsCh
     item { SectionHeader("Effects") }
     item {
         ToggleRow(GroupPosition.First, true, R.drawable.ms_water_drop, "Blur faraway lines",
-            "Lines further from the one being sung go out of focus. Scroll and everything sharpens. Needs Android 12 or later",
+            "Lines further from the one being sung go out of focus. Scroll and everything sharpens" + if (Device.isPc) "" else ". Needs Android 12 or later",
             settings.lyricsBlur) { v -> onChange { it.copy(lyricsBlur = v) } }
     }
     item {
@@ -610,6 +650,7 @@ private fun LazyListScope.playerPage(settings: AppSettings, onChange: SettingsCh
             }
         }
     }
+    musicPlaces()
     item { SectionHeader("Something to play") }
     item { PastaSongsRow() }
 }
@@ -641,8 +682,8 @@ private fun PastaSongsRow() {
                     when {
                         progress != null -> "Getting song ${PastaSongs.current.coerceAtLeast(1)} of ${PastaSongs.count}"
                         PastaSongs.problem != null -> PastaSongs.problem!!
-                        some -> "$here of ${PastaSongs.count} songs are on your phone"
-                        on -> "${PastaSongs.count} songs, in Music/PastaPlayer. Turn off to delete them from your phone"
+                        some -> "$here of ${PastaSongs.count} songs are on your ${Device.name}"
+                        on -> "${PastaSongs.count} songs, in Music/PastaPlayer. Turn off to delete them from your ${Device.name}"
                         else -> "The songs from PastaPlayer's screenshots, made for real: ${PastaSongs.count} originals with covers, " +
                             "seven of them with synced lyrics. Downloads ${PastaSongs.megabytes}\u00A0MB to your Music folder"
                     },
@@ -706,7 +747,7 @@ internal fun LazyListScope.snowPage(settings: AppSettings, onChange: SettingsCha
                 Column(Modifier.weight(1f).alpha(if (season) 1f else 0.5f)) {
                     SettingTitle(R.drawable.ms_ac_unit, "Snowfall")
                     SettingSubtitle(
-                        if (season) "Snow falls over the app, and settles on the cover in the player. Tilt your phone and it follows; shake it to send the snow flying."
+                        if (season) "Snow falls over the app, and settles on the cover in the player." + if (Device.isPc) "" else " Tilt your phone and it follows; shake it to send the snow flying."
                         else "Only available from December 1 to February 1",
                     )
                 }
@@ -727,14 +768,14 @@ internal fun LazyListScope.snowPage(settings: AppSettings, onChange: SettingsCha
     item { SectionHeader("Snow on the ground") }
     item {
         ToggleRow(GroupPosition.First, enabled, R.drawable.ms_height, "Let it pile up",
-            "Snow builds up along the bottom and slides around when you tilt. With Keep it between visits on, it never stops piling up", settings.snowPile) { v -> onChange { it.copy(snowPile = v) } }
+            "Snow builds up along the bottom" + (if (Device.isPc) "" else " and slides around when you tilt") + ". With Keep it between visits on, it never stops piling up", settings.snowPile) { v -> onChange { it.copy(snowPile = v) } }
     }
     val piling = enabled && settings.snowPile
     item {
         ToggleRow(GroupPosition.Middle, piling, R.drawable.ms_history, "Keep it between visits",
             "The snow is still there next time. It can build up anywhere, as high as it likes, and slides wherever gravity pulls it", settings.snowKeep) { v -> onChange { it.copy(snowKeep = v) } }
     }
-    item {
+    if (!Device.isPc) item {
         ToggleRow(GroupPosition.Middle, piling, R.drawable.ms_lock, "Snow stays put",
             "Shaking or turning the phone over won't get rid of it. It still slides around when you tilt.", settings.snowStick) { v -> onChange { it.copy(snowStick = v) } }
     }

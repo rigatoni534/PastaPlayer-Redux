@@ -14,34 +14,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.googlefonts.Font
-import androidx.compose.ui.text.googlefonts.GoogleFont
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
-import com.rigatoni534.pastaplayer.R
 import com.rigatoni534.pastaplayer.settings.ColorStyle
 import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.settings.ThemeMode
-
-val GoogleFontsProvider = GoogleFont.Provider(
-    providerAuthority = "com.google.android.gms.fonts",
-    providerPackage = "com.google.android.gms",
-    certificates = R.array.com_google_android_gms_fonts_certs,
-)
-
-/** Downloads the family from Google Fonts on demand (system font is used until it arrives). */
-fun googleFontFamily(name: String): FontFamily {
-    val font = GoogleFont(name)
-    return FontFamily(
-        Font(font, GoogleFontsProvider, FontWeight.Normal),
-        Font(font, GoogleFontsProvider, FontWeight.Medium),
-        Font(font, GoogleFontsProvider, FontWeight.SemiBold),
-        Font(font, GoogleFontsProvider, FontWeight.Bold),
-    )
-}
 
 /**
  * Material 3 Expressive theme driven by the user's settings: Material You wallpaper colors or a
@@ -92,8 +70,9 @@ fun PastaPlayerTheme(
     }
     // Song changes (and theme changes) fade from one set of colours to the next.
     val colorScheme = blendInto(targetScheme)
-    val typography = remember(settings.fontName) {
-        settings.fontName?.let { Typography(fontFamily = googleFontFamily(it)) } ?: Typography()
+    val font = settings.fontName?.let { rememberGoogleFont(it) } ?: DefaultFontFamily
+    val typography = remember(font) {
+        font?.let { Typography(fontFamily = it) } ?: Typography()
     }
 
     val ultra = (settings.ultraExpressive || settings.ultraMax) && !byTheBook
