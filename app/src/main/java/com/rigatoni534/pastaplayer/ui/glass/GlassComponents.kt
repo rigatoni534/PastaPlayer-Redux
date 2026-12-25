@@ -677,23 +677,45 @@ private fun Modifier.scrollEdge(base: Color, fraction: () -> Float): Modifier = 
     )
 }
 
+/** For a title bar without a back button. */
+val NoIcon: @Composable () -> Unit = {}
+
 @Composable
 fun LargeFlexibleTopAppBar(
     title: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: (@Composable () -> Unit)? = null,
-    navigationIcon: @Composable () -> Unit = {},
+    navigationIcon: @Composable () -> Unit = NoIcon,
     actions: @Composable RowScope.() -> Unit = {},
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
     // The bar runs the width of the page; its title lines up with what's on the page.
     val sides = LocalPageSides.current
-    val insets = if (LocalWide.current) WindowInsets(left = sides.start - 16.dp, right = sides.end - 16.dp) else TopAppBarDefaults.windowInsets
+    if (LocalWide.current) {
+        // Wide windows are short: one row, with the title as big as ever next to the back button.
+        val base = LocalGlassBase.current
+        val glass = glassActive()
+        M3TopAppBar(
+            title = {
+                Column(Modifier.padding(start = if (navigationIcon === NoIcon) 0.dp else 8.dp)) {
+                    ProvideTextStyle(MaterialTheme.typography.headlineMedium, title)
+                    if (subtitle != null) CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+                        ProvideTextStyle(MaterialTheme.typography.bodyMedium, subtitle)
+                    }
+                }
+            },
+            modifier = if (glass) modifier.scrollEdge(base) { scrollBehavior?.state?.let { max(it.collapsedFraction, it.overlappedFraction) } ?: 0f } else modifier,
+            navigationIcon = navigationIcon, actions = actions, expandedHeight = 88.dp, scrollBehavior = scrollBehavior,
+            windowInsets = WindowInsets(left = sides.start - 16.dp, right = sides.end - 16.dp),
+            colors = if (glass) TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent) else colors,
+        )
+        return
+    }
     if (!glassActive()) {
         M3LargeFlexibleTopAppBar(
             title = title, modifier = modifier, subtitle = subtitle, navigationIcon = navigationIcon, actions = actions,
-            colors = colors, scrollBehavior = scrollBehavior, windowInsets = insets,
+            colors = colors, scrollBehavior = scrollBehavior,
         )
         return
     }
@@ -703,7 +725,7 @@ fun LargeFlexibleTopAppBar(
         modifier = modifier.scrollEdge(base) { scrollBehavior?.state?.let { max(it.collapsedFraction, it.overlappedFraction) } ?: 0f },
         subtitle = subtitle, navigationIcon = navigationIcon, actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
-        scrollBehavior = scrollBehavior, windowInsets = insets,
+        scrollBehavior = scrollBehavior,
     )
 }
 

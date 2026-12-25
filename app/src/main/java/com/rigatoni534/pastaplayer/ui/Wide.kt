@@ -24,6 +24,9 @@ val LocalPageSides = compositionLocalOf { PageSides(16.dp, 16.dp) }
 /** The tabs down the side, in a wide window. */
 val RailWidth = 96.dp
 
+/** What's up next, beside the pages. */
+val PanelWidth = 300.dp
+
 /** Pages don't get wider than this: on a big screen they stay in the middle. */
 private val PageMax = 1480.dp
 
@@ -42,3 +45,7 @@ fun widePageSides(): PageSides {
     val side = ((width - RailWidth - PageMax) / 2).coerceAtLeast(28.dp)
     return PageSides(RailWidth + side, side)
 }
+
+/** Whether the page keeps enough room for itself with [PanelWidth] less. */
+@Composable
+fun roomForPanel(): Boolean = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 1120.dp

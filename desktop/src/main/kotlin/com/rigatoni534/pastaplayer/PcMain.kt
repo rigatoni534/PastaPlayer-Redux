@@ -1,5 +1,9 @@
 package com.rigatoni534.pastaplayer
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.PcBack
@@ -83,9 +87,15 @@ fun main() {
 /** Everything in the window. */
 @Composable
 fun PcApp(settings: AppSettings, change: ((AppSettings) -> AppSettings) -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        PastaPlayerApp(settings, change)
-        PcToasts(Modifier.align(Alignment.BottomCenter))
+    // On a big screen everything grows a little, instead of leaving most of it empty.
+    val density = LocalDensity.current
+    val window = LocalWindowInfo.current.containerSize
+    val grow = (minOf(window.width / 1400f, window.height / 780f) / density.density).coerceIn(1f, 2f)
+    CompositionLocalProvider(LocalDensity provides Density(density.density * grow, density.fontScale)) {
+        Box(Modifier.fillMaxSize()) {
+            PastaPlayerApp(settings, change)
+            PcToasts(Modifier.align(Alignment.BottomCenter))
+        }
     }
 }
 

@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.ui
 
+import com.rigatoni534.pastaplayer.ui.glass.NoIcon
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.width
@@ -42,7 +43,7 @@ import com.rigatoni534.pastaplayer.ui.glass.LargeFlexibleTopAppBar
 fun TabPage(
     title: String,
     subtitle: String? = null,
-    navigationIcon: @Composable () -> Unit = {},
+    navigationIcon: @Composable () -> Unit = NoIcon,
     actions: @Composable RowScope.() -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     /** See-through page and title bar, for a page with its own background (Home's shapes). */

@@ -178,7 +178,11 @@ fun LibraryScreen() {
         val ready = library as? LibraryState.Ready
         when (p) {
             Page.Lists -> LibraryLists(library, ::open)
-            is Page.OfAlbum -> ready?.album(p.id)?.let { AlbumPage(it, onBack = { pageKey = back.key() }, onArtist = { name -> open(Page.OfArtist(name)) }) }
+            is Page.OfAlbum -> ready?.album(p.id)?.let { AlbumPage(
+                it, onBack = { pageKey = back.key() }, onArtist = { name -> open(Page.OfArtist(name)) },
+                others = if (LocalWide.current) remember(ready, it) { ready.others(it) } else emptyList(),
+                onAlbum = { a -> open(Page.OfAlbum(a.id)) },
+            ) }
                 ?: LibraryLists(library, ::open)
             is Page.OfArtist -> ready?.artist(p.name)?.let { ArtistPage(it, onBack = { pageKey = "" }, onAlbum = { a -> open(Page.OfAlbum(a.id)) }) }
                 ?: LibraryLists(library, ::open)
@@ -229,7 +233,7 @@ private fun LibraryLists(library: LibraryState, open: (Page) -> Unit) {
                 when (section) {
                     Section.Songs -> songList(library.songs.filter { it.matches(q) }, q)
                     Section.Albums -> albumGrid(library.albums.filter { it.matches(q) }, q, columns, open)
-                    Section.Artists -> artistList(library.artists.filter { it.name.contains(q, ignoreCase = true) }, q, open)
+                    Section.Artists -> artistList(library.artists.filter { it.name.contains(q, ignoreCase = true) }, q, if (columns > 2) 2 else 1, open)
                 }
             }
         }
@@ -327,21 +331,37 @@ private fun LazyListScope.albumGrid(albums: List<Album>, q: String, columns: Int
     }
 }
 
-private fun LazyListScope.artistList(artists: List<Artist>, q: String, open: (Page) -> Unit) {
+private fun LazyListScope.artistList(artists: List<Artist>, q: String, columns: Int, open: (Page) -> Unit) {
     if (artists.isEmpty()) return nothingFound(q)
-    itemsIndexed(artists, key = { _, a -> "artist:${a.name}" }) { i, artist ->
-        ListRow(onClick = { open(Page.OfArtist(artist.name)) }, modifier = expressiveItem(), index = i, count = artists.size) {
-            // The artist's newest cover, in a shape of its own.
-            AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(54.dp), shapeFor(artist.name))
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(artist.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    countText(artist.albums.size, "album") + " · " + countText(artist.songs.size, "song"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    if (columns == 1) itemsIndexed(artists, key = { _, a -> "artist:${a.name}" }) { i, artist ->
+        ArtistRow(artist, i, artists.size, expressiveItem(), open)
+    } else {
+        // Side by side, each column a group of its own.
+        val rows = artists.chunked(columns)
+        itemsIndexed(rows, key = { _, r -> "artists:${r.first().name}" }) { i, row ->
+            Row(expressiveItem(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                repeat(columns) { col ->
+                    val artist = row.getOrNull(col)
+                    if (artist == null) Spacer(Modifier.weight(1f)) else ArtistRow(artist, i, rows.count { it.size > col }, Modifier.weight(1f), open)
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun ArtistRow(artist: Artist, index: Int, count: Int, modifier: Modifier, open: (Page) -> Unit) {
+    ListRow(onClick = { open(Page.OfArtist(artist.name)) }, modifier = modifier, index = index, count = count) {
+        // The artist's newest cover, in a shape of its own.
+        AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(54.dp), shapeFor(artist.name))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(artist.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                countText(artist.albums.size, "album") + " · " + countText(artist.songs.size, "song"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -405,8 +425,23 @@ private fun artistLinks(names: List<String>, onArtist: (String) -> Unit): Annota
     }
 }
 
+/** The artist's other albums, then the newest of everyone else's. */
+private fun LibraryState.Ready.others(album: Album): List<Pair<String, List<Album>>> {
+    val name = ArtistNames.parse(album.artist).firstOrNull()
+    val same = name?.let(::artist)?.albums.orEmpty().filter { it.id != album.id }
+    val rest = recentAlbums.filter { a -> a.id != album.id && same.none { it.id == a.id } }.take(10)
+    return listOf("More from $name" to same, "More albums" to rest).filter { it.second.isNotEmpty() }
+}
+
 @Composable
-private fun AlbumPage(album: Album, onBack: () -> Unit, onArtist: (String) -> Unit) {
+private fun AlbumPage(
+    album: Album,
+    onBack: () -> Unit,
+    onArtist: (String) -> Unit,
+    /** More albums to go to, by what to call them: in a wide window, under the songs. */
+    others: List<Pair<String, List<Album>>> = emptyList(),
+    onAlbum: (Album) -> Unit = {},
+) {
     val details = listOfNotNull(
         album.year.takeIf { it > 0 }?.toString(),
         countText(album.songs.size, "song"),
@@ -453,6 +488,14 @@ private fun AlbumPage(album: Album, onBack: () -> Unit, onArtist: (String) -> Un
                 index = i,
                 count = album.songs.size,
             )
+        }
+        items(others, key = { it.first }) { (name, albums) ->
+            Column {
+                Text(name, style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.padding(start = 8.dp, top = 20.dp, bottom = 4.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(albums, key = { it.id }) { a -> AlbumTile(a, Modifier.width(156.dp)) { onAlbum(a) } }
+                }
+            }
         }
     }
 }

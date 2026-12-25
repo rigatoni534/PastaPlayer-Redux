@@ -1,5 +1,12 @@
 package com.rigatoni534.pastaplayer
 
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.core.animateDpAsState
+import com.rigatoni534.pastaplayer.player.UpNextPanel
+import com.rigatoni534.pastaplayer.ui.roomForPanel
+import com.rigatoni534.pastaplayer.ui.PanelWidth
 import androidx.compose.material3.ShortNavigationBarDefaults
 import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.WideNavigationRailItem
@@ -186,41 +193,54 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
             },
         ) { padding ->
             val motion = MaterialTheme.motionScheme
-            // Predictive back: on any tab but Home, swiping back shows Home underneath.
-            PredictiveBackHost(
-                current = tab,
-                backTarget = Tab.Home,
-                enabled = tab != Tab.Home,
-                onBack = { tab = Tab.Home },
-                modifier = if (glassPage != null) {
-                    // The page runs under the glass bar (which bends it); lists leave room at the end.
-                    Modifier.fillMaxSize().layerBackdrop(glassPage).pageFloor()
-                } else {
-                    Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())
-                },
-                label = "tab",
-                // The tabs sit side by side: picking one slides over to it.
-                transitionSpec = {
-                    with(SmartMotion) { smartTransform(true, motion) } ?: screenSlide(targetState.ordinal > initialState.ordinal, motion)
-                },
-            ) { t ->
-                CompositionLocalProvider(
-                    LocalBottomBarSpace provides if (glassPage != null) padding.calculateBottomPadding() else 0.dp,
-                    com.rigatoni534.pastaplayer.ui.LocalTabsCovered provides (sheet.covering && PlayerController.current != null),
-                ) {
-                    // Liquid glass → Where: Home and the other pages can each be plain Material 3.
-                    PlainInGlass(!(if (t == Tab.Home) settings.glassHome else settings.glassPages), floor = true) {
-                        when (t) {
-                            Tab.Home -> HomeScreen(onOpenAlbum = { openAlbum(it.id) }, onOpenArtist = { openArtist(it.name) }, onOpenStats = {
-                                MoreRequests.stats = true
-                                select(Tab.More)
-                            }, pastaboard = settings.coolNowPlaying)
-                            Tab.Library -> LibraryScreen()
-                            Tab.More -> MoreScreen(settings, change)
-                            Tab.Settings -> SettingsScreen(settings, change)
+            // Settings has two columns of its own already.
+            val panel = wide && PlayerController.current != null && tab != Tab.Settings && roomForPanel()
+            val panelRoom by animateDpAsState(if (panel) PanelWidth + 20.dp else 0.dp, motion.defaultSpatialSpec(), label = "panel")
+            CompositionLocalProvider(LocalPageSides provides if (wide) sides.copy(end = (sides.end + panelRoom).coerceAtLeast(16.dp)) else sides) {
+                // Predictive back: on any tab but Home, swiping back shows Home underneath.
+                PredictiveBackHost(
+                    current = tab,
+                    backTarget = Tab.Home,
+                    enabled = tab != Tab.Home,
+                    onBack = { tab = Tab.Home },
+                    modifier = if (glassPage != null) {
+                        // The page runs under the glass bar (which bends it); lists leave room at the end.
+                        Modifier.fillMaxSize().layerBackdrop(glassPage).pageFloor()
+                    } else {
+                        Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())
+                    },
+                    label = "tab",
+                    // The tabs sit side by side: picking one slides over to it.
+                    transitionSpec = {
+                        with(SmartMotion) { smartTransform(true, motion) } ?: screenSlide(targetState.ordinal > initialState.ordinal, motion)
+                    },
+                ) { t ->
+                    CompositionLocalProvider(
+                        LocalBottomBarSpace provides if (glassPage != null) padding.calculateBottomPadding() else 0.dp,
+                        com.rigatoni534.pastaplayer.ui.LocalTabsCovered provides (sheet.covering && PlayerController.current != null),
+                    ) {
+                        // Liquid glass → Where: Home and the other pages can each be plain Material 3.
+                        PlainInGlass(!(if (t == Tab.Home) settings.glassHome else settings.glassPages), floor = true) {
+                            when (t) {
+                                Tab.Home -> HomeScreen(onOpenAlbum = { openAlbum(it.id) }, onOpenArtist = { openArtist(it.name) }, onOpenStats = {
+                                    MoreRequests.stats = true
+                                    select(Tab.More)
+                                }, pastaboard = settings.coolNowPlaying)
+                                Tab.Library -> LibraryScreen()
+                                Tab.More -> MoreScreen(settings, change)
+                                Tab.Settings -> SettingsScreen(settings, change)
+                            }
                         }
                     }
                 }
+            }
+            if (wide) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
+                AnimatedVisibility(
+                    panel,
+                    Modifier.padding(top = 24.dp, end = sides.end, bottom = padding.calculateBottomPadding() + 6.dp),
+                    enter = slideInHorizontally(motion.defaultSpatialSpec()) { it / 2 } + fadeIn(),
+                    exit = slideOutHorizontally(motion.defaultSpatialSpec()) { it / 2 } + fadeOut(motion.fastEffectsSpec()),
+                ) { UpNextPanel(glassPage, onOpen = { sheet.open() }, modifier = Modifier.width(PanelWidth).fillMaxHeight()) }
             }
         }
         if (wide) TabRail(glassPage, tab, ::select)

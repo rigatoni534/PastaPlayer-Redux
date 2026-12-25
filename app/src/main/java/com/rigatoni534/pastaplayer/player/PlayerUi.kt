@@ -2,6 +2,9 @@
 
 package com.rigatoni534.pastaplayer.player
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.PaddingValues
 import android.net.Uri
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -225,15 +228,23 @@ internal fun PlayPauseIcon(playing: Boolean, size: Dp) {
 /** Up next: the whole queue in play order. Tap a song to jump to it, or take it out. */
 @Composable
 internal fun QueueSheet(onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) { QueueList(Modifier.navigationBarsPadding()) }
+}
+
+/** What's in the Up next sheet, and next to things in a wide window ([small], with the current song kept in sight). */
+@Composable
+internal fun QueueList(modifier: Modifier = Modifier, small: Boolean = false) {
     val queue = PlayerController.queue
     val currentIndex = PlayerController.currentIndex
     val at = queue.indexOfFirst { it.index == currentIndex }.coerceAtLeast(0)
     val list = rememberLazyListState(initialFirstVisibleItemIndex = at)
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    if (small) LaunchedEffect(currentIndex, PlayerController.shuffle) { if (!list.isScrollInProgress) list.animateScrollToItem(at) }
+    val start = if (small) 20.dp else 24.dp
+    Column(modifier.fillMaxWidth()) {
         Text(
             "Up next",
-            style = MaterialTheme.typography.headlineSmallEmphasized,
-            modifier = Modifier.padding(start = 24.dp),
+            style = if (small) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.headlineSmallEmphasized,
+            modifier = Modifier.padding(start = start),
         )
         val left = (queue.size - at - 1).coerceAtLeast(0)
         Text(
@@ -241,9 +252,9 @@ internal fun QueueSheet(onDismiss: () -> Unit) {
                 if (PlayerController.shuffle) " · shuffled" else "",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = start, bottom = 8.dp),
         )
-        LazyColumn(state = list, modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+        LazyColumn(state = list, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = if (small) 10.dp else 0.dp)) {
             itemsIndexed(queue, key = { _, it -> "${it.index}:${it.item.mediaId}" }) { i, entry ->
                 val current = entry.index == currentIndex
                 QueueRow(
@@ -256,6 +267,35 @@ internal fun QueueSheet(onDismiss: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+/** Next to the pages in a wide window, while something's on: its cover, and what comes after it. */
+@Composable
+internal fun UpNextPanel(backdrop: Backdrop?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val item = PlayerController.current ?: return
+    val c = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(28.dp)
+    Column(
+        modifier
+            .then(
+                if (backdrop != null) Modifier.glassOver(backdrop, shape, c.surfaceContainer, tintAlpha = 0.5f, blur = 8.dp, refraction = 18.dp, highlight = Highlight(alpha = 0.3f))
+                else Modifier.background(c.surfaceContainer, shape),
+            )
+            .clip(shape),
+    ) {
+        val press = remember { MutableInteractionSource() }
+        SlideSqueeze(
+            item, { it.albumId ?: it.cover ?: it.mediaId }, PlayerController.direction,
+            Modifier
+                .padding(12.dp)
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .pressSquish(press, 0.96f)
+                .clip(RoundedCornerShape(20.dp))
+                .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onOpen),
+        ) { AlbumArt(it.cover, Modifier.fillMaxSize(), RoundedCornerShape(20.dp), iconSize = 64.dp) }
+        QueueList(Modifier.weight(1f), small = true)
     }
 }
 

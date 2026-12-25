@@ -12,8 +12,8 @@ on the `experimental` branch. The website lives on the [`pages`](https://github.
 
 ## PastaPlayer for PC
 
-The same app for Windows, laid out for a wide 16:9 window: tabs down the side, album and artist pages next to their
-songs, Settings in two panes, and the full player with the cover, controls and lyrics side by side. Make the window
+The same app for Windows, laid out for a wide 16:9 window: tabs down the side, what's up next beside
+the pages, Settings in two panes, and the full player with the cover, controls, queue and lyrics side by side. Make the window
 narrow and it's the phone's layout. The installer (`PastaPlayer-<version>.msi`) is with each
 [GitHub release](https://github.com/rigatoni534/PastaPlayer-Redux/releases).
 

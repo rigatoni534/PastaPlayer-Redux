@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.more
 
+import com.rigatoni534.pastaplayer.ui.LocalWide
 import com.rigatoni534.pastaplayer.Device
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -148,65 +149,91 @@ private fun MoreHome(settings: AppSettings, onOpen: (MorePage) -> Unit) {
     val entrance = rememberEntrance()
     val ready = (library as? LibraryState.Ready)?.takeIf { it.songs.isNotEmpty() }
     val listening = rememberListeningSummary()
+    val snow = @Composable {
+        CategoryRow(
+            position = GroupPosition.Single,
+            icon = R.drawable.ms_ac_unit,
+            shape = MaterialShapes.Flower,
+            title = "Snow",
+            summary = when {
+                !snowSeason() -> "Comes back on December 1"
+                settings.snowfall -> "It's snowing, over the app and the player"
+                else -> "Seasonal snowfall over the app"
+            },
+            index = 1,
+        ) { onOpen(MorePage.Snow) }
+    }
+    val rescan = @Composable {
+        CategoryRow(
+            position = GroupPosition.Last,
+            icon = R.drawable.ms_sync,
+            shape = MaterialShapes.Clover4Leaf,
+            title = "Look for music",
+            summary = "PastaPlayer notices new songs by itself, but you can check now",
+            index = 4,
+        ) {
+            MusicLibrary.refresh(context)
+            Toast.makeText(context, "Looking for new music", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val stats = @Composable {
+        CategoryRow(
+            position = GroupPosition.Single,
+            icon = R.drawable.ms_bar_chart,
+            shape = MaterialShapes.Cookie12Sided,
+            title = "Your listening",
+            summary = listening?.takeIf { it.allMs > 0 }?.let { "${listeningTime(it.allMs)} so far. See your top songs and more" }
+                ?: "Top songs, listening time and skips",
+            index = 5,
+        ) { onOpen(MorePage.Stats) }
+    }
+    val wide = LocalWide.current
     TabPage("More", "Tools and the little extras") {
-        item(key = "about") { Box(Modifier.springIn(entrance, 0)) { AboutCard(ready) } }
-        item(key = "updates") { Box(Modifier.springIn(entrance, 1)) { UpdateCard(AppChannel.displayVersion) } }
-
-        item(key = "extras") { Box(Modifier.springIn(entrance, 2)) { SectionHeader("Extras") } }
-        item(key = "snow") { Box(Modifier.springIn(entrance, 3)) {
-            CategoryRow(
-                position = GroupPosition.Single,
-                icon = R.drawable.ms_ac_unit,
-                shape = MaterialShapes.Flower,
-                title = "Snow",
-                summary = when {
-                    !snowSeason() -> "Comes back on December 1"
-                    settings.snowfall -> "It's snowing, over the app and the player"
-                    else -> "Seasonal snowfall over the app"
-                },
-                index = 1,
-            ) { onOpen(MorePage.Snow) }
-        } }
-
-        item(key = "music") { Box(Modifier.springIn(entrance, 4)) { SectionHeader("Music management") } }
-        // PCs have no equalizer of their own to open.
-        if (!Device.isPc) item(key = "eq") { Box(Modifier.springIn(entrance, 5)) {
-            CategoryRow(
-                position = GroupPosition.First,
-                icon = R.drawable.ms_equalizer,
-                shape = MaterialShapes.Cookie6Sided,
-                title = "Equalizer",
-                summary = "Tune the sound with your phone's equalizer",
-                index = 2,
-            ) { openEqualizer(context) }
-        } }
-        if (ready != null) item(key = "lyricsSync") { Box(Modifier.springIn(entrance, 6)) { SyncLyricsRow(ready, if (Device.isPc) GroupPosition.First else GroupPosition.Middle) } }
-        item(key = "rescan") { Box(Modifier.springIn(entrance, 7)) {
-            CategoryRow(
-                position = GroupPosition.Last,
-                icon = R.drawable.ms_sync,
-                shape = MaterialShapes.Clover4Leaf,
-                title = "Look for music",
-                summary = "PastaPlayer notices new songs by itself, but you can check now",
-                index = 4,
-            ) {
-                MusicLibrary.refresh(context)
-                Toast.makeText(context, "Looking for new music", Toast.LENGTH_SHORT).show()
+        if (wide) item(key = "wide") {
+            // Two columns: the app and its extras, and the tools.
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Box(Modifier.springIn(entrance, 0)) { AboutCard(ready) }
+                    Box(Modifier.springIn(entrance, 2)) { SectionHeader("Extras") }
+                    Box(Modifier.springIn(entrance, 3)) { snow() }
+                }
+                Column(Modifier.weight(1f)) {
+                    Box(Modifier.springIn(entrance, 1)) { UpdateCard(AppChannel.displayVersion) }
+                    Box(Modifier.springIn(entrance, 4)) { SectionHeader("Music management") }
+                    if (ready != null) Box(Modifier.springIn(entrance, 5)) { SyncLyricsRow(ready, GroupPosition.First) }
+                    Box(Modifier.springIn(entrance, 6)) { rescan() }
+                    Box(Modifier.springIn(entrance, 7)) { SectionHeader("Statistics") }
+                    Box(Modifier.springIn(entrance, 8)) { stats() }
+                }
             }
-        } }
-
-        item(key = "statistics") { Box(Modifier.springIn(entrance, 8)) { SectionHeader("Statistics") } }
-        item(key = "stats") { Box(Modifier.springIn(entrance, 9)) {
-            CategoryRow(
-                position = GroupPosition.Single,
-                icon = R.drawable.ms_bar_chart,
-                shape = MaterialShapes.Cookie12Sided,
-                title = "Your listening",
-                summary = listening?.takeIf { it.allMs > 0 }?.let { "${listeningTime(it.allMs)} so far. See your top songs and more" }
-                    ?: "Top songs, listening time and skips",
-                index = 5,
-            ) { onOpen(MorePage.Stats) }
-        } }
+        } else {
+            item(key = "about") { Box(Modifier.springIn(entrance, 0)) { AboutCard(ready) } }
+            item(key = "updates") { Box(Modifier.springIn(entrance, 1)) { UpdateCard(AppChannel.displayVersion) } }
+            item(key = "extras") { Box(Modifier.springIn(entrance, 2)) { SectionHeader("Extras") } }
+            item(key = "snow") { Box(Modifier.springIn(entrance, 3)) {
+                snow()
+            } }
+            item(key = "music") { Box(Modifier.springIn(entrance, 4)) { SectionHeader("Music management") } }
+            // PCs have no equalizer of their own to open.
+            if (!Device.isPc) item(key = "eq") { Box(Modifier.springIn(entrance, 5)) {
+                CategoryRow(
+                    position = GroupPosition.First,
+                    icon = R.drawable.ms_equalizer,
+                    shape = MaterialShapes.Cookie6Sided,
+                    title = "Equalizer",
+                    summary = "Tune the sound with your phone's equalizer",
+                    index = 2,
+                ) { openEqualizer(context) }
+            } }
+            if (ready != null) item(key = "lyricsSync") { Box(Modifier.springIn(entrance, 6)) { SyncLyricsRow(ready, if (Device.isPc) GroupPosition.First else GroupPosition.Middle) } }
+            item(key = "rescan") { Box(Modifier.springIn(entrance, 7)) {
+                rescan()
+            } }
+            item(key = "statistics") { Box(Modifier.springIn(entrance, 8)) { SectionHeader("Statistics") } }
+            item(key = "stats") { Box(Modifier.springIn(entrance, 9)) {
+                stats()
+            } }
+        }
         item(key = "footer") {
             Text(
                 "Best with rigatoni carbonara.",

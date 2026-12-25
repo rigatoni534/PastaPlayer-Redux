@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.player
 
+import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.IntOffset
@@ -217,12 +218,12 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
         val side = with(density) { 28.dp.toPx() }
         val air = with(density) { 20.dp.toPx() }
         val measured = if (wide) barBottom > 0 && cardHeight > 0 else barBottom > 0 && cardTop > barBottom
-        val gap = with(density) { 56.dp.toPx() }
+        val gap = with(density) { 36.dp.toPx() }
 
         // The cover's two places on the player: big in the middle, or small above the lyrics.
         val big = remember(screenW, screenH, barBottom, if (wide) 0 else cardTop, wide) {
             if (wide) {
-                val s = minOf(screenH - barBottom - 2 * gap * 0.75f, screenW - card - gap - 2 * side, with(density) { 720.dp.toPx() }).coerceAtLeast(1f)
+                val s = minOf(screenH - barBottom - 2 * side, screenW - card - gap - 2 * side, with(density) { 720.dp.toPx() }).coerceAtLeast(1f)
                 val x = (screenW - s - gap - card) / 2
                 val y = (barBottom + screenH - s) / 2
                 return@remember Rect(x, y, x + s, y + s)
@@ -241,9 +242,11 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
             val y = barBottom + air + (room - s) / 2
             Rect(x + (card - s) / 2, y, x + (card + s) / 2, y + s)
         }
+        val queueRoom = (big.height - cardHeight - air).toInt().takeIf { wide && it > with(density) { 180.dp.toPx() } } ?: 0
         fun cardPlace(): IntOffset {
             val t = turn.value
-            val from = Offset(big.right + gap, (barBottom + screenH - cardHeight) / 2f)
+            // Level with the cover's top; what's next goes under them, down to its bottom.
+            val from = Offset(big.right + gap, if (queueRoom > 0) big.top else (barBottom + screenH - cardHeight) / 2f)
             val to = Offset(beside.center.x - card / 2, beside.bottom + air)
             return IntOffset(lerp(from.x, to.x, t).toInt(), lerp(from.y, to.y, t).toInt())
         }
@@ -306,35 +309,58 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
             if (snow != null) CoverDrift(snow, { if (measured) coverRect() else null }, ::cornerPx, { sheet.stage(0.8f, 1f) })
             val lyricsShowing by remember { androidx.compose.runtime.derivedStateOf { turn.value > 0.01f } }
             if ((lyricsOpen || lyricsShowing) && measured) {
-                LyricsPane(
-                    loader, prefs.lyrics, stage,
-                    top = with(density) { barBottom.toDp() },
-                    // On their own side there's no cover above the first line, but it starts further down.
-                    cover = if (wide) with(density) { (screenH * 0.22f).toDp() } else smallDp + 36.dp,
-                    bottom = if (wide) 0.dp else with(density) { (screenH - cardTop).toDp() },
-                    behindControls = clearControls || wide,
-                    modifier = Modifier.fillMaxSize().padding(
-                        start = if (wide) with(density) { (beside.center.x + card / 2).toDp() } + 32.dp else 0.dp,
-                        end = if (wide) 32.dp else 0.dp,
-                    ).graphicsLayer {
-                        val t = turn.value.coerceIn(0f, 1f)
-                        alpha = t * sheet.stage(0.35f, 0.9f)
-                        translationY = (1f - t) * 90.dp.toPx()
-                    },
-                    onPickFolder = onLyricsFolder,
-                )
+                // Sung from across the room: there's space for bigger words next to the cover.
+                CompositionLocalProvider(LocalDensity provides if (wide) Density(density.density, density.fontScale * 1.3f) else density) {
+                    LyricsPane(
+                        loader, prefs.lyrics, stage,
+                        top = with(density) { barBottom.toDp() },
+                        // On their own side there's no cover above the first line, but it starts further down.
+                        cover = if (wide) with(density) { (screenH * 0.22f).toDp() } else smallDp + 36.dp,
+                        bottom = if (wide) 0.dp else with(density) { (screenH - cardTop).toDp() },
+                        behindControls = clearControls || wide,
+                        modifier = Modifier.fillMaxSize().padding(
+                            start = if (wide) with(density) { (beside.center.x + card / 2).toDp() } + 32.dp else 0.dp,
+                            end = if (wide) 32.dp else 0.dp,
+                        ).graphicsLayer {
+                            val t = turn.value.coerceIn(0f, 1f)
+                            alpha = t * sheet.stage(0.35f, 0.9f)
+                            translationY = (1f - t) * 90.dp.toPx()
+                        },
+                        onPickFolder = onLyricsFolder,
+                    )
+                }
             }
         }
 
         // ---- The glass ----
         CompositionLocalProvider(LocalLiquidGlass provides if (glass != null) behind else null) {
             TopBar(
-                item, sheet, onOpenAlbum, onQueue = { showQueue = true },
+                item, sheet, onOpenAlbum, onQueue = { showQueue = true }.takeIf { queueRoom == 0 || lyricsOpen },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .onGloballyPositioned { barBottom = it.positionIn(sheet).bottom.toInt() }
                     .appearsWith(sheet, 0.4f, 0.9f, rise = -48f),
             )
+            // Up next, under the controls, unless the lyrics are there.
+            val queueShowing by remember { androidx.compose.runtime.derivedStateOf { turn.value < 0.5f } }
+            if (queueRoom > 0 && queueShowing) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .offset { IntOffset((big.right + gap).toInt(), (big.top + cardHeight + air).toInt()) }
+                        .width(cardW)
+                        .height(with(density) { queueRoom.toDp() })
+                        .graphicsLayer {
+                            alpha = (1f - turn.value * 2).coerceIn(0f, 1f) * sheet.stage(0.4f, 0.9f)
+                            translationY = (1f - sheet.stage(0.4f, 1f)) * 40.dp.toPx()
+                        }
+                        .then(
+                            if (clearControls) Modifier.glassOver(behind, RoundedCornerShape(38.dp), c.surfaceContainer, tintAlpha = 0.42f, blur = 12.dp, refraction = 24.dp, sheen = true)
+                            else Modifier.background(c.surfaceContainer.copy(alpha = if (glass != null) 1f else 0.86f), RoundedCornerShape(38.dp)),
+                        )
+                        .clip(RoundedCornerShape(38.dp)),
+                ) { QueueList(Modifier.padding(top = 18.dp), small = true) }
+            }
             Column(
                 (if (wide) Modifier.align(Alignment.TopStart).offset { cardPlace() }.width(cardW).onSizeChanged { cardHeight = it.height }
                 else Modifier
@@ -398,7 +424,7 @@ private fun androidx.compose.ui.layout.LayoutCoordinates.positionIn(sheet: Playe
  * queue. Lyrics slide under it. No corners and no outline, just the glass's bent bottom edge.
  */
 @Composable
-private fun TopBar(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Long) -> Unit, onQueue: () -> Unit, modifier: Modifier) {
+private fun TopBar(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Long) -> Unit, onQueue: (() -> Unit)?, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     val glass = LocalLiquidGlass.current
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
@@ -447,7 +473,7 @@ private fun TopBar(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Long) -> U
             Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (lyricsOn) FilledTonalIconButton(onClick = { LyricsMode.open = false }) { Icon(painterResource(R.drawable.ms_lyrics), "Hide lyrics") }
                 else IconButton(onClick = { LyricsMode.open = true }) { Icon(painterResource(R.drawable.ms_lyrics), "Show lyrics") }
-                IconButton(onClick = onQueue) { Icon(painterResource(R.drawable.ms_queue_music), "Up next") }
+                if (onQueue != null) IconButton(onClick = onQueue) { Icon(painterResource(R.drawable.ms_queue_music), "Up next") }
             }
         }
     }

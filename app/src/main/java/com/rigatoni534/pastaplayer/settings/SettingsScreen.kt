@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.settings
 
+import com.rigatoni534.pastaplayer.ui.glass.NoIcon
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.AnimatedContent
@@ -263,8 +264,8 @@ internal fun SettingsPageScaffold(title: String, onBack: (() -> Unit)?, content:
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(title) },
-                navigationIcon = {
-                    if (onBack != null) IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ms_arrow_back), "Back") }
+                navigationIcon = if (onBack == null) NoIcon else {
+                    { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ms_arrow_back), "Back") } }
                 },
                 scrollBehavior = scrollBehavior,
             )
