@@ -1,9 +1,9 @@
 {
-  "version": "0.9.2",
-  "name": "PastaPlayer 0.9.2",
-  "notes": "PastaPlayer 0.9.2: now on your PC too.\n\n**New**\n- **PastaPlayer for PC.** The same app for Windows, laid out for 16:9: tabs down the side, what's up next always beside your music, Settings in two panes, and the full player with the cover, controls, queue and big lyrics side by side. Themes, liquid glass, Carbonara-Sync, statistics and snow all came along. Make the window narrow and it's the phone's layout. It plays your Music folder: MP3, FLAC, M4A, Ogg, Opus, WAV and more, with no gaps between songs. The installer is the `.msi` below.\n\n**Better**\n- Turning liquid glass on or off no longer jumps back to Home.",
+  "version": "0.9.3",
+  "name": "PastaPlayer 0.9.3",
+  "notes": "PastaPlayer 0.9.3: turn it up.\n\n**New on PC**\n- **A volume bar**, in the player and the mini player. Drag it, scroll over it, or click the speaker to mute. Ctrl+Up and Ctrl+Down still work too.\n- **Discord.** Show friends which song you're listening to, who it's by and how far along it is. It's off until you turn it on in Settings → Discord.\n\n**Fixed on PC**\n- No more black strip along the top of liquid glass pages when you scroll.",
   "apk": "stable.apk",
-  "file": "PastaPlayer-0.9.2.apk",
-  "sha256": "0daabddd80265b58e9bd6d8f3af7cc25070999d5d22f2f39fd86ab37a21da262",
+  "file": "PastaPlayer-0.9.3.apk",
+  "sha256": "530d334ecd9194e8b8f0eca3f9812f43d96faba04c0244cdd8857e0191f60ee5",
   "page": "https://rigatoni534.github.io/PastaPlayer-Redux/"
 }
