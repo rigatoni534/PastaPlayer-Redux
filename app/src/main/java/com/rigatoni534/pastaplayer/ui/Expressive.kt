@@ -15,7 +15,6 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -40,6 +39,8 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -103,14 +104,13 @@ fun expressiveSwap(motion: MotionScheme, from: Float = 0.8f): ContentTransform =
 
 /** A slow, endless turn in degrees while [spinning]; when paused it stops where it is. */
 @Composable
-fun rememberSpin(spinning: Boolean, periodMillis: Int = 16_000): Animatable<Float, AnimationVector1D> {
-    val angle = remember { Animatable(0f) }
+fun rememberSpin(spinning: Boolean, periodMillis: Int = 16_000): FloatState {
+    val angle = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(spinning) {
-        if (spinning) {
-            while (true) {
-                angle.animateTo(angle.value + 360f, tween(periodMillis, easing = LinearEasing))
-                angle.snapTo(angle.value % 360f)
-            }
+        var last = 0L
+        if (spinning) keepMoving { t ->
+            if (last != 0L) angle.floatValue = (angle.floatValue + (t - last) / 1e6f / periodMillis * 360f) % 360f
+            last = t
         }
     }
     return angle
@@ -145,8 +145,8 @@ fun WavySeekBar(
     val moving = playing || amplitude > 0.01f
     LaunchedEffect(moving) {
         var last = 0L
-        while (moving) androidx.compose.runtime.withFrameMillis { t ->
-            if (last != 0L) phase = (phase + (t - last) / period) % 1f
+        if (moving) keepMoving { t ->
+            if (last != 0L) phase = (phase + (t - last) / 1e6f / period) % 1f
             last = t
         }
     }
@@ -275,22 +275,27 @@ fun shapeFor(key: String): Shape {
  */
 @Composable
 fun PlayingBars(playing: Boolean, color: Color, modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "bars")
-    val beats = listOf(520, 380, 610).map { period ->
-        transition.animateFloat(
-            0.25f,
-            1f,
-            infiniteRepeatable(tween(period, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse),
-            label = "bar",
-        )
+    // Each goes up and down at its own pace.
+    val time = remember { mutableFloatStateOf(0f) }
+    fun beat(period: Int): Float {
+        val f = time.floatValue / period % 2f
+        return 0.25f + 0.75f * androidx.compose.animation.core.FastOutSlowInEasing.transform(if (f > 1f) 2f - f else f)
+    }
+    LaunchedEffect(playing) {
+        var last = 0L
+        if (playing) keepMoving { t ->
+            // Starts over long before it's too big to count in milliseconds. (A time they all meet.)
+            if (last != 0L) time.floatValue = (time.floatValue + (t - last) / 1e6f) % (2f * 52 * 19 * 61 * 10)
+            last = t
+        }
     }
     val motion = MaterialTheme.motionScheme
     val live by animateFloatAsState(if (playing) 1f else 0f, motion.defaultSpatialSpec(), label = "barsLive")
     Canvas(modifier.semantics { contentDescription = if (playing) "Playing" else "Paused" }) {
         val w = size.width / 5
-        beats.forEachIndexed { i, beat ->
+        intArrayOf(520, 380, 610).forEachIndexed { i, period ->
             val rest = 0.3f
-            val h = size.height * (rest + (beat.value - rest).coerceAtLeast(0f) * live).coerceIn(0.2f, 1f)
+            val h = size.height * (rest + (beat(period) - rest).coerceAtLeast(0f) * live).coerceIn(0.2f, 1f)
             drawRoundRect(
                 color,
                 topLeft = Offset(w * (i * 2), size.height - h),

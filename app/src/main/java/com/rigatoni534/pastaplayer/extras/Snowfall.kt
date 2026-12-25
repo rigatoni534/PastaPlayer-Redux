@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.extras
 
+import com.rigatoni534.pastaplayer.ui.keepMoving
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -42,7 +43,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.LocalDate
@@ -655,8 +655,8 @@ fun SnowfallOverlay(
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
         var last = 0L
-        while (true) {
-            withFrameNanos { t ->
+        run {
+            keepMoving { t ->
                 val dt = if (last == 0L) 0f else ((t - last) / 1e9f).coerceAtMost(0.05f)
                 last = t
                 // Small steps keep fast tilts from tunnelling flakes through the pile.

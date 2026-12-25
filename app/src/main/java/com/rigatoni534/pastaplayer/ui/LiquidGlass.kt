@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -250,6 +251,7 @@ fun Modifier.glassWallpaper(): Modifier {
     // Over a song's backdrop the shapes step back, so the cover shows through.
     val song = LocalSongBackdrop.current?.showing == true
     val strength by animateFloatAsState(if (song) 0.22f else 0.8f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "wallpaper")
+    val still = remember { Still() }
     return drawWithCache {
         val u = minOf(size.width, size.height)
         val paths = WallpaperSpots.map { spot ->
@@ -258,7 +260,7 @@ fun Modifier.glassWallpaper(): Modifier {
                 transform(android.graphics.Matrix().apply { setScale(px, px) })
             }.asComposePath()
         }
-        onDrawBehind {
+        fun DrawScope.spots() {
             WallpaperSpots.forEachIndexed { i, spot ->
                 val px = spot.size * u
                 translate(spot.x * size.width - px / 2, spot.y * size.height - px / 2) {
@@ -267,6 +269,10 @@ fun Modifier.glassWallpaper(): Modifier {
                     }
                 }
             }
+        }
+        onDrawBehind {
+            // Not worth keeping while it's still fading.
+            if (strength == 0.22f || strength == 0.8f) still.draw(this, palette to strength) { spots() } else spots()
         }
     }
 }

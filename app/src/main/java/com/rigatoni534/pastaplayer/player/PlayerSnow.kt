@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaplayer.player
 
+import com.rigatoni534.pastaplayer.ui.keepMoving
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -10,7 +11,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -140,7 +140,7 @@ internal fun FallingSnow(snow: PlayerSnow, prefs: PlayerSnowPrefs, running: Bool
     val cornerNow by rememberUpdatedState(corner)
     LaunchedEffect(running, prefs) {
         var last = 0L
-        while (running) withFrameNanos { t ->
+        if (running) keepMoving { t ->
             val dt = if (last == 0L) 0f else ((t - last) / 1e9f).coerceAtMost(0.05f)
             last = t
             snow.step(dt, area[0], area[1], area[2], prefs, coverNow(), cornerNow())

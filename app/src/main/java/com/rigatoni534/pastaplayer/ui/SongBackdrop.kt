@@ -88,7 +88,14 @@ fun rememberSongBackdrop(mode: SongBackground, strength: Float, cover: Uri?): So
 fun Modifier.songBackdrop(): Modifier {
     val backdrop = LocalSongBackdrop.current ?: return this
     val floor = LocalSolidSurface.current.takeIf { it != Color.Unspecified } ?: MaterialTheme.colorScheme.surface
-    return drawBehind { drawSongBackdrop(backdrop, floor) }
+    val still = remember { Still() }
+    // A blur has nothing sharp in it to lose. While it fades it's a new picture every time, which
+    // a small one is no trouble for.
+    return drawBehind {
+        if (backdrop.current != null || backdrop.previous != null) still.draw(
+            this, listOf(backdrop.current, backdrop.previous, backdrop.fade.value, backdrop.mode, backdrop.strength, floor), scale = 0.25f,
+        ) { drawSongBackdrop(backdrop, floor) }
+    }
 }
 
 /**

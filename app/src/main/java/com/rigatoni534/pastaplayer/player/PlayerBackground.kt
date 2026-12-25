@@ -24,7 +24,8 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import com.rigatoni534.pastaplayer.ui.coverColors
-import kotlinx.coroutines.delay
+import com.rigatoni534.pastaplayer.ui.Still
+import com.rigatoni534.pastaplayer.ui.keepMoving
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -75,14 +76,20 @@ fun PlayerBackground(cover: Uri?, playing: Boolean, modifier: Modifier = Modifie
     // Slow enough that twenty steps a second look smooth, and cost next to nothing.
     var drift by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(playing) {
-        while (playing) {
-            delay(50)
-            drift += 0.05f / 80f
+        var last = 0L
+        if (playing) keepMoving { t ->
+            if (last == 0L) last = t
+            if (t - last >= 45_000_000) {
+                drift += (t - last).coerceAtMost(100_000_000) / 1e9f / 80f
+                last = t
+            }
         }
     }
     val dark = c.onSurface.luminanceIsLight()
+    val still = remember { Still() }
     Spacer(
         modifier.fillMaxSize().drawBehind {
+            still.draw(this, listOf(swirl.value, drift, mix.value, from, to, dark, plain), scale = 0.125f) {
             val turn = (swirl.value + drift) * 2 * PI.toFloat()
             // Mid-swirl the pools draw in toward the middle, like water going round.
             val stirring = sin((mix.value.coerceIn(0f, 1f)) * PI.toFloat())
@@ -110,6 +117,7 @@ fun PlayerBackground(cover: Uri?, playing: Boolean, modifier: Modifier = Modifie
             // Calmer and darker (or lighter) toward the bottom, for the controls.
             val floor = if (dark) Color.Black else Color.White
             drawRect(Brush.verticalGradient(listOf(floor.copy(alpha = if (dark) 0.18f else 0.22f), floor.copy(alpha = if (dark) 0.42f else 0.4f))))
+            }
         },
     )
 }

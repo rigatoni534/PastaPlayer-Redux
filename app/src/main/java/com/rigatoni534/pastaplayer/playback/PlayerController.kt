@@ -11,7 +11,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -20,6 +19,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.rigatoni534.pastaplayer.ui.keepMoving
 import com.rigatoni534.pastaplayer.music.ArtistNames
 import com.rigatoni534.pastaplayer.music.Song
 import kotlinx.coroutines.delay
@@ -210,7 +210,7 @@ object PlayerController {
     fun rememberFramePosition(): State<Long> = produceState(controller?.currentPosition ?: 0L, isPlaying, current) {
         value = controller?.currentPosition ?: 0L
         // The controller works out the position between updates from the service by itself.
-        while (isPlaying) withFrameMillis { value = controller?.currentPosition ?: value }
+        if (isPlaying) keepMoving(smooth = true) { value = controller?.currentPosition ?: value }
     }
 
     private fun Song.toMediaItem(): MediaItem = MediaItem.Builder()

@@ -17,10 +17,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
@@ -31,6 +29,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.graphics.shapes.toPath
+import com.rigatoni534.pastaplayer.ui.Stamp
+import com.rigatoni534.pastaplayer.ui.keepMoving
 import com.rigatoni534.pastaplayer.ui.theme.LocalUltraExpressive
 import com.rigatoni534.pastaplayer.ui.theme.LocalUltraMax
 import kotlin.math.abs
@@ -82,7 +82,7 @@ private class Floater(
     val radius = sizePx * profile.max()
     /** Heavier when it covers more area. */
     val mass = sizePx * sizePx * profile.sumOf { (it * it).toDouble() }.toFloat() / profile.size
-    var path: Path? = null
+    var stamp: Stamp? = null
 
     /**
      * How far the outline reaches from the center toward [dir] (radians, screen coordinates), as
@@ -239,7 +239,7 @@ fun BouncingShapes(
             f.angle = r.nextFloat() * 360f
             f.spin = if (motion == ShapeMotion.Spin) f.ownSpin else (r.nextFloat() - 0.5f) * if (f.fast) 160f else 24f
             val m = Matrix().apply { setScale(f.sizePx, f.sizePx) }
-            f.path = Polygons[f.shapeIndex].toPath().apply { transform(m) }.asComposePath()
+            f.stamp = Stamp(Polygons[f.shapeIndex].toPath().apply { transform(m) }.asComposePath(), f.sizePx)
         }
     }
     val bounds = remember { IntArray(2) }
@@ -267,8 +267,8 @@ fun BouncingShapes(
         }
         var last = 0L
         var seenPresses = ShapeReact.count
-        while (true) {
-            withFrameNanos { now ->
+        run {
+            keepMoving { now ->
                 val real = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.05f)
                 last = now
                 val presses = ShapeReact.count
@@ -329,7 +329,7 @@ fun BouncingShapes(
         val fadeStart = size.height * fadeFrom
         val fadeLength = size.height * 0.3f
         floaters.forEach { f ->
-            val path = f.path ?: return@forEach
+            val stamp = f.stamp ?: return@forEach
             val half = f.sizePx / 2
             // Squish along the direction it was hit (flatter that way, wider across), then wobble back.
             val pivot = Offset(half, half)
@@ -342,7 +342,7 @@ fun BouncingShapes(
                             // Fade by where it is: full above fadeFrom, a faint 15% once well below it.
                             val below = ((f.y - fadeStart) / fadeLength).coerceIn(0f, 1f)
                             val eased = below * below * (3 - 2 * below)
-                            drawPath(path, palette[f.colorIndex].copy(alpha = (base * (1f - 0.85f * eased)).coerceIn(0f, 1f)))
+                            stamp.draw(this, palette[f.colorIndex].copy(alpha = (base * (1f - 0.85f * eased)).coerceIn(0f, 1f)))
                         }
                     }
                 }

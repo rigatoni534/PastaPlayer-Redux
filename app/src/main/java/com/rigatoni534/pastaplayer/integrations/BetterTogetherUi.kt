@@ -36,7 +36,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +53,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
+import com.rigatoni534.pastaplayer.ui.keepMoving
 import com.rigatoni534.pastaplayer.R
 import com.rigatoni534.pastaplayer.playback.PlayerController
 import com.rigatoni534.pastaplayer.player.rememberCoverScheme
@@ -89,8 +89,8 @@ private fun rememberClock(running: Boolean): () -> Float {
     var time by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(running) {
         var last = 0L
-        while (running) withFrameMillis { t ->
-            if (last != 0L) time += (t - last).coerceAtMost(50) / 1000f
+        if (running) keepMoving { t ->
+            if (last != 0L) time += ((t - last) / 1e9f).coerceAtMost(0.05f)
             last = t
         }
     }

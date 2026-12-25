@@ -47,6 +47,7 @@ import com.rigatoni534.pastaplayer.playback.Volume
 import com.rigatoni534.pastaplayer.playback.PlayerController
 import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.settings.SettingsRepository
+import com.rigatoni534.pastaplayer.ui.Beat
 import com.rigatoni534.pastaplayer.ui.theme.DefaultFontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -74,6 +75,8 @@ fun main() {
         val scope = rememberCoroutineScope()
         val settings by remember { SettingsRepository.flow(app) }.collectAsState(first)
         Window(onCloseRequest = ::exitApplication, state = window, title = "PastaPlayer", icon = appIcon(), onKeyEvent = { shortcut(it, window) }) {
+            // Nothing needs to move in a window that's put away.
+            LaunchedEffect(window.isMinimized) { Beat.seen = !window.isMinimized }
             LaunchedEffect(Unit) {
                 this@Window.window.minimumSize = Dimension(420, 560)
                 // The mouse's back button.
