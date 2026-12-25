@@ -25,6 +25,7 @@ val androidOnly = listOf(
     "lyrics/LyricsFolder.kt",
     "extras/PastaSongs.kt",
     "integrations/CoolIntegrations.kt",
+    "integrations/DiscordUi.kt",
     "integrations/NowPlayingLink.kt",
     "update/Updater.kt",
 )

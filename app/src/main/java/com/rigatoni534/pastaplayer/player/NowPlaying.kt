@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.player
 
+import com.rigatoni534.pastaplayer.VolumeBar
 import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
@@ -393,6 +394,7 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
                     SeekBar(item, prefs.beat, onTimer = { showTimer = true })
                     Spacer(Modifier.height(6.dp))
                     PlaybackControls()
+                    VolumeBar(Modifier.fillMaxWidth().padding(top = 8.dp))
                 }
             }
         }

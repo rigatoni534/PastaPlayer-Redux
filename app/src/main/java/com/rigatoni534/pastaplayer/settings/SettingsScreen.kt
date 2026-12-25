@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaplayer.settings
 
+import com.rigatoni534.pastaplayer.integrations.hasDiscordPage
+import com.rigatoni534.pastaplayer.integrations.discordPage
 import com.rigatoni534.pastaplayer.ui.glass.NoIcon
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideInVertically
@@ -132,6 +134,7 @@ private enum class SettingsPage(
     Player("Player", "The seek bar, how artists are written, and a few songs", R.drawable.ms_graphic_eq),
     // Keeps its old name in code: Better Together used to be called Cool Integrations.
     Cool("Better Together", "PastaPlayer and Pastaboard, the keyboard, as a pair", R.drawable.ms_interests),
+    Discord("Discord", "Show friends what you're listening to", R.drawable.ms_headphones),
 }
 
 /** Each category gets its own Material shape. */
@@ -143,6 +146,7 @@ private fun SettingsPage.shape(): RoundedPolygon = when (this) {
     SettingsPage.Lyrics -> MaterialShapes.Puffy
     SettingsPage.Player -> MaterialShapes.Cookie6Sided
     SettingsPage.Cool -> MaterialShapes.Pentagon
+    SettingsPage.Discord -> MaterialShapes.Cookie7Sided
 }
 
 /**
@@ -212,6 +216,7 @@ private fun LazyListScope.settingsPage(page: SettingsPage, settings: AppSettings
     SettingsPage.Lyrics -> lyricsPage(settings, onChange)
     SettingsPage.Player -> playerPage(settings, onChange)
     SettingsPage.Cool -> coolPage(settings, onChange)
+    SettingsPage.Discord -> discordPage()
 }
 
 /** The categories. [shown] is the one that's open next to them, in a wide window. */
@@ -234,7 +239,7 @@ private fun SettingsHome(shown: SettingsPage? = null, onOpen: (SettingsPage) -> 
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             // Pastaboard is a phone keyboard, so there's nothing to be together with on a PC.
-            val pages = SettingsPage.entries.filter { it != SettingsPage.Cool || !Device.isPc }
+            val pages = SettingsPage.entries.filter { if (it == SettingsPage.Discord) hasDiscordPage else it != SettingsPage.Cool || !Device.isPc }
             items(pages.size) { i ->
                 val p = pages[i]
                 CategoryRow(

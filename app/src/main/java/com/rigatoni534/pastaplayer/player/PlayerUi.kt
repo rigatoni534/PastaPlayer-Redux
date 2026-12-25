@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaplayer.player
 
+import com.rigatoni534.pastaplayer.ui.LocalWide
+import com.rigatoni534.pastaplayer.VolumeBar
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.PaddingValues
@@ -186,6 +188,7 @@ fun MiniPlayer(backdrop: Backdrop?, sheet: PlayerSheet, onOpen: () -> Unit, modi
                 horizontalArrangement = Arrangement.spacedBy(if (backdrop != null || glassActive()) 8.dp else 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (LocalWide.current) VolumeBar(Modifier.padding(end = 6.dp), small = true)
                 FilledTonalIconButton(onClick = PlayerController::toggle, modifier = Modifier.size(44.dp)) {
                     PlayPauseIcon(PlayerController.isPlaying, 24.dp)
                 }

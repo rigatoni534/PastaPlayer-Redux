@@ -43,7 +43,7 @@ import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import com.rigatoni534.pastaplayer.music.MusicLibrary
 import com.rigatoni534.pastaplayer.music.setUpCovers
-import com.rigatoni534.pastaplayer.playback.PlaybackService
+import com.rigatoni534.pastaplayer.playback.Volume
 import com.rigatoni534.pastaplayer.playback.PlayerController
 import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.settings.SettingsRepository
@@ -140,8 +140,8 @@ private fun shortcut(e: KeyEvent, window: WindowState): Boolean {
 }
 
 private fun volume(by: Float) {
-    val now = PlaybackService.changeVolume(by)
-    Toast.makeText(Context.app, "Volume ${(now * 100).roundToInt()}%", Toast.LENGTH_SHORT).show()
+    Volume.set(Volume.level + by)
+    Toast.makeText(Context.app, "Volume ${(Volume.level * 100).roundToInt()}%", Toast.LENGTH_SHORT).show()
 }
 
 private object MouseBack : AWTEventListener {

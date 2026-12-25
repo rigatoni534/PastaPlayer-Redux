@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaplayer.playback
 
+import com.rigatoni534.pastaplayer.integrations.Discord
 import android.content.Context
 import android.content.Intent
 import androidx.media3.common.Player
@@ -17,8 +18,7 @@ class PlaybackService private constructor() {
 
         val player: PcPlayer by lazy {
             PcPlayer().also { player ->
-                val prefs = Context.app.getSharedPreferences("player", Context.MODE_PRIVATE)
-                player.loudness = prefs.getFloat("volume", 1f)
+                player.loudness = Volume.level
                 player.playInOrder()
                 player.addListener(object : Player.Listener {
                     override fun onTracksChanged(tracks: Tracks) {
@@ -27,15 +27,9 @@ class PlaybackService private constructor() {
                     }
                 })
                 SleepTimer.attach(player)
+                Discord.attach(player)
                 ListeningRecorder(Context.app, player, scope).also { it.start() }
             }
-        }
-
-        /** Up or down by [by]; remembered for next time. Returns the new volume, 0..1. */
-        fun changeVolume(by: Float): Float {
-            player.loudness += by
-            Context.app.getSharedPreferences("player", Context.MODE_PRIVATE).edit().putFloat("volume", player.loudness).apply()
-            return player.loudness
         }
 
         /** Windows has its own; the app doesn't open it. */

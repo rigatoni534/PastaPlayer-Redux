@@ -172,6 +172,7 @@ class PcSound(private val listener: Listener) {
         var bytes = ByteArray(0)
         var have = 0
         var done = 0
+        var gain = volume * 32767f
         while (true) {
             // Something else to put on, or stop?
             var fresh: Song? = null
@@ -222,8 +223,11 @@ class PcSound(private val listener: Listener) {
                 have = f.count * 4
                 done = 0
                 if (bytes.size < have) bytes = ByteArray(have)
-                val v = volume * 32767f
+                // Glides to a new volume over the block; a jump would click.
+                val to = volume * 32767f
+                val step = if (f.count > 0) (to - gain) / f.count else 0f
                 for (i in 0 until f.count) {
+                    val v = gain + step * (i + 1)
                     val l = (f.left[i] * v).toInt().coerceIn(-32768, 32767)
                     val r = (f.right[i] * v).toInt().coerceIn(-32768, 32767)
                     bytes[i * 4] = l.toByte()
@@ -231,6 +235,7 @@ class PcSound(private val listener: Listener) {
                     bytes[i * 4 + 2] = r.toByte()
                     bytes[i * 4 + 3] = (r shr 8).toByte()
                 }
+                gain = to
                 continue
             }
             // That was all of it. On into the next one, if there is one, else let it ring out.

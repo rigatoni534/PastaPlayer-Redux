@@ -95,6 +95,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -665,16 +666,17 @@ private fun Modifier.scrollEdge(base: Color, fraction: () -> Float): Modifier = 
     val f = fraction().coerceIn(0f, 1f)
     if (f < 0.01f) return@drawBehind
     val fade = 28.dp.toPx()
-    val total = size.height + fade
-    drawRect(
-        Brush.verticalGradient(
-            0f to base.copy(alpha = 0.94f * f),
-            size.height / total to base.copy(alpha = 0.94f * f),
-            1f to Color.Transparent,
-            endY = total,
-        ),
-        size = Size(size.width, total),
-    )
+    val solid = size.height
+    // Drawn as part of a taller area: on a bar that's scrolled all the way out (0 high), a gradient comes out black.
+    inset(0f, 0f, 0f, -fade) {
+        drawRect(
+            Brush.verticalGradient(
+                0f to base.copy(alpha = 0.94f * f),
+                solid / size.height to base.copy(alpha = 0.94f * f),
+                1f to Color.Transparent,
+            ),
+        )
+    }
 }
 
 /** For a title bar without a back button. */
