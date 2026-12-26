@@ -123,6 +123,11 @@ fun Modifier.movesWindow(everywhere: Boolean = false): Modifier = pointerInput(e
         if (!button && down.uptimeMillis - last < viewConfiguration.doubleTapTimeoutMillis) {
             last = 0
             TitleBar.toggleMaximized()
+            // The window's just moved under the mouse. To the page that looks like it's being dragged, until the button's let go.
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                event.changes.forEach { it.consume() }
+            } while (event.changes.any { it.pressed })
             return@awaitEachGesture
         }
         last = if (button) 0 else down.uptimeMillis
