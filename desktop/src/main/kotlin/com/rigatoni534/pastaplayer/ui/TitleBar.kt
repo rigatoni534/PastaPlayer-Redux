@@ -71,9 +71,9 @@ object TitleBar {
     /** Whether the window has to round its own corners. Windows 11 does it, and shows a shadow with it. */
     val roundsItself: Boolean = System.getProperty("os.name") == "Windows 10" || System.getProperty("pastaplayer.titlebar") == "round"
 
-    internal val round: Boolean get() = roundsItself && state?.placement == WindowPlacement.Floating
+    internal val round: Boolean get() = roundsItself && state?.placement == WindowPlacement.Floating && !MainWindow.full
 
-    internal val on: Boolean get() = state.let { it != null && it.placement != WindowPlacement.Fullscreen }
+    internal val on: Boolean get() = state != null && !MainWindow.full
     internal val maximized: Boolean get() = state?.placement == WindowPlacement.Maximized
 
     /** How tall it is; 0 when there isn't one. */
@@ -90,6 +90,9 @@ object TitleBar {
         if (System.getProperty("os.name").startsWith("Windows")) frame = WindowsFrame.of(window.windowHandle, roundsItself)
         if (frame != null || roundsItself || System.getProperty("pastaplayer.titlebar") != null) this.state = state
     }
+
+    /** Makes the window fill the screen, or go back. False if that's not up to us. */
+    internal fun fill(on: Boolean): Boolean = frame?.fill(on) == true
 
     internal fun minimize() {
         window?.isMinimized = true

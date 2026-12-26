@@ -93,7 +93,7 @@ fun main() {
         Window(
             onCloseRequest = ::exitApplication, state = window, visible = shown, title = "PastaPlayer", icon = appIcon(),
             decoration = if (TitleBar.roundsItself) WindowDecoration.Undecorated(resizerThickness = 0.dp) else WindowDecoration.SystemDefault,
-            transparent = TitleBar.roundsItself, onKeyEvent = { shortcut(it, window) },
+            transparent = TitleBar.roundsItself, onKeyEvent = { shortcut(it) },
         ) {
             // Nothing needs to move in a window that's put away.
             LaunchedEffect(window.isMinimized, shown) { Beat.seen = shown && !window.isMinimized }
@@ -167,13 +167,15 @@ private fun PcToasts(modifier: Modifier) {
 }
 
 /** Keys that work anywhere nothing else (like a text box) has taken them. */
-private fun shortcut(e: KeyEvent, window: WindowState): Boolean {
+private fun shortcut(e: KeyEvent): Boolean {
     if (e.type != KeyEventType.KeyDown) return false
     val command = if (PcFiles.mac) e.isMetaPressed else e.isCtrlPressed
     when (e.key) {
-        Key.Escape -> if (window.placement == WindowPlacement.Fullscreen && !PcBack.press()) window.placement = WindowPlacement.Floating
-        else if (window.placement != WindowPlacement.Fullscreen) return PcBack.press()
-        Key.F11 -> window.placement = if (window.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen
+        Key.Escape -> if (!PcBack.press()) {
+            if (!MainWindow.full) return false
+            MainWindow.fill(false)
+        }
+        Key.F11 -> MainWindow.fill(!MainWindow.full)
         Key.Spacebar, Key.MediaPlayPause -> PlayerController.toggle()
         Key.MediaNext -> PlayerController.next()
         Key.MediaPrevious -> PlayerController.previous()
@@ -218,6 +220,8 @@ private object WindowMemory {
     }
 
     fun save(s: WindowState) {
+        // Full screen isn't how it was left.
+        if (MainWindow.full) return
         val e = prefs.edit().putBoolean("max", s.placement == WindowPlacement.Maximized)
         if (s.placement == WindowPlacement.Floating) {
             e.putFloat("w", s.size.width.value).putFloat("h", s.size.height.value)

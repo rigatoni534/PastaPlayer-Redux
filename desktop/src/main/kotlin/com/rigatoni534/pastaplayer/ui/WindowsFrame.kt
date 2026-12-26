@@ -30,6 +30,8 @@ internal class WindowsFrame private constructor(private val window: Pointer, pri
         fun ReleaseCapture(): Boolean
         fun GetCursorPos(point: IntArray): Boolean
         fun MonitorFromWindow(window: Pointer, otherwise: Int): Pointer?
+        fun GetWindowPlacement(window: Pointer, place: IntArray): Boolean
+        fun SetWindowPlacement(window: Pointer, place: IntArray): Boolean
         fun GetMonitorInfoW(monitor: Pointer?, info: IntArray): Boolean
     }
 
@@ -43,6 +45,10 @@ internal class WindowsFrame private constructor(private val window: Pointer, pri
     }
 
     private var before: Pointer? = null
+
+    /** What it looked like and where it was before it [fill]ed the screen, while it does. */
+    private var looks = 0L
+    private var place: IntArray? = null
 
     /** Held on to for as long as the window is: Windows calls it, but doesn't count as using it. */
     private val proc = Proc { w, message, wParam, lParam ->
@@ -61,6 +67,10 @@ internal class WindowsFrame private constructor(private val window: Pointer, pri
                 // Maximized, a window is a little bigger than the screen on every side.
                 lParam.setInt(4, if (user.IsZoomed(w)) top + edge() else top)
                 said
+            }
+            // Coming back from being minimized, when it was maximized before it filled the screen.
+            LIMITS if place != null && lParam != null -> user.CallWindowProcW(before, w, message, wParam, lParam).also {
+                screen()?.let { s -> lParam.write(8, intArrayOf(s[2] - s[0], s[3] - s[1], 0, 0), 0, 4) }
             }
             GRAB -> {
                 grab(wParam)
@@ -81,6 +91,45 @@ internal class WindowsFrame private constructor(private val window: Pointer, pri
         val whole = (1..4).all { info[it] == info[it + 4] }
         // A taskbar that hides itself needs a sliver to come back from.
         inside.write(0, intArrayOf(info[5], info[6], info[7], info[8] - if (whole) 1 else 0), 0, 4)
+    }
+
+    /** The screen the window's on: left, top, right, bottom. */
+    private fun screen(): IntArray? {
+        val info = IntArray(10).also { it[0] = 40 }
+        return if (user.GetMonitorInfoW(user.MonitorFromWindow(window, NEAREST), info)) info.copyOfRange(1, 5) else null
+    }
+
+    /**
+     * Full screen: the window loses its frame and covers the screen, taskbar and all. It's still a
+     * window like any other, so it stays there when another app is used, on another screen or over it.
+     */
+    fun fill(on: Boolean): Boolean {
+        if (on == (place != null)) return true
+        if (on) {
+            val s = screen() ?: return false
+            val was = IntArray(11).also { it[0] = 44 }
+            if (!user.GetWindowPlacement(window, was)) return false
+            looks = Pointer.nativeValue(user.GetWindowLongPtrW(window, STYLE))
+            place = was
+            user.SetWindowLongPtrW(window, STYLE, Pointer(looks and FRAME.inv()))
+            corners(SQUARE)
+            repeat(2) { user.SetWindowPos(window, null, s[0], s[1], s[2] - s[0], s[3] - s[1], KEEP_OWNER or FRAME_CHANGED) }
+        } else {
+            val was = place ?: return true
+            place = null
+            // Only the frame: it may have been maximized or hidden since.
+            val now = Pointer.nativeValue(user.GetWindowLongPtrW(window, STYLE))
+            user.SetWindowLongPtrW(window, STYLE, Pointer(now and FRAME.inv() or (looks and FRAME)))
+            corners(ROUND)
+            user.SetWindowPlacement(window, was)
+            repeat(2) { user.SetWindowPos(window, null, 0, 0, 0, 0, KEEP_SIZE or KEEP_PLACE or KEEP_ORDER or KEEP_OWNER or FRAME_CHANGED) }
+        }
+        return true
+    }
+
+    /** Only Windows 11 knows this one. */
+    private fun corners(how: Int) {
+        if (!bare) runCatching { Native.load("dwmapi", Dwm::class.java).DwmSetWindowAttribute(window, CORNERS, intArrayOf(how), 4) }
     }
 
     private fun edge(): Int {
@@ -106,8 +155,7 @@ internal class WindowsFrame private constructor(private val window: Pointer, pri
     private fun install() {
         before = user.SetWindowLongPtrW(window, PROC, proc)
         if (bare) user.SetWindowLongPtrW(window, STYLE, Pointer(Pointer.nativeValue(user.GetWindowLongPtrW(window, STYLE)) or LIKE_ANY_OTHER))
-        // Only Windows 11 knows this one.
-        else runCatching { Native.load("dwmapi", Dwm::class.java).DwmSetWindowAttribute(window, CORNERS, intArrayOf(ROUND), 4) }
+        corners(ROUND)
         // Twice: Java measures the window's borders as they were before each.
         repeat(2) { user.SetWindowPos(window, null, 0, 0, 0, 0, KEEP_SIZE or KEEP_PLACE or KEEP_ORDER or KEEP_FOCUS or FRAME_CHANGED) }
     }
@@ -128,9 +176,13 @@ internal class WindowsFrame private constructor(private val window: Pointer, pri
         private const val CAPTION = 0x00C00000L
         // Caption, edges to resize by, menu, minimize and maximize.
         private const val LIKE_ANY_OTHER = 0x00CF0000L
+        // Caption and edges, but not minimize: the taskbar's button still does that.
+        private const val FRAME = 0x00C40000L
         private const val CORNERS = 33
+        private const val SQUARE = 1
         private const val ROUND = 2
         private const val NEAREST = 2
+        private const val LIMITS = 0x24
         private const val NC_PAINT = 0x85
         private const val NC_ACTIVATE = 0x86
         private const val NC_CALC_SIZE = 0x83
@@ -144,6 +196,7 @@ internal class WindowsFrame private constructor(private val window: Pointer, pri
         private const val KEEP_ORDER = 0x4
         private const val KEEP_FOCUS = 0x10
         private const val FRAME_CHANGED = 0x20
+        private const val KEEP_OWNER = 0x200
 
         private val user: User32 by lazy { Native.load("user32", User32::class.java, W32APIOptions.DEFAULT_OPTIONS) }
 

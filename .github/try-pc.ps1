@@ -24,6 +24,8 @@ public class Win {
   [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
   [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr w);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr w);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr w);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 }
 "@
 [Win]::SetProcessDPIAware() | Out-Null
@@ -111,6 +113,7 @@ foreach ($mode in "framed", "round") {
 
   # A song, and the player.
   # Pulled in, the window has the narrow layout: Shuffle all is further down, and the tabs are at the bottom.
+  Picture narrow
   Click 0.3 0.46
   Start-Sleep 4
   Picture playing
@@ -133,6 +136,17 @@ foreach ($mode in "framed", "round") {
   Show-Place "full screen lyrics"
   $f = Place
   if (($f.R - $f.L) -le ($r.R - $r.L)) { Problem "the lyrics don't fill the screen" }
+  # Another app being used is no reason to go anywhere.
+  $other = Start-Process notepad -PassThru
+  Wait-Until "Notepad should get the focus" 15 { [Win]::GetForegroundWindow() -ne $window }
+  Start-Sleep 3
+  Picture unfocused
+  Show-Place "full screen, with Notepad in front"
+  if ([Win]::IsIconic($window)) { Problem "it minimizes itself when it loses focus" }
+  Stop-Process -Id $other.Id -Force -ErrorAction SilentlyContinue
+  Start-Sleep 1
+  [Win]::SetForegroundWindow($window) | Out-Null
+  Start-Sleep 1
   [Win]::keybd_event(0x1B, 0, 0, [IntPtr]::Zero)
   [Win]::keybd_event(0x1B, 0, 2, [IntPtr]::Zero)
   Start-Sleep 4
