@@ -115,6 +115,9 @@ internal fun picture(density: Density, size: IntSize, scale: Float = 1f, block: 
         it.asSkiaBitmap().setImmutable()
     }
 
+/** Says a picture is finished and won't be drawn on again, so the graphics card can hold on to it. */
+fun ImageBitmap.finished(): ImageBitmap = apply { asSkiaBitmap().setImmutable() }
+
 /** Something that takes work to draw, but rarely changes. */
 class Still {
     private var key: Any? = null

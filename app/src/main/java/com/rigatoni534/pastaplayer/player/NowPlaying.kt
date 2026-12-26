@@ -174,7 +174,7 @@ fun NowPlayingScreen(
                         Orientation.Vertical,
                         onDragStopped = { sheet.drop(it, height.toFloat()) },
                     ),
-            ) { PlayerContent(item, sheet, onOpenAlbum, prefs, onLyricsFolder) }
+            ) { if (!LyricsMode.covering) PlayerContent(item, sheet, onOpenAlbum, prefs, onLyricsFolder) }
         }
     }
 }
@@ -467,10 +467,13 @@ private fun TopBar(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Long) -> U
                 .widthIn(max = if (windowed) Dp.Infinity else if (LocalWide.current) 1480.dp else 560.dp)
                 .fillMaxWidth()
                 .height(if (windowed) 52.dp else 64.dp)
-                .padding(start = if (windowed) 8.dp else 14.dp, end = if (windowed) TitleBar.buttons + 10.dp else 14.dp),
+                .padding(start = if (windowed) 8.dp else 14.dp, end = if (windowed) TitleBar.buttons + 14.dp else 14.dp),
             contentAlignment = Alignment.Center,
         ) {
-            IconButton(onClick = { sheet.close() }, modifier = Modifier.align(Alignment.CenterStart)) { Icon(painterResource(R.drawable.ms_keyboard_arrow_down), "Close player") }
+            Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                IconButton(onClick = { sheet.close() }) { Icon(painterResource(R.drawable.ms_keyboard_arrow_down), "Close player") }
+                if (LyricsMode.open) IconButton(onClick = { LyricsMode.full = true }) { Icon(painterResource(R.drawable.ms_fullscreen), "Full screen lyrics") }
+            }
             // In the middle of the screen, with the same room on both sides: that of the two buttons on the right.
             Column(Modifier.fillMaxWidth().padding(start = 112.dp + TitleBar.buttons, end = 112.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Now playing", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1)

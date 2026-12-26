@@ -52,6 +52,7 @@ import com.rigatoni534.pastaplayer.playback.PlayerController
 import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.settings.SettingsRepository
 import com.rigatoni534.pastaplayer.ui.Beat
+import com.rigatoni534.pastaplayer.ui.MainWindow
 import com.rigatoni534.pastaplayer.ui.TitleBar
 import com.rigatoni534.pastaplayer.ui.WindowEdges
 import com.rigatoni534.pastaplayer.ui.roundWindow
@@ -107,6 +108,7 @@ fun main() {
                 if (w.background?.alpha != 0) w.background = java.awt.Color(0, 0, 0, 0)
             }
             LaunchedEffect(Unit) {
+                MainWindow.state = window
                 this@Window.window.minimumSize = Dimension(420, 560)
                 TitleBar.takeOver(this@Window.window, window, close = ::exitApplication, hide = { if (hasTray) shown = false else window.isMinimized = true })
                 OnlyOne.onAgain = {

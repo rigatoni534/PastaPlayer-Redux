@@ -197,7 +197,6 @@ object PlayerController {
     fun rememberPosition(): State<Long> = produceState(controller?.currentPosition ?: 0L, isPlaying, current) {
         while (true) {
             value = controller?.currentPosition ?: 0L
-            if (!isPlaying) break
             delay(250)
         }
     }
@@ -211,6 +210,11 @@ object PlayerController {
         value = controller?.currentPosition ?: 0L
         // The controller works out the position between updates from the service by itself.
         if (isPlaying) keepMoving(smooth = true) { value = controller?.currentPosition ?: value }
+        // Paused, it only moves if someone looks for a place in the song.
+        while (true) {
+            delay(120)
+            value = controller?.currentPosition ?: value
+        }
     }
 
     private fun Song.toMediaItem(): MediaItem = MediaItem.Builder()

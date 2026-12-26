@@ -47,8 +47,12 @@ that talk to Android have counterparts there. Sound and tags are read with FFmpe
   trained on the phone and never leaves it. Words fill syllable by syllable, held notes swell letter by letter, and the
   glow is as strong as the singer. Backing vocals (in brackets) are tracked and shown on their own, and it knows the chorus
   and duets (`v1:` / `v2:`). The other lines shrink, dim and blur with distance and scroll on behind the player's controls;
-  breaks show slow music notes, and ♪ fills the end of the song. Tap a line to jump to it. With the lyrics closed, the line
+  breaks and the end of the song show slow music notes (so do ♪ signs in the lyrics). Tap a line to jump to it. With the lyrics closed, the line
   being sung shows over the album cover. Plain lyrics scroll too.
+- **Full screen lyrics**: one line at a time, as big as it goes, with the phone on its side (or a PC's whole screen). They
+  follow the song: PastaPlayer feels out its beat and how loud each part is, so quiet lines drift into focus, loud and fast
+  ones slam down word by word, held notes wave letter by letter, choruses run past in outline behind the words, and light and
+  sparks move with the kick drum.
 - **Mini player and full player**: a mini player over the tabs (swipe to skip) that grows into the full player, by tap or
   drag. The background swirls from album to album in the covers' colors, songs slide and spring in, buttons stretch and
   push each other aside when held, and there's a squiggly seek bar (which can follow the song's tempo), a sleep timer

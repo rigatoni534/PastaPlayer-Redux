@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -77,10 +77,10 @@ object TitleBar {
     internal val maximized: Boolean get() = state?.placement == WindowPlacement.Maximized
 
     /** How tall it is; 0 when there isn't one. */
-    val height: Dp get() = if (on) 44.dp else 0.dp
+    val height: Dp get() = if (on) 52.dp else 0.dp
 
     /** The room its buttons take on the right. */
-    val buttons: Dp get() = if (on) 132.dp else 0.dp
+    val buttons: Dp get() = if (on) 146.dp else 0.dp
 
     /** Takes over from the title bar of [window], where that's possible. [hide] puts it in the tray. */
     fun takeOver(window: ComposeWindow, state: WindowState, close: () -> Unit, hide: () -> Unit) {
@@ -144,19 +144,19 @@ fun WindowButtons(modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     Box(modifier.fillMaxWidth()) {
         Row(
-            Modifier.align(Alignment.TopEnd).height(TitleBar.height).padding(end = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
+            Modifier.align(Alignment.TopEnd).height(TitleBar.height).padding(end = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             WindowButton("Minimize", c.onSurface.copy(alpha = 0.1f), c.onSurface, TitleBar::minimize) { color, s ->
-                drawLine(color, Offset(center.x - s, center.y), Offset(center.x + s, center.y), 1.4.dp.toPx(), StrokeCap.Round)
+                drawLine(color, Offset(center.x - s, center.y), Offset(center.x + s, center.y), 1.9.dp.toPx(), StrokeCap.Round)
             }
             val full = TitleBar.maximized
             WindowButton(if (full) "Restore" else "Maximize", c.onSurface.copy(alpha = 0.1f), c.onSurface, TitleBar::toggleMaximized) { color, s ->
-                val line = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round)
-                val round = CornerRadius(2.dp.toPx())
+                val line = Stroke(1.9.dp.toPx(), cap = StrokeCap.Round)
+                val round = CornerRadius(2.5.dp.toPx())
                 if (full) {
                     // Two windows, one behind the other.
-                    val off = 2.5.dp.toPx()
+                    val off = 3.5.dp.toPx()
                     drawRoundRect(color, Offset(center.x - s, center.y - s + off), Size(2 * s - off, 2 * s - off), round, style = line)
                     drawLine(color, Offset(center.x - s + off * 1.6f, center.y - s), Offset(center.x + s - off / 2, center.y - s), line.width, StrokeCap.Round)
                     drawLine(color, Offset(center.x + s, center.y - s + off / 2), Offset(center.x + s, center.y + s - off * 1.6f), line.width, StrokeCap.Round)
@@ -167,7 +167,7 @@ fun WindowButtons(modifier: Modifier = Modifier) {
                 if (tray) "Hide in the tray" else "Close", if (tray) c.primary else Color(0xFFC42B1C), if (tray) c.onPrimary else Color.White,
                 { if (tray) TitleBar.hide() else TitleBar.close() },
             ) { color, s ->
-                val line = 1.4.dp.toPx()
+                val line = 1.9.dp.toPx()
                 if (tray) {
                     // Down into a tray.
                     drawLine(color, center - Offset(0f, s), center + Offset(0f, s * 0.35f), line, StrokeCap.Round)
@@ -241,14 +241,15 @@ private fun WindowButton(name: String, under: Color, lit: Color, onClick: () -> 
     val color = if (over) lit else MaterialTheme.colorScheme.onSurface
     Box(
         Modifier
-            .size(40.dp, 32.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (!over) Color.Transparent else if (pressed) under.copy(alpha = under.alpha * 0.7f) else under)
+            // As big as the app's own round buttons, which they're next to on the player.
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(if (!over) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f) else if (pressed) under.copy(alpha = under.alpha * 0.7f) else under)
             .hoverable(touch)
             // Not something to reach with the keyboard: Windows has its own keys for these.
             .focusProperties { canFocus = false }
             .clickable(touch, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = name },
         contentAlignment = Alignment.Center,
-    ) { Canvas(Modifier.size(16.dp)) { icon(color, 4.5.dp.toPx()) } }
+    ) { Canvas(Modifier.size(24.dp)) { icon(color, 6.5.dp.toPx()) } }
 }

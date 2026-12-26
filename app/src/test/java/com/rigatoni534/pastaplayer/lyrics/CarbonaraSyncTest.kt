@@ -42,14 +42,14 @@ class CarbonaraSyncTest {
 
     @Test fun notesFillTheEnd() {
         val l = parse("[00:10.00]Only line\n[00:12.00]\n").withOutro(60_000)
-        assertEquals(12_000, l.lines.first { it.isNote }.startMs)
-        assertEquals(6, l.lines.count { it.isNote })
-        assertEquals("♪", l.lines.last().text)
+        assertEquals(12_000, l.lines.last().startMs)
+        // One break, however long the music goes on.
+        assertEquals(1, l.lines.takeLastWhile { it.isBreak }.size)
         // Without an end stamp, from when the last line's been sung.
         val open = parse("[00:10.00]Only line").withOutro(60_000)
-        assertTrue(open.lines.first { it.isNote }.startMs in 10_500..14_000)
+        assertTrue(open.lines.last().startMs in 10_500..14_000)
         // Nothing to fill.
-        assertTrue(parse("[00:10.00]Only line").withOutro(13_000).lines.none { it.isNote })
+        assertTrue(parse("[00:10.00]Only line").withOutro(13_000).lines.last().isBreak.not())
         // Twice does nothing more.
         assertEquals(l, l.withOutro(60_000))
     }

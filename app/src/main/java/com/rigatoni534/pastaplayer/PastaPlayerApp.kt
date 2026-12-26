@@ -66,6 +66,7 @@ import com.rigatoni534.pastaplayer.extras.snowSeason
 import com.rigatoni534.pastaplayer.home.HomeScreen
 import com.rigatoni534.pastaplayer.library.LibraryRequests
 import com.rigatoni534.pastaplayer.library.LibraryScreen
+import com.rigatoni534.pastaplayer.lyrics.FullLyrics
 import com.rigatoni534.pastaplayer.lyrics.LyricsPrefs
 import com.rigatoni534.pastaplayer.more.MoreRequests
 import com.rigatoni534.pastaplayer.more.MoreScreen
@@ -259,17 +260,19 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                 covered = sheet.covering,
             )
         }
+        val lyricsPrefs = LyricsPrefs(settings.lyricsOnline, settings.lyricsBlur, settings.lyricsGlow, settings.lyricsSize, settings.lyricsFolder, settings.lyricsOnCover, settings.lyricsListen)
         NowPlayingScreen(
             sheet = sheet,
             onOpenAlbum = ::openAlbum,
             coverColors = !settings.songColors,
             prefs = PlayerPrefs(
-                lyrics = LyricsPrefs(settings.lyricsOnline, settings.lyricsBlur, settings.lyricsGlow, settings.lyricsSize, settings.lyricsFolder, settings.lyricsOnCover, settings.lyricsListen),
+                lyrics = lyricsPrefs,
                 snow = if (snowing) PlayerSnowPrefs(settings.snowSpeed, snowAmount(settings.snowRate).coerceAtMost(2.2f), settings.snowPile) else null,
                 beat = settings.squiggleBeat,
             ),
             onLyricsFolder = { folder -> change { it.copy(lyricsFolder = folder) } },
         )
+        FullLyrics(sheet.open, lyricsPrefs, onLyricsFolder = { folder -> change { it.copy(lyricsFolder = folder) } })
         WindowButtons(Modifier.align(Alignment.TopCenter))
         SmartBurstOverlay()
         UpdatePopup()

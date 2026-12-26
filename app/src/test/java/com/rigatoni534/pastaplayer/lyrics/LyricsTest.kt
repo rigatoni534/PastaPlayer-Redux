@@ -199,4 +199,15 @@ class LyricsTest {
         assertTrue(l.synced)
         assertEquals(listOf(2612L, 5224L), l.lines.map { it.startMs })
     }
+
+    @Test
+    fun musicNotesAreBreaks() {
+        val l = LrcParser.parse("[00:01.00]One\n[00:05.00]♪\n[00:09.00]♪ ♫\n[00:12.00]🎵🎶\n[00:20.00]♪ Two and a half ♪\n[00:30.00]♪\n[00:35.00]♪", LyricsSource.Sidecar)!!
+        assertEquals(listOf("One", "", "Two and a half"), l.lines.map { it.text })
+        assertEquals(5_000L, l.lines[1].startMs)
+        assertEquals(30_000L, l.endMs)
+        // The end is one break too.
+        assertEquals(listOf(30_000L), l.withOutro(400_000).lines.drop(3).map { it.startMs })
+        assertEquals(listOf("One", "", "Two"), LrcParser.parse("One\n♪\n\n♫\nTwo ♪", LyricsSource.Sidecar)!!.lines.map { it.text })
+    }
 }

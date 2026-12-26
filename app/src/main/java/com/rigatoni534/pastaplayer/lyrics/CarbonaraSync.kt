@@ -50,7 +50,7 @@ class CarbonaraSync(val lines: List<LyricLine>, val heard: Performance? = null, 
     val pace: Float = run {
         val rates = lines.indices.mapNotNull { i ->
             val line = lines[i]
-            if (line.isBreak || line.isNote || line.words.isNotEmpty()) return@mapNotNull null
+            if (line.isBreak || line.words.isNotEmpty()) return@mapNotNull null
             // When the last line ends is mostly a guess, so it doesn't count.
             if (i == lines.lastIndex && line.endMs == null) return@mapNotNull null
             val weight = words(line.text).sumOf { it.weight.toDouble() }.toFloat()
@@ -131,8 +131,6 @@ class CarbonaraSync(val lines: List<LyricLine>, val heard: Performance? = null, 
         val line = lines[index]
         val end = endOf(index)
         if (line.isBreak) return emptyList()
-        // A music note fills slowly over the whole of its stretch.
-        if (line.isNote) return listOf(WordTiming(0, line.text.length, line.startMs, end))
         if (line.words.isNotEmpty()) stamped(line, end)?.let { return it }
         val words = words(line.text)
         if (words.isEmpty()) return emptyList()
@@ -177,7 +175,7 @@ class CarbonaraSync(val lines: List<LyricLine>, val heard: Performance? = null, 
         const val DefaultPace = 210f
 
         /** Whether the line's words can be found by ear: there are some, and they aren't timed already. */
-        internal fun byEar(line: LyricLine) = !line.isBreak && !line.isNote && line.words.isEmpty() && Vocals(line.text).run { words(lead.ifEmpty { backing }) }.isNotEmpty() && line.text.any { it.isLetterOrDigit() }
+        internal fun byEar(line: LyricLine) = !line.isBreak && line.words.isEmpty() && Vocals(line.text).run { words(lead.ifEmpty { backing }) }.isNotEmpty() && line.text.any { it.isLetterOrDigit() }
 
         /** Finds [lines]' words in [song], as it [expects][expect] them to sound. Takes a while; [check] is called along the way, to stop it. */
         internal fun listen(lines: List<LyricLine>, song: Hearing, endOf: (Int) -> Long, expect: Expectation? = null, knew: Int = 0, check: () -> Unit = {}): Performance {

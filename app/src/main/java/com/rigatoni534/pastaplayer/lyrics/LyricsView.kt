@@ -127,6 +127,13 @@ data class LyricsPrefs(
 /** Whether the player shows lyrics instead of the cover. Kept while the player is closed. */
 object LyricsMode {
     var open by mutableStateOf(false)
+
+    /** Whether they have the whole screen. */
+    var full by mutableStateOf(false)
+
+    /** They cover everything, so the player underneath needn't be there. */
+    var covering by mutableStateOf(false)
+        internal set
 }
 
 /** Lines are shown this much early, so they're on screen as the singer starts them. */
@@ -236,7 +243,7 @@ class CarbonaraLyrics(val lyrics: Lyrics, durationMs: Long, val heard: Performan
     val chorus: BooleanArray = chorus(full.lines)
 
     /** Two singers: the second one's lines go on the right. */
-    val duet: Boolean = full.lines.any { it.second } && full.lines.any { !it.second && !it.isBreak && !it.isNote }
+    val duet: Boolean = full.lines.any { it.second } && full.lines.any { !it.second && !it.isBreak }
 
     /** Words light up this much early: hardly, when their times are real, or some more to be safe when they're worked out. */
     val wordLead: Long = if (heard != null || full.lines.any { it.words.isNotEmpty() }) 50L else LeadMs

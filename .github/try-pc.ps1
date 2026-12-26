@@ -118,9 +118,32 @@ foreach ($mode in "framed", "round") {
   Start-Sleep 5
   Picture player
 
+  # The lyrics, with the whole screen, and back again.
+  $r = Place
+  Move-To ($r.R - $edge - 234) ($r.T + 26)
+  Start-Sleep -Milliseconds 300
+  Press; Release
+  Start-Sleep 3
+  Picture lyrics
+  Move-To ($r.L + $edge + 82) ($r.T + 26)
+  Start-Sleep -Milliseconds 300
+  Press; Release
+  Start-Sleep 6
+  Picture full
+  Show-Place "full screen lyrics"
+  $f = Place
+  if (($f.R - $f.L) -le ($r.R - $r.L)) { Problem "the lyrics don't fill the screen" }
+  [Win]::keybd_event(0x1B, 0, 0, [IntPtr]::Zero)
+  [Win]::keybd_event(0x1B, 0, 2, [IntPtr]::Zero)
+  Start-Sleep 4
+  Show-Place "back from full screen"
+  Picture after
+  $f = Place
+  if ([math]::Abs(($f.R - $f.L) - ($r.R - $r.L)) -gt 4) { Problem "it doesn't go back to its size after full screen" }
+
   # Shift and the close button: to the tray.
   $r = Place
-  Move-To ($r.R - $edge - 26) ($r.T + 22)
+  Move-To ($r.R - $edge - 30) ($r.T + 26)
   [Win]::keybd_event(0x10, 0, 0, [IntPtr]::Zero)
   Start-Sleep -Milliseconds 500
   Picture shift
@@ -140,7 +163,7 @@ foreach ($mode in "framed", "round") {
   Get-Content app.log, app-out.log | Where-Object { $_ -notmatch "^Picked up" }
   if (Select-String -Path app.log, app-out.log -Pattern "Exception in thread|keeps its title bar|JNA: Callback" -Quiet) { Problem "something went wrong in the app" }
   $r = Place
-  Move-To ($r.R - $edge - 26) ($r.T + 22)
+  Move-To ($r.R - $edge - 30) ($r.T + 26)
   Start-Sleep -Milliseconds 400
   Press; Release
   Wait-Until "the close button should close it" 10 { -not (Get-Process -Id $id -ErrorAction SilentlyContinue) }

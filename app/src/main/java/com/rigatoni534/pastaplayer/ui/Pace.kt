@@ -1,6 +1,7 @@
 package com.rigatoni534.pastaplayer.ui
 
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -19,6 +20,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 suspend fun keepMoving(smooth: Boolean = false, onFrame: (Long) -> Unit): Nothing {
     while (true) withFrameNanos(onFrame)
 }
+
+/** Says a picture is finished and won't be drawn on again, so the graphics card can hold on to it. */
+fun ImageBitmap.finished(): ImageBitmap = apply { prepareToDraw() }
 
 /** Something that takes work to draw, but rarely changes. */
 class Still {

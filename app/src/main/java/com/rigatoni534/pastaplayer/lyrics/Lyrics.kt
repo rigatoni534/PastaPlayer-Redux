@@ -11,8 +11,6 @@ data class LyricLine(
     val startMs: Long,
     val text: String,
     val words: List<LyricWord> = emptyList(),
-    /** A music note filling the end of the song, after the words (see [withOutro]). */
-    val isNote: Boolean = false,
     /** When it ends, if that's before the next line and too short a gap to show as a break. */
     val endMs: Long? = null,
     /** Sung by the other singer of a duet. */
@@ -27,7 +25,7 @@ data class LyricLine(
  */
 fun chorus(lines: List<LyricLine>): BooleanArray {
     val out = BooleanArray(lines.size)
-    val at = lines.indices.filter { !lines[it].isBreak && !lines[it].isNote }
+    val at = lines.indices.filter { !lines[it].isBreak }
     val text = at.map { i -> lines[i].text.lowercase().replace(Regex("""\([^)]*\)"""), "").filter { it.isLetterOrDigit() || it == ' ' }.trim().replace(Regex(" +"), " ") }
     for (a in text.indices) for (b in a + 2 until text.size) {
         // Only from where a run begins.
@@ -102,6 +100,21 @@ object LrcParser {
     /** Gaps shorter than this aren't shown as breaks. */
     private const val ShortestBreakMs = 2_000L
 
+    /** Music notes: the signs (♩♪♫♬…), the emoji (🎵🎶🎼), and the musical symbols nobody has a font for. */
+    private val notes = Regex("""[\x{2669}-\x{266F}\x{1D100}-\x{1D1FF}\x{1F3B5}\x{1F3B6}\x{1F3BC}]\x{FE0F}?""")
+    private val instrumental = Regex("""[(\[*]\s*(instrumental|music)( break| playing| plays)?\s*[)\]*]""", RegexOption.IGNORE_CASE)
+
+    /**
+     * [text] without any music notes written in it. If that's all it was, it's blank: a break, which
+     * gets the notes the app draws itself (and several in a row are one long break).
+     */
+    internal fun withoutNotes(text: String): String {
+        if (instrumental.matches(text.trim())) return ""
+        val left = notes.replace(text, " ")
+        if (left == text) return text
+        return if (left.none { it.isLetterOrDigit() }) "" else left.replace(Regex(" {2,}"), " ").trim()
+    }
+
     fun parse(text: String, source: LyricsSource): Lyrics? {
         val raw = text.replace("\r\n", "\n").replace('\r', '\n').trim('\uFEFF', ' ', '\n')
         if (raw.isBlank()) return null
@@ -132,13 +145,15 @@ object LrcParser {
             val who = singer.find(rest)?.takeIf { it.groupValues[1].isNotEmpty() || letters }
             if (who != null) rest = rest.substring(who.range.last + 1)
             val second = who?.value?.trim()?.lowercase()?.let { it.startsWith("v2") || it.startsWith("f") } == true
+            rest = withoutNotes(rest)
             val words = words(rest)
             val clean = if (words.isEmpty()) rest.trim() else words.joinToString("") { it.text }.trim()
             for (s in stamps) timed += LyricLine(s, clean, words, second = second)
         }
         if (timed.isEmpty()) {
             // Plain lyrics: drop any leading/trailing blank lines, keep the verse breaks.
-            val lines = plain.dropWhile { it.isBlank() }.dropLastWhile { it.isBlank() }
+            val said = plain.map(::withoutNotes)
+            val lines = said.filterIndexed { i, l -> l.isNotBlank() || i == 0 || said[i - 1].isNotBlank() }.dropWhile { it.isBlank() }.dropLastWhile { it.isBlank() }
             if (lines.isEmpty()) return null
             return Lyrics(lines.map { LyricLine(0, it) }, synced = false, source = source)
         }
@@ -153,7 +168,7 @@ object LrcParser {
             )
         }.sortedBy { it.startMs }
         val lines = withBreaks(sorted)
-        val end = sorted.last().takeIf { it.isBreak && it.startMs > lines.last().startMs }?.startMs
+        val end = sorted.takeLastWhile { it.isBreak }.firstOrNull { it.startMs > lines.last().startMs }?.startMs
         return Lyrics(lines, synced = true, source = source, endMs = end)
     }
 

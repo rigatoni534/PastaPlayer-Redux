@@ -100,6 +100,14 @@ fun rememberCoverScheme(cover: Uri?): ColorScheme {
     return blendInto(scheme)
 }
 
+/** The dark colours of [cover], whatever the app's own are: for the full screen lyrics, which are like a stage. */
+@Composable
+fun rememberStageScheme(cover: Uri?): ColorScheme {
+    val seed = rememberCoverSeed(cover) ?: MaterialTheme.colorScheme.primary
+    val made by produceState(SongSchemes.known(seed, true), seed) { value = SongSchemes.of(seed, true) }
+    return blendInto(made ?: MaterialTheme.colorScheme)
+}
+
 /** Colour schemes made for songs, light and dark. */
 private object SongSchemes {
     private val cache = LruCache<Pair<Color, Boolean>, ColorScheme>(24)
