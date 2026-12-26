@@ -72,7 +72,7 @@ class Performance internal constructor(
 
     companion object {
         /** Goes up when songs should be listened to again. */
-        private const val Version = 3
+        private const val Version = 4
 
         fun fromBytes(b: ByteArray): Performance? = runCatching {
             DataInputStream(ByteArrayInputStream(b)).run {
@@ -221,6 +221,6 @@ object CarbonaraEar {
         if (song.voice.size < 1_000) return null
         val job = currentCoroutineContext()
         val x = experience(context)
-        return CarbonaraSync.listen(lyrics.lines, song, { lyrics.endOf(it, durationMs) }, x.expect(), x.songs) { job.ensureActive() }
+        return CarbonaraSync.listen(lyrics.lines, song, { lyrics.endOf(it, durationMs) }, x) { job.ensureActive() }
     }
 }

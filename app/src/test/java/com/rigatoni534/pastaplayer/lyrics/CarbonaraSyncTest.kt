@@ -62,31 +62,54 @@ class CarbonaraSyncTest {
     }
 
     @Test fun spellsOutSounds() {
-        fun of(w: String) = Sound.of(w, CarbonaraSync.syllables(w)).map { it.sound.name }
-        assertEquals(listOf("Hiss", "I"), of("see"))
-        assertEquals(listOf("Nasal", "U", "Nasal"), of("moon"))
-        // The e of "time" isn't sung, and its i is two sounds.
-        assertEquals(listOf("Stop", "A", "I", "Nasal"), of("time"))
-        // Not said how it's spelled.
-        assertEquals(listOf("Air", "Glide", "U"), of("through"))
-        for (w in listOf("imagination", "carbonara", "everybody", "holding", "water", "beautiful", "every", "forever", "because", "gonna", "something", "together"))
-            assertEquals(CarbonaraSync.syllables(w), Sound.of(w, CarbonaraSync.syllables(w)).count { it.syllable }, w)
-        assertEquals(listOf(2, 4, 2, 3), listOf("every", "everybody", "something", "together").map(CarbonaraSync::syllables))
+        fun of(w: String) = Sound.of(w, CarbonaraSync.syllables(w)).joinToString(" ") { it.sound.name }
+        assertEquals("S IY", of("see"))
+        assertEquals("T AY M", of("Time"))
+        // Not said how they're spelled.
+        assertEquals(listOf("TH R UW", "K ER N AH L", "N AY T"), listOf("through", "colonel", "night").map(::of))
+        // Not in the dictionary as it is, but its parts are.
+        assertEquals("R AH N IH N", of("runnin'"))
+        assertEquals("S K ER T", of("skrrt"))
+        assertEquals("JH IY EH L S IY", of("GLC"))
+        for ((w, n) in listOf("imagination" to 5, "carbonara" to 4, "everybody" to 4, "holding" to 2, "beautiful" to 3, "wooooah" to 1, "flabbergastronomy" to 6, "808s" to 3, "1999" to 5, "zxqj" to 4))
+            assertEquals(n, Sound.of(w, CarbonaraSync.syllables(w)).count { it.syllable }, w)
+        assertTrue(Sound.of("x".repeat(300), 100).isNotEmpty())
         assertEquals(2, Sound.of("愛し", 2).count { it.syllable })
     }
 
-    /** A made-up singer: hisses for S, a dark hum for "oo" and a bright one for "ee", over a kick drum. */
+    /** A made-up singer who only knows "see" and "sue": air for the S, and a buzz through a mouth in the shape of the vowel. Over a kick drum. */
     private fun sing(words: List<Triple<String, Long, Long>>, seconds: Int): Hearing {
         val rate = 22_050
         val rnd = java.util.Random(1)
         val x = FloatArray(seconds * rate)
-        fun tone(from: Long, to: Long, vararg hz: Float) {
-            for (i in (from * rate / 1000).toInt() until (to * rate / 1000).toInt())
-                for (h in hz) x[i] += 0.12f * kotlin.math.sin(2 * Math.PI * h * i / rate).toFloat()
-        }
         for ((w, a, b) in words) {
-            for (i in (a * rate / 1000).toInt() until ((a + 90) * rate / 1000).toInt()) x[i] += 0.12f * rnd.nextGaussian().toFloat()
-            if (w == "sue") tone(a + 90, b, 300f, 450f, 600f, 800f) else tone(a + 90, b, 300f, 1_900f, 2_500f, 3_300f)
+            var last = 0f
+            for (i in (a * rate / 1000).toInt() until ((a + 100) * rate / 1000).toInt()) {
+                val n = rnd.nextGaussian().toFloat()
+                x[i] += 0.07f * (n - last)
+                last = n
+            }
+            val from = ((a + 100) * rate / 1000).toInt()
+            val y = FloatArray((b * rate / 1000).toInt() - from)
+            var phase = 0.0
+            for (i in y.indices) {
+                phase += (150 + 4 * kotlin.math.sin(2 * Math.PI * 5 * i / rate)) / rate
+                if (phase >= 1) { phase -= 1; y[i] = 1f }
+            }
+            for ((hz, wide) in if (w == "sue") listOf(310 to 70, 900 to 100, 2_250 to 160, 3_300 to 250) else listOf(280 to 60, 2_250 to 110, 2_950 to 170, 3_600 to 250)) {
+                val r = kotlin.math.exp(-Math.PI * wide / rate)
+                val c = 2 * r * kotlin.math.cos(2 * Math.PI * hz / rate)
+                var y1 = 0.0
+                var y2 = 0.0
+                for (i in y.indices) {
+                    val v = y[i] * (1 - c + r * r) + c * y1 - r * r * y2
+                    y2 = y1
+                    y1 = v
+                    y[i] = v.toFloat()
+                }
+            }
+            val loud = 0.4f / (y.maxOrNull() ?: 1f).coerceAtLeast(1e-6f)
+            for (i in y.indices) x[from + i] += y[i] * loud * minOf(1f, i / 200f, (y.size - i) / 400f)
         }
         for (beat in 0 until seconds * 2) for (i in 0 until rate / 10) x[beat * rate / 2 + i] += 0.5f * kotlin.math.sin(2 * Math.PI * 60 * i / rate).toFloat() * (1 - i * 10f / rate)
         return VoiceEar(rate).run {
@@ -181,15 +204,22 @@ class CarbonaraSyncTest {
     @Test fun learnsFromSongs() {
         val words = (0 until 40).map { Triple(if (it % 3 == 0) "sue" else "see", 1_000L + it * 700L, 1_000L + it * 700L + 500) }
         val l = parse(words.chunked(4).joinToString("\n") { w -> "[00:%02d.%03d]%s".format(w[0].second / 1000, w[0].second % 1000, w.joinToString(" ") { it.first }) })
-        val lesson = CarbonaraSync.listen(l.lines, sing(words, 32), { l.endOf(it, 32_000) }).lesson!!
-        val net = SoundNet()
-        val before = net.agrees(lesson.voice, lesson.labels)
-        repeat(3) { net.learn(lesson.voice, lesson.labels, it) }
-        assertTrue(net.agrees(lesson.voice, lesson.labels) > before + 0.5f)
-        // A song without an A in it isn't much of a lesson.
-        assertEquals(false, Experience().learn("song", lesson))
+        val heard = CarbonaraSync.listen(l.lines, sing(words, 32), { l.endOf(it, 32_000) }).lesson!!
         val x = Experience()
-        assertEquals(x.expect().vowel, Experience.fromBytes(x.toBytes())!!.expect().vowel)
+        // A buzzing machine isn't a voice to learn from. A singer it's sure it heard right is.
+        assertEquals(false, x.learn("machine", heard))
+        val lesson = Lesson(heard.noticed, heard.labels, 2f)
+        val before = x.verdict.agrees(lesson.noticed, lesson.labels)
+        assertTrue(x.learn("song", lesson))
+        assertTrue(x.verdict.agrees(lesson.noticed, lesson.labels) > before)
+        // Once is enough.
+        assertEquals(false, x.learn("song", lesson))
+        // Lyrics that aren't what's sung are no lesson.
+        val wrong = Lesson(lesson.noticed, ByteArray(lesson.labels.size) { ((it / 7 * 11) % 39 + 1).toByte() }, 0f)
+        assertEquals(false, x.trusts(Lesson(wrong.noticed, wrong.labels, x.verdict.agrees(wrong.noticed, wrong.labels))))
+        val back = Experience.fromBytes(x.toBytes())!!
+        assertEquals(1, back.songs)
+        assertTrue(back.verdict.weights.contentEquals(x.verdict.weights))
         assertEquals(null, Experience.fromBytes(byteArrayOf(0, 0)))
     }
 }

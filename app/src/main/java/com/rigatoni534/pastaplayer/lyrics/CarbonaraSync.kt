@@ -177,8 +177,8 @@ class CarbonaraSync(val lines: List<LyricLine>, val heard: Performance? = null, 
         /** Whether the line's words can be found by ear: there are some, and they aren't timed already. */
         internal fun byEar(line: LyricLine) = !line.isBreak && line.words.isEmpty() && Vocals(line.text).run { words(lead.ifEmpty { backing }) }.isNotEmpty() && line.text.any { it.isLetterOrDigit() }
 
-        /** Finds [lines]' words in [song], as it [expects][expect] them to sound. Takes a while; [check] is called along the way, to stop it. */
-        internal fun listen(lines: List<LyricLine>, song: Hearing, endOf: (Int) -> Long, expect: Expectation? = null, knew: Int = 0, check: () -> Unit = {}): Performance {
+        /** Finds [lines]' words in [song], by ear. Takes a while; [check] is called along the way, to stop it. */
+        internal fun listen(lines: List<LyricLine>, song: Hearing, endOf: (Int) -> Long, knows: Experience? = null, check: () -> Unit = {}): Performance {
             val plain = lines.indices.filter { byEar(lines[it]) }
             // Lines that come with word times don't need finding, but there's a lot to learn from them.
             val stamped = lines.indices.filter { !lines[it].isBreak && lines[it].words.isNotEmpty() && '(' !in lines[it].text }.takeIf { it.size >= 5 }.orEmpty()
@@ -210,14 +210,14 @@ class CarbonaraSync(val lines: List<LyricLine>, val heard: Performance? = null, 
                     same = numbers.getOrPut(text.lowercase().filter { it.isLetterOrDigit() }) { numbers.size },
                 )
             }
-            val fit = VoiceFit(song, sought, behind, expect, check)
+            val fit = VoiceFit(song, sought, behind, (knows ?: Experience()).verdict, check = check)
             val (lead, back) = fit.run()
             val own = at.indices.filter { lines[at[it]].words.isEmpty() }
             return Performance(
                 own.map { lead[it] }, shift, song.voice.levels(),
                 own.map { n -> behind.indices.filter { behind[it].line == n }.map { back[it] }.let { g -> if (g.any { it == null }) null else g.flatMap { it!! } } },
                 fit.lesson,
-                knew,
+                knows?.songs ?: 0,
             )
         }
 

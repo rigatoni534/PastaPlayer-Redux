@@ -531,7 +531,7 @@ private fun LearnedRow() {
                     },
                 )
                 SettingSubtitle(
-                    "Every song with synced lyrics teaches it what words sound like in music, so it gets better the more you play. " +
+                    "It already knows what words sound like, and every song with synced lyrics teaches it more about the voices you listen to. " +
                         "Songs it heard early on get another listen once it knows more",
                 )
             }
@@ -580,7 +580,7 @@ private fun LyricsFolderRow(folder: String?, onPick: (String?) -> Unit) {
 }
 
 private fun LazyListScope.lyricsPage(settings: AppSettings, onChange: SettingsChange) {
-    item { SectionHeader("Carbonara-Sync 1.50") }
+    item { SectionHeader("Carbonara-Sync 2.0") }
     item {
         ToggleRow(GroupPosition.First, true, R.drawable.ms_graphic_eq, "Listen for the words",
             "PastaPlayer listens to each song to find where every word is really sung, holds notes as long as the singer does, and " +

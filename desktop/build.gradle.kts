@@ -74,6 +74,7 @@ sourceSets.main {
     kotlin.srcDir(icons.map { it.outputs.files.first { f -> f.name == "kotlin" } })
     val phone = rootProject.file("app/src/main/java/com/rigatoni534/pastaplayer")
     kotlin.exclude { it.file.startsWith(phone) && it.file.relativeTo(phone).invariantSeparatorsPath in androidOnly }
+    resources.srcDir(rootProject.file("app/src/main/resources"))
     resources.srcDir(icons.map { it.outputs.files.first { f -> f.name == "resources" } })
 }
 
