@@ -365,7 +365,7 @@ fun Modifier.glassOver(
     val bends = shape is CornerBasedShape && look.bend > 0.01f
     val alpha = (tintAlpha * (if (respectClarity) clarityScale(look.clarity) else 1f)).coerceIn(0f, 1f)
     val shine = (highlight ?: if (sheen || look.faithful) PaneHighlight else null)?.takeIf { look.highlights || keepHighlight }
-    quickGlass(backdrop, shape, tint.copy(alpha = tint.alpha * alpha), refraction, look, shine, layerBlock)?.let { return it }
+    quickGlass(backdrop, shape, tint.copy(alpha = tint.alpha * alpha), blur, refraction, look, shine, layerBlock)?.let { return it }
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },

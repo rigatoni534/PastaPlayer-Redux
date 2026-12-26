@@ -33,5 +33,5 @@ fun Modifier.pageBackdrop(backdrop: Backdrop): Modifier = if (backdrop is LayerB
 /** A pane of glass over [backdrop], if there's a quicker way to draw it than the usual. */
 @Suppress("UNUSED_PARAMETER", "UnusedReceiverParameter")
 internal fun Modifier.quickGlass(
-    backdrop: Backdrop, shape: Shape, tint: Color, refraction: Dp, look: GlassStyle, highlight: Highlight?, layerBlock: (GraphicsLayerScope.() -> Unit)?,
+    backdrop: Backdrop, shape: Shape, tint: Color, blur: Dp, refraction: Dp, look: GlassStyle, highlight: Highlight?, layerBlock: (GraphicsLayerScope.() -> Unit)?,
 ): Modifier? = null
