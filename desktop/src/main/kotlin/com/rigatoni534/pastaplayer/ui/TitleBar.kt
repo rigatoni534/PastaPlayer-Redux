@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -103,21 +104,28 @@ object TitleBar {
     }
 }
 
-/** Dragging what's empty here moves the window: everywhere, or just as far down as the title bar goes. */
+/**
+ * Dragging what's empty here moves the window, just as far down as the title bar goes; or, with
+ * [everywhere], dragging anything here (clicks still go to the buttons).
+ */
 fun Modifier.movesWindow(everywhere: Boolean = false): Modifier = pointerInput(everywhere) {
     var last = 0L
     awaitEachGesture {
         // Buttons and the like have already taken theirs.
-        val down = awaitFirstDown()
+        val down = awaitFirstDown(requireUnconsumed = !everywhere)
+        val button = down.isConsumed
         if (!TitleBar.on || !currentEvent.buttons.isPrimaryPressed || (!everywhere && down.position.y > TitleBar.height.toPx())) return@awaitEachGesture
-        if (down.uptimeMillis - last < viewConfiguration.doubleTapTimeoutMillis) {
+        // Not for the page under this too.
+        down.consume()
+        if (!button && down.uptimeMillis - last < viewConfiguration.doubleTapTimeoutMillis) {
             last = 0
             TitleBar.toggleMaximized()
             return@awaitEachGesture
         }
-        last = down.uptimeMillis
+        last = if (button) 0 else down.uptimeMillis
         while (true) {
-            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+            // Before the page under it gets to scroll by it.
+            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
             if (!change.pressed || change.isConsumed) break
             if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop / 3) {
                 change.consume()
