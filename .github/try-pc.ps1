@@ -1,5 +1,7 @@
 # Installs the PC version on this Windows machine the way a person would, plays a song from the
-# Pasta Collection and takes pictures of it (pc-*.png). Fails if it doesn't install, start or stay up.
+# Pasta Collection, uses its title bar with a real mouse and takes pictures of it (pc-*.png). All of it
+# twice: with the frame Windows 11 gives the window, and with the one it makes itself on Windows 10.
+# Fails if it doesn't install, start or stay up, or if the title bar doesn't do its job.
 param([string]$Msi)
 $ErrorActionPreference = "Stop"
 
@@ -9,9 +11,6 @@ $exe = Get-ChildItem "$env:LOCALAPPDATA", "$env:ProgramFiles" -Filter PastaPlaye
 if (-not $exe) { throw "PastaPlayer.exe isn't anywhere" }
 Write-Host "Installed: $($exe.FullName)"
 
-$env:JAVA_TOOL_OPTIONS = "-Dpastaplayer.home=$PWD\try-home -Dpastaplayer.music=$PWD\songs"
-Start-Process $exe.FullName -RedirectStandardError app.log -RedirectStandardOutput app-out.log
-
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -19,51 +18,122 @@ public class Win {
   [StructLayout(LayoutKind.Sequential)] public struct Rect { public int L, T, R, B; }
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr w, out Rect r);
-  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr w, out Rect r);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
+  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr w);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr w);
 }
 "@
 [Win]::SetProcessDPIAware() | Out-Null
 
 function App { Get-Process PastaPlayer -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 }
-$until = (Get-Date).AddSeconds(60)
-while (-not (App)) {
-  if ((Get-Date) -gt $until) { Get-Content app.log, app-out.log; throw "No window after a minute" }
-  Start-Sleep 1
+function Wait-Until($what, $seconds, $check) {
+  $until = (Get-Date).AddSeconds($seconds)
+  while (-not (& $check)) {
+    if ((Get-Date) -gt $until) { Picture "failed"; Get-Content app.log, app-out.log; throw "${mode}: $what" }
+    Start-Sleep -Milliseconds 300
+  }
 }
-Start-Sleep 8
-
 function Picture($name) {
   $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
   $g = [System.Drawing.Graphics]::FromImage($b)
   $g.CopyFromScreen($s.Location, [System.Drawing.Point]::Empty, $s.Size)
-  $b.Save("$PWD\pc-$name.png")
+  $b.Save("$PWD\pc-$mode-$name.png")
 }
+function Place { $r = New-Object Win+Rect; [Win]::GetWindowRect($window, [ref]$r) | Out-Null; $r }
+function Show-Place($what) { $r = Place; Write-Host "${mode}: $what $($r.L),$($r.T) $($r.R - $r.L)x$($r.B - $r.T)" }
+function Press { [Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60 }
+function Release { [Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60 }
+function Move-To($x, $y) { [Win]::SetCursorPos([int]$x, [int]$y) | Out-Null; Start-Sleep -Milliseconds 60 }
 # A click at a place in the window, as fractions of it.
 function Click($x, $y) {
-  $w = (App).MainWindowHandle
-  [Win]::SetForegroundWindow($w) | Out-Null
-  $r = New-Object Win+Rect
-  [Win]::GetWindowRect($w, [ref]$r) | Out-Null
-  [Win]::SetCursorPos([int]($r.L + ($r.R - $r.L) * $x), [int]($r.T + ($r.B - $r.T) * $y)) | Out-Null
+  $r = Place
+  Move-To ($r.L + ($r.R - $r.L) * $x) ($r.T + ($r.B - $r.T) * $y)
   Start-Sleep -Milliseconds 300
-  [Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
-  Start-Sleep -Milliseconds 80
-  [Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+  Press; Release
 }
-Picture home
-Click 0.3 0.38
-Start-Sleep 4
-Picture playing
-Click 0.5 0.93
-Start-Sleep 6
-Picture player
+# Drags from one place on the screen to another, like a hand does.
+function Drag($x, $y, $dx, $dy) {
+  Move-To $x $y
+  Start-Sleep -Milliseconds 300
+  Press
+  foreach ($i in 1..12) { Move-To ($x + $dx * $i / 12) ($y + $dy * $i / 12) }
+  Start-Sleep -Milliseconds 200
+  Release
+  Start-Sleep 1
+}
 
-$app = App
-if (-not $app) { Get-Content app.log, app-out.log; throw "It closed by itself" }
-Get-Content app.log, app-out.log | Where-Object { $_ -notmatch "^Picked up" }
-if (Select-String -Path app.log, app-out.log -Pattern "Exception in thread" -Quiet) { throw "Something went wrong in the app" }
-Stop-Process -Id $app.Id
+foreach ($mode in "framed", "round") {
+  $env:JAVA_TOOL_OPTIONS = "-Dpastaplayer.home=$PWD\try-home-$mode -Dpastaplayer.music=$PWD\songs"
+  if ($mode -eq "round") { $env:JAVA_TOOL_OPTIONS += " -Dpastaplayer.titlebar=round" }
+  Start-Process $exe.FullName -RedirectStandardError app.log -RedirectStandardOutput app-out.log
+  Wait-Until "no window after a minute" 60 { App }
+  $id = (App).Id
+  $window = (App).MainWindowHandle
+  Start-Sleep 8
+  [Win]::SetForegroundWindow($window) | Out-Null
+  # Windows leaves room around its own frame to grab it by.
+  $edge = if ($mode -eq "round") { 0 } else { 8 }
+  Show-Place "opened"
+  Picture home
+
+  # Title bar.
+  $a = Place
+  Drag (($a.L + $a.R) / 2) ($a.T + 22) 40 30
+  $b = Place
+  Show-Place "dragged by 40,30:"
+  if ([math]::Abs($b.L - $a.L - 40) -gt 12 -or [math]::Abs($b.T - $a.T - 30) -gt 12) { throw "${mode}: dragging the title bar doesn't move the window" }
+  if (($b.R - $b.L) -ne ($a.R - $a.L)) { throw "${mode}: it changed size when it was moved" }
+  Drag ($b.R - $(if ($edge) { 3 } else { 2 })) (($b.T + $b.B) / 2) -60 0
+  $c = Place
+  Show-Place "right edge pulled in by 60:"
+  if ([math]::Abs($b.R - $c.R - 60) -gt 12) { throw "${mode}: pulling the edge doesn't resize the window" }
+  foreach ($want in $true, $false) {
+    $r = Place
+    Move-To (($r.L + $r.R) / 2) ($r.T + 28)
+    Press; Release; Press; Release
+    Wait-Until "double-clicking the title bar: maximized should be $want" 5 { [Win]::IsZoomed($window) -eq $want }
+    Start-Sleep 2
+    Show-Place "maximized ${want}:"
+    if ($want) { Picture maximized }
+  }
+
+  # A song, and the player.
+  Click 0.3 0.26
+  Start-Sleep 4
+  Picture playing
+  Click 0.5 0.93
+  Start-Sleep 5
+  Picture player
+
+  # Shift and the close button: to the tray.
+  $r = Place
+  Move-To ($r.R - $edge - 26) ($r.T + 22)
+  [Win]::keybd_event(0x10, 0, 0, [IntPtr]::Zero)
+  Start-Sleep -Milliseconds 500
+  Picture shift
+  Press; Release
+  [Win]::keybd_event(0x10, 0, 2, [IntPtr]::Zero)
+  Wait-Until "Shift and close should hide the window" 5 { -not [Win]::IsWindowVisible($window) }
+  Start-Sleep 2
+  Picture tray
+  if (-not (Get-Process -Id $id -ErrorAction SilentlyContinue)) { throw "${mode}: Shift and close closed it" }
+  # Opened again, the same one comes back.
+  Start-Process $exe.FullName -RedirectStandardError again.log -RedirectStandardOutput again-out.log
+  Wait-Until "opening it again should bring the window back" 20 { [Win]::IsWindowVisible($window) }
+  Start-Sleep 3
+  if (@(Get-Process PastaPlayer).Id | Where-Object { (Get-Process -Id $_).MainWindowHandle -ne 0 -and $_ -ne $id }) { throw "${mode}: there are two of them" }
+  Picture back
+
+  Get-Content app.log, app-out.log | Where-Object { $_ -notmatch "^Picked up" }
+  if (Select-String -Path app.log, app-out.log -Pattern "Exception in thread|keeps its title bar|JNA: Callback" -Quiet) { throw "${mode}: something went wrong in the app" }
+  $r = Place
+  Move-To ($r.R - $edge - 26) ($r.T + 22)
+  Start-Sleep -Milliseconds 400
+  Press; Release
+  Wait-Until "the close button should close it" 10 { -not (Get-Process -Id $id -ErrorAction SilentlyContinue) }
+  Write-Host "${mode}: all fine"
+}
