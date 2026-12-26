@@ -63,6 +63,8 @@ import kotlinx.coroutines.runBlocking
 import java.awt.AWTEvent
 import java.awt.Dimension
 import java.awt.EventQueue
+import java.awt.GraphicsEnvironment
+import java.awt.Rectangle
 import java.awt.Toolkit
 import java.awt.event.AWTEventListener
 import java.awt.event.MouseEvent
@@ -204,8 +206,9 @@ private object WindowMemory {
         val size = DpSize(prefs.getFloat("w", w).dp, prefs.getFloat("h", w * 9 / 16).dp)
         val x = prefs.getFloat("x", Float.NaN)
         val y = prefs.getFloat("y", Float.NaN)
-        // Not off the edge of a screen that's gone.
-        val seen = x >= -20 && y >= -20 && x < screen.width - 100 && y < screen.height - 100
+        // On any of the screens, but not on one that's gone: enough of the title bar to grab has to show.
+        val screens = runCatching { GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.map { it.defaultConfiguration.bounds } }.getOrDefault(listOf(Rectangle(screen)))
+        val seen = !x.isNaN() && !y.isNaN() && screens.any { it.contains((x + size.width.value / 2).toInt(), (y + 20).toInt()) }
         return WindowState(
             placement = if (prefs.getBoolean("max", false)) WindowPlacement.Maximized else WindowPlacement.Floating,
             position = if (seen) WindowPosition(x.dp, y.dp) else WindowPosition(Alignment.Center), size = size,
