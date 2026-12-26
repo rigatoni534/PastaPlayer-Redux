@@ -19,7 +19,11 @@ narrow and it's the phone's layout. The installer (`PastaPlayer-<version>.msi`) 
 
 It plays your Music folder (add others in Settings → Player): MP3, FLAC, M4A, Ogg, Opus, WAV and more. Space plays and
 pauses, Ctrl+←/→ skip, Ctrl+↑/↓ change the volume, F11 fills the screen, Esc goes back, and media keys work while it's
-the window in front.
+the window in front. Its title bar is its own, with the player's buttons in it; Shift and the close button put it in the
+tray with the music still playing.
+
+Settings → Discord shows friends what you're listening to. Discord can't show the covers in your files, so the same ones are
+looked up with Apple's music search (that can be turned off).
 
 It's in [`desktop`](desktop) and compiles the phone app's own source, so both always look and work the same; the few files
 that talk to Android have counterparts there. Sound and tags are read with FFmpeg (LGPL). To run it from the source:
