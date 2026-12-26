@@ -204,7 +204,7 @@ private class PaneNode(var look: PaneElement) : Modifier.Node(), DrawModifierNod
             look.blur < 3.dp -> 0f
             // Two strengths do for all of them, or each would need preparing.
             look.blur < 6.dp -> 3.dp.toPx()
-            look.blur < 14.dp -> 9.dp.toPx()
+            look.blur < 14.dp -> 10.dp.toPx()
             else -> look.blur.toPx()
         }
         effect(if (look.rainbow) RainbowPane else PlainPane, outline).use { b ->
