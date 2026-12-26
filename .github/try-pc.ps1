@@ -110,10 +110,11 @@ foreach ($mode in "framed", "round") {
   }
 
   # A song, and the player.
-  Click 0.3 0.26
+  # Pulled in, the window has the narrow layout: Shuffle all is further down, and the tabs are at the bottom.
+  Click 0.3 0.46
   Start-Sleep 4
   Picture playing
-  Click 0.5 0.93
+  Click 0.4 0.82
   Start-Sleep 5
   Picture player
 
