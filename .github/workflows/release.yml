@@ -91,8 +91,13 @@ jobs:
             echo "WEBSITE=${{ inputs.website }}" >> "$GITHUB_ENV"
             echo "GITHUB_RELEASE=${{ inputs.github }}" >> "$GITHUB_ENV"
           else
-            live=$(curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/pages/stuff/apks/$channel.json" 2>/dev/null \
-              | python3 -c 'import json,sys; print(json.load(sys.stdin).get("version",""))' 2>/dev/null || true)
+            # Straight from the website's branch. If that can't be read, stop: guessing would put a build out again under a version that's already out.
+            git fetch --depth 1 origin pages || { echo "::error::Couldn't check which version is on the website"; exit 1; }
+            live=""
+            if git cat-file -e "FETCH_HEAD:stuff/apks/$channel.json" 2>/dev/null; then
+              live=$(git show "FETCH_HEAD:stuff/apks/$channel.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')
+              [ -n "$live" ] || { echo "::error::Couldn't tell which version is on the website"; exit 1; }
+            fi
             if [ "$live" = "$version" ]; then
               echo "$version is already on the website: building and testing only."
               echo "WEBSITE=false" >> "$GITHUB_ENV"
