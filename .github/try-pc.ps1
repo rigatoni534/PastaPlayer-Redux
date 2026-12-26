@@ -29,10 +29,17 @@ public class Win {
 [Win]::SetProcessDPIAware() | Out-Null
 
 function App { Get-Process PastaPlayer -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 }
+# Everything that's wrong is worth knowing at once, so it goes on after each.
+$problems = @()
+function Problem($what) { Write-Host "PROBLEM ${mode}: $what"; $script:problems += "${mode}: $what" }
 function Wait-Until($what, $seconds, $check) {
   $until = (Get-Date).AddSeconds($seconds)
   while (-not (& $check)) {
-    if ((Get-Date) -gt $until) { Picture "failed"; Get-Content app.log, app-out.log; throw "${mode}: $what" }
+    if ((Get-Date) -gt $until) {
+      Problem $what
+      Picture "failed-$($problems.Count)"
+      return
+    }
     Start-Sleep -Milliseconds 300
   }
 }
@@ -47,16 +54,16 @@ function Place { $r = New-Object Win+Rect; [Win]::GetWindowRect($window, [ref]$r
 function Show-Place($what) { $r = Place; Write-Host "${mode}: $what $($r.L),$($r.T) $($r.R - $r.L)x$($r.B - $r.T)" }
 function Press { [Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60 }
 function Release { [Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60 }
-function Move-To($x, $y) { [Win]::SetCursorPos([int]$x, [int]$y) | Out-Null; Start-Sleep -Milliseconds 60 }
+function Move-To([double]$x, [double]$y) { [Win]::SetCursorPos([int]$x, [int]$y) | Out-Null; Start-Sleep -Milliseconds 60 }
 # A click at a place in the window, as fractions of it.
-function Click($x, $y) {
+function Click([double]$x, [double]$y) {
   $r = Place
   Move-To ($r.L + ($r.R - $r.L) * $x) ($r.T + ($r.B - $r.T) * $y)
   Start-Sleep -Milliseconds 300
   Press; Release
 }
 # Drags from one place on the screen to another, like a hand does.
-function Drag($x, $y, $dx, $dy) {
+function Drag([double]$x, [double]$y, [double]$dx, [double]$dy) {
   Move-To $x $y
   Start-Sleep -Milliseconds 300
   Press
@@ -71,6 +78,7 @@ foreach ($mode in "framed", "round") {
   if ($mode -eq "round") { $env:JAVA_TOOL_OPTIONS += " -Dpastaplayer.titlebar=round" }
   Start-Process $exe.FullName -RedirectStandardError app.log -RedirectStandardOutput app-out.log
   Wait-Until "no window after a minute" 60 { App }
+  if (-not (App)) { Get-Content app.log, app-out.log; throw "No window" }
   $id = (App).Id
   $window = (App).MainWindowHandle
   Start-Sleep 8
@@ -85,12 +93,12 @@ foreach ($mode in "framed", "round") {
   Drag (($a.L + $a.R) / 2) ($a.T + 22) 40 30
   $b = Place
   Show-Place "dragged by 40,30:"
-  if ([math]::Abs($b.L - $a.L - 40) -gt 12 -or [math]::Abs($b.T - $a.T - 30) -gt 12) { throw "${mode}: dragging the title bar doesn't move the window" }
-  if (($b.R - $b.L) -ne ($a.R - $a.L)) { throw "${mode}: it changed size when it was moved" }
+  if ([math]::Abs($b.L - $a.L - 40) -gt 12 -or [math]::Abs($b.T - $a.T - 30) -gt 12) { Problem "dragging the title bar doesn't move the window" }
+  if (($b.R - $b.L) -ne ($a.R - $a.L)) { Problem "it changed size when it was moved" }
   Drag ($b.R - $(if ($edge) { 3 } else { 2 })) (($b.T + $b.B) / 2) -60 0
   $c = Place
   Show-Place "right edge pulled in by 60:"
-  if ([math]::Abs($b.R - $c.R - 60) -gt 12) { throw "${mode}: pulling the edge doesn't resize the window" }
+  if ([math]::Abs($b.R - $c.R - 60) -gt 12) { Problem "pulling the edge doesn't resize the window" }
   foreach ($want in $true, $false) {
     $r = Place
     Move-To (($r.L + $r.R) / 2) ($r.T + 28)
@@ -120,20 +128,24 @@ foreach ($mode in "framed", "round") {
   Wait-Until "Shift and close should hide the window" 5 { -not [Win]::IsWindowVisible($window) }
   Start-Sleep 2
   Picture tray
-  if (-not (Get-Process -Id $id -ErrorAction SilentlyContinue)) { throw "${mode}: Shift and close closed it" }
+  if (-not (Get-Process -Id $id -ErrorAction SilentlyContinue)) { Problem "Shift and close closed it" }
   # Opened again, the same one comes back.
   Start-Process $exe.FullName -RedirectStandardError again.log -RedirectStandardOutput again-out.log
   Wait-Until "opening it again should bring the window back" 20 { [Win]::IsWindowVisible($window) }
   Start-Sleep 3
-  if (@(Get-Process PastaPlayer).Id | Where-Object { (Get-Process -Id $_).MainWindowHandle -ne 0 -and $_ -ne $id }) { throw "${mode}: there are two of them" }
+  if (@(Get-Process PastaPlayer -ErrorAction SilentlyContinue).Id | Where-Object { (Get-Process -Id $_).MainWindowHandle -ne 0 -and $_ -ne $id }) { Problem "there are two of them" }
   Picture back
 
   Get-Content app.log, app-out.log | Where-Object { $_ -notmatch "^Picked up" }
-  if (Select-String -Path app.log, app-out.log -Pattern "Exception in thread|keeps its title bar|JNA: Callback" -Quiet) { throw "${mode}: something went wrong in the app" }
+  if (Select-String -Path app.log, app-out.log -Pattern "Exception in thread|keeps its title bar|JNA: Callback" -Quiet) { Problem "something went wrong in the app" }
   $r = Place
   Move-To ($r.R - $edge - 26) ($r.T + 22)
   Start-Sleep -Milliseconds 400
   Press; Release
   Wait-Until "the close button should close it" 10 { -not (Get-Process -Id $id -ErrorAction SilentlyContinue) }
-  Write-Host "${mode}: all fine"
+  # Out of the way of the next, however this went.
+  Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+  Start-Sleep 2
 }
+if ($problems) { throw ($problems -join "; ") }
+Write-Host "All fine"
