@@ -4,6 +4,6 @@
   "notes": "PastaPlayer 0.9.4: smooth.\n\n**Much faster on PC**\n- Liquid glass, the player and the lyrics take a fraction of the work they did.\n- The long freeze when liquid glass first shows up is about a third of what it was.\n\n**New on PC**\n- **A title bar of its own.** The player's buttons sit in the same bar as minimize, maximize and close. Drag it to move the window, double-click it to maximize.\n- **Rounded corners**, on Windows 10 too.\n- **Shift + close** puts PastaPlayer in the tray, with the music still playing.\n- **Album covers on Discord.** Discord can't show the covers in your files, so PastaPlayer looks for the same ones with Apple's music search, which gets the artist and the album or song name. You can turn that off in Settings → Discord.\n\n**Fixed on PC**\n- Opening PastaPlayer while it's already open brings its window back, instead of starting a second one.\n- The window remembers its place on a screen left of or above your main one.",
   "apk": "stable.apk",
   "file": "PastaPlayer-0.9.4.apk",
-  "sha256": "17ddbd43b698f122b370d87ff8ab32e6d1c81ac247fe257b79176d6b97b3162d",
+  "sha256": "81f5b648ba7e27f63ed14684f9d11571d0cd37f995900ccfd84348f923c28c3b",
   "page": "https://rigatoni534.github.io/PastaPlayer-Redux/"
 }
