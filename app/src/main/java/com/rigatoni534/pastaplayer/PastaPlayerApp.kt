@@ -225,6 +225,8 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                         Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())
                     },
                     label = "tab",
+                    // Tabs stay as you left them.
+                    forget = false,
                     // The tabs sit side by side: picking one slides over to it.
                     transitionSpec = {
                         with(SmartMotion) { smartTransform(true, motion) } ?: screenSlide(targetState.ordinal > initialState.ordinal, motion)

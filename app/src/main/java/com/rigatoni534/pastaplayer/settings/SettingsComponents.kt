@@ -106,13 +106,16 @@ import kotlin.math.roundToInt
  * When a screen opened, so its rows can spring in one after another. Rows that scroll into view
  * later just appear, so scrolling back up doesn't replay the entrance.
  */
-internal class Entrance {
-    val start = android.os.SystemClock.uptimeMillis()
+internal class Entrance(private val start: Long = android.os.SystemClock.uptimeMillis()) {
     val playing get() = android.os.SystemClock.uptimeMillis() - start < 900
 }
 
 @Composable
-internal fun rememberEntrance() = remember { Entrance() }
+internal fun rememberEntrance(): Entrance {
+    // When the screen was first opened: coming back to it later isn't opening it.
+    val start = rememberSaveable { android.os.SystemClock.uptimeMillis() }
+    return remember { Entrance(start) }
+}
 
 /** Slides and fades a row in, [index] steps after the screen opened (see [Entrance]). */
 @Composable
@@ -412,11 +415,14 @@ internal fun CategoryRow(
     onClick: () -> Unit,
 ) {
     val ultra = LocalUltraExpressive.current
-    val appear = remember { Animatable(0f) }
+    val entrance = rememberEntrance()
+    val appear = remember { Animatable(if (entrance.playing) 0f else 1f) }
     val spatial = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(index * 45L)
-        appear.animateTo(1f, spatial)
+        if (appear.value < 1f) {
+            kotlinx.coroutines.delay(index * 45L)
+            appear.animateTo(1f, spatial)
+        }
     }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()

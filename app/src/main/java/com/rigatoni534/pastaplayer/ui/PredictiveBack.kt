@@ -3,6 +3,7 @@ package com.rigatoni534.pastaplayer.ui
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
@@ -18,6 +19,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +40,10 @@ import kotlinx.coroutines.launch
  * you'd land on is drawn underneath and the current one shrinks and slides away from the edge
  * you're swiping from, so you can see where back goes. Let go to finish the slide; swipe back
  * the other way to cancel. A plain back press (3-button navigation) uses [transitionSpec].
+ *
+ * A screen that's left for another keeps what's on it (how far it's scrolled, what's typed, which
+ * rows have already sprung in) until you come back. The one you swipe back to is the same one you
+ * saw while swiping, not a new one. With [forget], a screen you go back from starts over next time.
  */
 @Composable
 fun <T> PredictiveBackHost(
@@ -45,6 +53,7 @@ fun <T> PredictiveBackHost(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     label: String = "predictiveBack",
+    forget: Boolean = true,
     transitionSpec: AnimatedContentTransitionScope<T>.() -> ContentTransform,
     content: @Composable (T) -> Unit,
 ) {
@@ -56,6 +65,19 @@ fun <T> PredictiveBackHost(
     val exit = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val latestOnBack by rememberUpdatedState(onBack)
+    val latestContent by rememberUpdatedState(content)
+    val kept = rememberSaveableStateHolder()
+    // Each screen as something that can move, state and all, from under the swipe to the front.
+    val screens = remember { HashMap<T, @Composable () -> Unit>() }
+    fun screen(of: T) = screens.getOrPut(of) { movableContentOf { kept.SaveableStateProvider(of.toString()) { latestContent(of) } } }
+    val shown = updateTransition(current, label)
+    // What was in front last, and where back went from there.
+    val last = remember { arrayOf<Any?>(current, backTarget) }
+    SideEffect {
+        if (forget && current != last[0] && current == last[1]) kept.removeState(last[0].toString())
+        last[0] = current
+        last[1] = backTarget
+    }
 
     PredictiveBackHandler(enabled) { events ->
         try {
@@ -75,7 +97,8 @@ fun <T> PredictiveBackHost(
     }
     LaunchedEffect(current) { skipTransition = false }
 
-    val revealing = gesturing && enabled
+    // Not while screens are still sliding: the one underneath may be one of them.
+    val revealing = gesturing && enabled && shown.currentState == shown.targetState && current != backTarget
     Box(modifier) {
         if (revealing) {
             // Where you'll go: slightly zoomed out and dimmed, coming forward as you swipe.
@@ -89,7 +112,7 @@ fun <T> PredictiveBackHost(
                         scaleY = s
                     }
                     .pageFloor(),
-            ) { content(backTarget) }
+            ) { screen(backTarget)() }
             Box(
                 Modifier
                     .fillMaxSize()
@@ -116,13 +139,11 @@ fun <T> PredictiveBackHost(
                 }
                 .then(if (revealing) Modifier.pageFloor() else Modifier),
         ) {
-            AnimatedContent(
-                targetState = current,
+            shown.AnimatedContent(
                 transitionSpec = {
                     if (skipTransition) EnterTransition.None togetherWith ExitTransition.None else transitionSpec()
                 },
-                label = label,
-            ) { content(it) }
+            ) { screen(it)() }
         }
     }
 }
