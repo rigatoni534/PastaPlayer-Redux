@@ -132,7 +132,8 @@ fun ShareLyricsClip(song: ShareSong, lyrics: CarbonaraLyrics, glow: Boolean, pos
     Backdrop({ position.value / 1000f }) {
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.padding(start = 28.dp, top = 28.dp, bottom = 28.dp)) { Side(song) }
-            val stage = remember { LyricsStage() }
+            // Faded at the sides, or the glow would end in a straight edge there.
+            val stage = remember { LyricsStage(side = 24.dp) }
             LaunchedEffect(stage, stage.motion.moving) { stage.motion.run() }
             Box(Modifier.weight(1f).fillMaxHeight().padding(start = 4.dp)) {
                 SyncedLyrics(lyrics, LyricsPrefs(glow = glow), position, stage, 44.dp, 0.dp, 0.dp, false, Modifier.fillMaxSize(), sourced = false)
