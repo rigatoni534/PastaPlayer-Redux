@@ -282,6 +282,9 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                 lyrics = lyricsPrefs,
                 snow = if (snowing) PlayerSnowPrefs(settings.snowSpeed, snowAmount(settings.snowRate).coerceAtMost(2.2f), settings.snowPile) else null,
                 beat = settings.squiggleBeat,
+                coverShape = settings.coverShape,
+                wavy = settings.wavySeek,
+                volume = settings.playerVolume,
             ),
             onLyricsFolder = { folder -> change { it.copy(lyricsFolder = folder) } },
         )

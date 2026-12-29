@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +57,23 @@ internal fun LazyListScope.discordPage() {
         SwitchRow(GroupPosition.Middle, R.drawable.ms_album, "PastaPlayer badge",
             "Show the PastaPlayer icon in the corner of the album cover on your profile.",
             Discord.badge, Discord::turnBadge)
+    }
+    item {
+        SwitchRow(GroupPosition.Middle, R.drawable.ms_graphic_eq, "Progress bar", "How far along the song is.", Discord.progress, Discord::turnProgress)
+    }
+    item {
+        SwitchRow(GroupPosition.Middle, R.drawable.ms_album, "Album name", "Shows when the cover is pointed at.", Discord.showAlbum, Discord::turnAlbum)
+    }
+    item {
+        Group(GroupPosition.Middle) {
+            SettingTitle(R.drawable.ms_headphones, "Friends list says")
+            SettingSubtitle("What follows “Listening to”.")
+            FlowRow(Modifier.padding(start = 34.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(Discord.SaysSong to "The song", Discord.SaysArtist to "The artist", Discord.SaysApp to "PastaPlayer").forEach { (what, label) ->
+                    FilterChip(selected = Discord.says == what, onClick = { Discord.say(what) }, label = { Text(label) })
+                }
+            }
+        }
     }
     item {
         val (title, about) = when (Discord.state) {

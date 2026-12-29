@@ -136,14 +136,16 @@ fun WavySeekBar(
     track: Color = MaterialTheme.colorScheme.secondaryContainer,
     /** The song's tempo, for the squiggle to move to; null for its own slow pace. */
     bpm: Float? = null,
+    /** Off, it's a straight line. */
+    wavy: Boolean = true,
 ) {
     val motion = MaterialTheme.motionScheme
-    val amplitude by animateFloatAsState(if (playing) 1f else 0f, motion.slowSpatialSpec(), label = "waveHeight")
+    val amplitude by animateFloatAsState(if (playing && wavy) 1f else 0f, motion.slowSpatialSpec(), label = "waveHeight")
     // Counted up frame by frame, so a change of speed doesn't make it jump. On the beat, a crest or
     // a dip goes by on every beat (a whole wave is two of them).
     var phase by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val period by rememberUpdatedState(bpm?.let { 2 * 60_000f / it } ?: SquiggleMillis)
-    val moving = playing || amplitude > 0.01f
+    val moving = playing && wavy || amplitude > 0.01f
     LaunchedEffect(moving) {
         var last = 0L
         if (moving) keepMoving { t ->

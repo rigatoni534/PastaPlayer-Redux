@@ -2,6 +2,9 @@
 
 package com.rigatoni534.pastaplayer.settings
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.rigatoni534.pastaplayer.integrations.hasDiscordPage
 import com.rigatoni534.pastaplayer.integrations.discordPage
 import com.rigatoni534.pastaplayer.ui.glass.NoIcon
@@ -370,6 +373,9 @@ private fun LazyListScope.lookPage(settings: AppSettings, onChange: SettingsChan
                 SettingTitle(R.drawable.ms_palette, "Custom color")
                 Spacer(Modifier.height(12.dp))
                 ColorSwatches(settings.seedColor) { c -> onChange { it.copy(seedColor = c) } }
+                Spacer(Modifier.height(12.dp))
+                SettingSubtitle("Or any hue")
+                HueSlider(settings.seedColor) { c -> onChange { it.copy(seedColor = c) } }
                 Spacer(Modifier.height(16.dp))
                 SettingSubtitle("Palette style")
                 FlowRow(Modifier.padding(start = 34.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -401,6 +407,27 @@ private fun LazyListScope.lookPage(settings: AppSettings, onChange: SettingsChan
     }
     item { SectionHeader("Text") }
     item { FontItem(settings, onChange, GroupPosition.Single) }
+}
+
+/** Any colour for the theme, by its hue. It's taken on when let go, so the app isn't recoloured all the way along. */
+@Composable
+private fun HueSlider(seed: Int, onPick: (Int) -> Unit) {
+    val r = (seed shr 16 and 255) / 255f
+    val g = (seed shr 8 and 255) / 255f
+    val b = (seed and 255) / 255f
+    val top = maxOf(r, g, b)
+    val spread = top - minOf(r, g, b)
+    val now = when {
+        spread == 0f -> 0f
+        top == r -> ((g - b) / spread).mod(6f)
+        top == g -> (b - r) / spread + 2
+        else -> (r - g) / spread + 4
+    } * 60
+    var hue by remember(seed) { mutableFloatStateOf(now) }
+    Row(Modifier.padding(start = 34.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(32.dp).background(Color.hsv(hue.coerceIn(0f, 359f), 0.7f, 0.85f), CircleShape))
+        Slider(hue, { hue = it }, Modifier.weight(1f), valueRange = 0f..359f, onValueChangeFinished = { onPick(Color.hsv(hue.coerceIn(0f, 359f), 0.7f, 0.85f).toArgb()) })
+    }
 }
 
 private fun LazyListScope.songPage(settings: AppSettings, onChange: SettingsChange) {
@@ -653,9 +680,27 @@ private fun LazyListScope.playerPage(settings: AppSettings, onChange: SettingsCh
                 settings.songNotices) { v -> onChange { it.copy(songNotices = v) } }
         }
     }
-    item { SectionHeader("Seek bar") }
+    item { SectionHeader("Now Playing screen") }
     item {
-        ToggleRow(GroupPosition.Single, true, R.drawable.ms_graphic_eq, "Squiggle to the beat",
+        Group(GroupPosition.First) {
+            SettingTitle(R.drawable.ms_album, "Cover shape")
+            FlowRow(Modifier.padding(start = 34.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CoverShape.entries.forEach { shape ->
+                    FilterChip(selected = settings.coverShape == shape, onClick = { onChange { it.copy(coverShape = shape) } }, label = { Text(shape.label) })
+                }
+            }
+        }
+    }
+    item {
+        ToggleRow(GroupPosition.Middle, true, R.drawable.ms_volume_up, "Volume bar", "A slider for the volume under the controls",
+            settings.playerVolume) { v -> onChange { it.copy(playerVolume = v) } }
+    }
+    item {
+        ToggleRow(GroupPosition.Middle, true, R.drawable.ms_graphic_eq, "Squiggly seek bar", "Off, it's a straight line",
+            settings.wavySeek) { v -> onChange { it.copy(wavySeek = v) } }
+    }
+    item {
+        ToggleRow(GroupPosition.Last, settings.wavySeek, R.drawable.ms_graphic_eq, "Squiggle to the beat",
             "The squiggle moves at the speed of the song: a crest or a dip for every beat. The tempo comes from the song's BPM tag, or " +
                 "PastaPlayer works it out from the sound. Off, it drifts along slowly",
             settings.squiggleBeat) { v -> onChange { it.copy(squiggleBeat = v) } }

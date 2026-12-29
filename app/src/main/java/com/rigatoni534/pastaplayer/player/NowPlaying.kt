@@ -106,6 +106,7 @@ import com.rigatoni534.pastaplayer.lyrics.rememberLyrics
 import com.rigatoni534.pastaplayer.sync.OutputChip
 import com.rigatoni534.pastaplayer.sync.PlayOnSheet
 import com.rigatoni534.pastaplayer.share.ShareSheet
+import com.rigatoni534.pastaplayer.settings.CoverShape
 import androidx.compose.foundation.shape.CircleShape
 import com.rigatoni534.pastaplayer.music.AlbumArt
 import com.rigatoni534.pastaplayer.music.ShortNames
@@ -135,6 +136,10 @@ data class PlayerPrefs(
     val snow: PlayerSnowPrefs? = null,
     /** The squiggle keeps to the song's beat. */
     val beat: Boolean = false,
+    val coverShape: CoverShape = CoverShape.Rounded,
+    /** The seek bar squiggles. */
+    val wavy: Boolean = true,
+    val volume: Boolean = true,
 )
 
 /**
@@ -303,7 +308,18 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
             return if (sheet.p >= 1f || from.width <= 0f) open else lerp(from, open, sheet.p)
         }
         fun cornerPx(): Float {
-            val open = lerp(with(density) { round.value.toPx() }, with(density) { 22.dp.toPx() }, turn.value.coerceIn(0f, 1f))
+            // With the lyrics open it's small, and a square's corners stay square.
+            val front = when (prefs.coverShape) {
+                CoverShape.Rounded -> with(density) { round.value.toPx() }
+                CoverShape.Circle -> coverRect().width / 2
+                CoverShape.Square -> with(density) { 6.dp.toPx() }
+            }
+            val header = when (prefs.coverShape) {
+                CoverShape.Rounded -> with(density) { 22.dp.toPx() }
+                CoverShape.Circle -> coverRect().width / 2
+                CoverShape.Square -> front
+            }
+            val open = lerp(front, header, turn.value.coerceIn(0f, 1f))
             return lerp(sheet.miniCover.width / 2, open, sheet.p)
         }
 
@@ -429,10 +445,10 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
                 }
                 Spacer(Modifier.height(10.dp))
                 Column(Modifier.appearsWith(sheet, 0.3f, 0.85f, rise = 28f)) {
-                    SeekBar(item, prefs.beat, onTimer = { showTimer = true }, onOutput = { showOutput = true }, onShare = { showShare = true })
+                    SeekBar(item, prefs.beat, prefs.wavy, onTimer = { showTimer = true }, onOutput = { showOutput = true }, onShare = { showShare = true })
                     Spacer(Modifier.height(6.dp))
                     PlaybackControls()
-                    VolumeBar(Modifier.fillMaxWidth().padding(top = 8.dp))
+                    if (prefs.volume) VolumeBar(Modifier.fillMaxWidth().padding(top = 8.dp))
                 }
             }
         }
@@ -633,7 +649,7 @@ private fun CoverArt(
 }
 
 @Composable
-private fun SeekBar(item: MediaItem, beat: Boolean, onTimer: () -> Unit, onOutput: () -> Unit, onShare: () -> Unit) {
+private fun SeekBar(item: MediaItem, beat: Boolean, wavy: Boolean, onTimer: () -> Unit, onOutput: () -> Unit, onShare: () -> Unit) {
     val position by PlayerController.rememberPosition()
     val duration = PlayerController.duration.coerceAtLeast(1L)
     // While dragging, the bar follows the finger; the song only jumps when you let go.
@@ -653,6 +669,7 @@ private fun SeekBar(item: MediaItem, beat: Boolean, onTimer: () -> Unit, onOutpu
                 dragging = null
             },
             bpm = if (beat) Tempo.of(item.mediaId) else null,
+            wavy = wavy,
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val style = MaterialTheme.typography.labelMedium

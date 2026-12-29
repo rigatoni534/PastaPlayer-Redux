@@ -22,6 +22,9 @@ import kotlinx.coroutines.flow.map
 enum class ThemeMode { System, Light, Dark }
 
 /** What's behind the whole app while a song plays. */
+/** The shape of the big cover on the Now Playing screen. */
+enum class CoverShape(val label: String) { Rounded("Rounded"), Circle("Circle"), Square("Square") }
+
 enum class SongBackground(val label: String) {
     /** The cover, blurred and stretched to fill the screen. */
     Cover("Album art"),
@@ -144,6 +147,10 @@ data class AppSettings(
     val squiggleBeat: Boolean = false,
     /** PC: a notification saying what's come on, while the window isn't in front. */
     val songNotices: Boolean = false,
+    /** The Now Playing screen: the cover's shape, whether the seek bar squiggles, and whether it has a volume bar. */
+    val coverShape: CoverShape = CoverShape.Rounded,
+    val wavySeek: Boolean = true,
+    val playerVolume: Boolean = true,
     /** PastaPlayer's own equalizer. */
     val equalizer: Boolean = false,
     /** How far each of its bands is up or down, in dB (see Equalizer.Bands). */
@@ -229,6 +236,9 @@ class SettingsStore(private val data: DataStore<Preferences>) {
     private val LYRICS_LISTEN = booleanPreferencesKey("lyrics_listen")
     private val SQUIGGLE_BEAT = booleanPreferencesKey("squiggle_beat")
     private val SONG_NOTICES = booleanPreferencesKey("song_notices")
+    private val COVER_SHAPE = stringPreferencesKey("cover_shape")
+    private val WAVY_SEEK = booleanPreferencesKey("wavy_seek")
+    private val PLAYER_VOLUME = booleanPreferencesKey("player_volume")
     private val EQUALIZER = booleanPreferencesKey("equalizer")
     private val EQ_GAINS = stringPreferencesKey("eq_gains")
     private val EQ_OWN = stringPreferencesKey("eq_own")
@@ -279,6 +289,9 @@ class SettingsStore(private val data: DataStore<Preferences>) {
             lyricsListen = p[LYRICS_LISTEN] ?: d.lyricsListen,
             squiggleBeat = p[SQUIGGLE_BEAT] ?: d.squiggleBeat,
             songNotices = p[SONG_NOTICES] ?: d.songNotices,
+            coverShape = CoverShape.entries.firstOrNull { it.name == p[COVER_SHAPE] } ?: d.coverShape,
+            wavySeek = p[WAVY_SEEK] ?: d.wavySeek,
+            playerVolume = p[PLAYER_VOLUME] ?: d.playerVolume,
             equalizer = p[EQUALIZER] ?: d.equalizer,
             eqGains = p[EQ_GAINS]?.let(Equalizer::read) ?: d.eqGains,
             eqOwn = p[EQ_OWN]?.let(Equalizer::read),
@@ -390,6 +403,9 @@ class SettingsStore(private val data: DataStore<Preferences>) {
         p[LYRICS_LISTEN] = new.lyricsListen
         p[SQUIGGLE_BEAT] = new.squiggleBeat
         p[SONG_NOTICES] = new.songNotices
+        p[COVER_SHAPE] = new.coverShape.name
+        p[WAVY_SEEK] = new.wavySeek
+        p[PLAYER_VOLUME] = new.playerVolume
         p[EQUALIZER] = new.equalizer
         p[EQ_GAINS] = Equalizer.write(new.eqGains)
         if (new.eqOwn != null) p[EQ_OWN] = Equalizer.write(new.eqOwn) else p.remove(EQ_OWN)

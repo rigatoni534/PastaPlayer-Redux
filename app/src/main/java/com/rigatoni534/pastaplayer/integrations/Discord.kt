@@ -30,6 +30,12 @@ internal data class DiscordSong(
     val coverUri: String? = null,
     /** The song's library ID, for reading embedded art directly from the file. */
     val songId: Long? = null,
+    /** What the list of friends says they're listening to: 0 the app, 1 the artist, 2 the song. */
+    val says: Int = Discord.SaysSong,
+    /** How far along the song is. */
+    val progress: Boolean = true,
+    /** The album's name, on the cover. */
+    val showAlbum: Boolean = true,
 ) {
     /** The same thing on Discord, give or take a second. */
     fun looksLike(o: DiscordSong?) = o != null && copy(startedAt = 0) == o.copy(startedAt = 0) && abs(startedAt - o.startedAt) < 1_500
@@ -39,13 +45,13 @@ internal data class DiscordSong(
         put("type", 2) // Listening to
         put("details", fit(title))
         if (artist.isNotBlank()) put("state", fit(artist))
-        put("timestamps", JSONObject().put("start", startedAt).apply { if (lengthMs > 0) put("end", startedAt + lengthMs) })
-        put("assets", JSONObject().put("large_image", cover ?: Icon).put("large_text", fit(album.ifBlank { "PastaPlayer" })).apply {
+        if (progress) put("timestamps", JSONObject().put("start", startedAt).apply { if (lengthMs > 0) put("end", startedAt + lengthMs) })
+        put("assets", JSONObject().put("large_image", cover ?: Icon).put("large_text", fit(album.takeIf { showAlbum && it.isNotBlank() } ?: "PastaPlayer")).apply {
             // The app's icon in the corner of the cover.
             if (cover != null && badge) put("small_image", Icon).put("small_text", "PastaPlayer")
         })
         // "Listening to <the song>" in the list of friends, instead of "Listening to PastaPlayer".
-        if (!plain) put("status_display_type", 2)
+        if (!plain) put("status_display_type", says)
         // Instead of what the application is called on discord.com.
         if (!plain) put("name", "PastaPlayer")
     }
@@ -200,6 +206,35 @@ object Discord {
     /** Whether PastaPlayer's icon appears in the corner of the album cover. */
     var badge by mutableStateOf(prefs.getBoolean("badge", true))
         private set
+    const val SaysApp = 0
+    const val SaysArtist = 1
+    const val SaysSong = 2
+    var says by mutableStateOf(prefs.getInt("says", SaysSong))
+        private set
+    var progress by mutableStateOf(prefs.getBoolean("progress", true))
+        private set
+    var showAlbum by mutableStateOf(prefs.getBoolean("album", true))
+        private set
+    /** Tells Discord about the song again, after a choice about how it's shown has changed. */
+    private var retell: (() -> Unit)? = null
+
+    fun say(what: Int) {
+        says = what
+        prefs.edit().putInt("says", what).apply()
+        retell?.invoke()
+    }
+
+    fun turnProgress(to: Boolean) {
+        progress = to
+        prefs.edit().putBoolean("progress", to).apply()
+        retell?.invoke()
+    }
+
+    fun turnAlbum(to: Boolean) {
+        showAlbum = to
+        prefs.edit().putBoolean("album", to).apply()
+        retell?.invoke()
+    }
     private val uploadedCache = JSONObject(prefs.getString("uploaded_covers", "{}") ?: "{}")
     private val finder = DiscordCovers(
         readLocal = DiscordDoor::localCover,
@@ -254,6 +289,7 @@ object Discord {
             override fun onEvents(player: Player, events: Player.Events) = l.show(song(player))
         }
         player.addListener(ear)
+        retell = { l.show(song(player)) }
         letGo = { player.removeListener(ear) }
         l.show(song(player))
         l.turn(on)
@@ -261,6 +297,7 @@ object Discord {
 
     /** The player is going away: hangs up, which takes the song off the profile. */
     internal fun detach() {
+        retell = null
         letGo?.invoke()
         letGo = null
         link?.close()
@@ -278,6 +315,9 @@ object Discord {
             lead = ArtistNames.parse(item.artist).firstOrNull().orEmpty(),
             coverUri = item.cover?.toString(),
             songId = item.mediaId.toLongOrNull(),
+            says = says,
+            progress = progress,
+            showAlbum = showAlbum,
         )
     }
 }
