@@ -6,7 +6,7 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 1.0.1**. This is the `main` branch, the stable version of PastaPlayer.
+**Current version: 1.0.2**. This is the `main` branch, the stable version of PastaPlayer.
 New features are tried out first in [PastaPlayer Experimental](https://github.com/rigatoni534/PastaPlayer-Redux/tree/experimental),
 on the `experimental` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
@@ -25,8 +25,9 @@ the window in front. Its title bar is its own, with the player's buttons in it; 
 tray with the music still playing. The tray icon is there for as long as the app is open, and clicking it pops up a mini
 player, with an arrow that opens the whole app.
 
-Settings → Discord shows friends what you're listening to. Discord can't show the covers in your files, so the same ones are
-looked up with Apple's music search (that can be turned off).
+Settings → Discord shows friends what you're listening to. Discord can't show the covers in your files, so they're
+uploaded to [catbox.moe](https://catbox.moe), a public site; a song without one gets its cover from Apple's music search. Both
+can be turned off, and so can PastaPlayer's icon in the corner.
 
 ## PastaPlayer for Android TV
 
