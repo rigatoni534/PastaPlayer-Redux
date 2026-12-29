@@ -10,12 +10,14 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 ## PastaPlayer for PC
 
-The same app for Windows, laid out for a wide 16:9 window: tabs down the side, what's up next beside
+The same app for Windows (and Linux and macOS), laid out for a wide 16:9 window: tabs down the side, what's up next beside
 the pages, Settings in two panes, and the full player with the cover, controls, queue and lyrics side by side. Make the window
 narrow and it's the phone's layout. The installer (`PastaPlayer-<version>.msi`) is with each
 [GitHub release](https://github.com/rigatoni534/PastaPlayer-Redux/releases). There's one for Linux on ARM64 too
 (`PastaPlayer-<version>-linux-arm64`): the `.AppImage` runs on any distribution (make it executable and open it), the `.deb` is for
-Debian and Ubuntu, and the `.tar.gz` is the plain folder, which needs `libva` installed.
+Debian and Ubuntu, and the `.tar.gz` is the plain folder, which needs `libva` installed. For a Mac with Apple silicon there's
+`PastaPlayer-<version>-macos-arm64.dmg`: drag the app into Applications. It isn't signed with an Apple developer ID, so the first
+time macOS stops it; allow it in System Settings → Privacy & Security → Open Anyway.
 
 It plays your Music folder (add others in Settings → Player): MP3, FLAC, M4A, Ogg, Opus, WAV and more. Space plays and
 pauses, Ctrl+←/→ skip, Ctrl+↑/↓ change the volume, F11 fills the screen, Esc goes back, and media keys work while it's
@@ -44,7 +46,7 @@ that talk to Android have counterparts there. Sound and tags are read with FFmpe
 `./gradlew :desktop:run`.
 
 What's released is a native app: [GraalVM](https://www.graalvm.org/) compiles all of it to machine code, so there's no Java
-in it. `./gradlew :desktop:packageNative` makes that and its installer, in `desktop/build/native`. It takes GraalVM 25 (say
+in it. The Mac's is the exception: GraalVM can't compile its windows, so it carries its own Java. `./gradlew :desktop:packageNative` makes that and its installer, in `desktop/build/native`. It takes GraalVM 25 (say
 where with `GRAALVM_HOME`), Microsoft's C++ Build Tools on Windows, about 8 GB of free memory, and some minutes.
 GraalVM only keeps what it sees being used, so what's looked up by name is listed for it:
 [`Reachable.java`](desktop/native/Reachable.java) lists the libraries' native halves, and
