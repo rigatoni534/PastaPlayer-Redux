@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.share
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.width
@@ -144,8 +145,8 @@ fun ShareLyricsClip(song: ShareSong, lyrics: CarbonaraLyrics, glow: Boolean, pos
 @Composable
 private fun Side(song: ShareSong) {
     val c = MaterialTheme.colorScheme
-    Column(Modifier.width(132.dp).fillMaxHeight()) {
-        Cover(song.cover, 132.dp, RoundedCornerShape(28.dp))
+    Column(Modifier.width(144.dp).fillMaxHeight()) {
+        Cover(song.cover, 144.dp, RoundedCornerShape(28.dp))
         Spacer(Modifier.height(14.dp))
         Text(song.title, style = MaterialTheme.typography.titleMediumEmphasized, fontWeight = FontWeight.Bold, color = c.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
         Text(song.artist, style = MaterialTheme.typography.titleSmall, color = c.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -164,7 +165,7 @@ private fun Backdrop(time: () -> Float, content: @Composable () -> Unit) {
         Blob(MaterialShapes.Clover4Leaf.toShape(), c.secondary.copy(alpha = 0.24f), 210.dp, (-84).dp, 236.dp, 9f, 3.1f, time)
         Blob(MaterialShapes.Flower.toShape(), c.primary.copy(alpha = 0.2f), 220.dp, 330.dp, 226.dp, -6f, 4.4f, time)
         Blob(MaterialShapes.Sunny.toShape(), c.tertiary.copy(alpha = 0.3f), 56.dp, 252.dp, 16.dp, 22f, 2.3f, time)
-        content()
+        CompositionLocalProvider(LocalContentColor provides c.onSurface) { content() }
     }
 }
 
@@ -199,8 +200,8 @@ private fun Cover(cover: ImageBitmap?, size: Dp, shape: Shape) {
 @Composable
 private fun Signature() {
     val c = MaterialTheme.colorScheme
-    Row(Modifier.background(c.primaryContainer, CircleShape).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.background(c.primaryContainer, CircleShape).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(painterResource(R.drawable.ms_music_note_fill), null, Modifier.size(16.dp), tint = c.onPrimaryContainer)
-        Text("PastaPlayer", style = MaterialTheme.typography.labelLarge, color = c.onPrimaryContainer)
+        Text("PastaPlayer", style = MaterialTheme.typography.labelLarge, color = c.onPrimaryContainer, maxLines = 1, softWrap = false)
     }
 }
