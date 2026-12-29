@@ -63,16 +63,16 @@ object ShareExport {
 
     suspend fun picture(context: Context, name: String, content: @Composable () -> Unit): String? {
         val file = file(context, "$name.png")
-        offscreen(context, 1080, 1920, 480, content) { _, reader ->
+        offscreen(context, 1440, 1080, 480, content) { _, reader ->
             delay(700)
             val image = reader.acquireLatestImage() ?: throw IOException("Nothing was drawn")
             withContext(Dispatchers.IO) {
                 val plane = image.use { it.planes[0].let { p -> Triple(copy(p.buffer), p.rowStride, p.pixelStride) } }
                 val (pixels, row, pixel) = plane
                 // Rows may be longer than the picture is wide.
-                val wide = Bitmap.createBitmap(row / pixel, 1920, Bitmap.Config.ARGB_8888)
+                val wide = Bitmap.createBitmap(row / pixel, 1080, Bitmap.Config.ARGB_8888)
                 wide.copyPixelsFromBuffer(pixels)
-                file.outputStream().use { Bitmap.createBitmap(wide, 0, 0, 1080, 1920).compress(Bitmap.CompressFormat.PNG, 100, it) }
+                file.outputStream().use { Bitmap.createBitmap(wide, 0, 0, 1440, 1080).compress(Bitmap.CompressFormat.PNG, 100, it) }
             }
         }
         send(context, file, "image/png")
@@ -98,7 +98,7 @@ object ShareExport {
         val muxer = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         var whole = false
         try {
-            val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, 720, 1280).apply {
+            val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, 960, 720).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
                 setInteger(MediaFormat.KEY_BIT_RATE, 6_000_000)
                 setInteger(MediaFormat.KEY_FRAME_RATE, 30)
@@ -121,7 +121,7 @@ object ShareExport {
                 }
                 content(position)
             }
-            offscreen(context, 720, 1280, 320, clocked) { display, _ ->
+            offscreen(context, 960, 720, 320, clocked) { display, _ ->
                 // Everything settles into place before the first frame that's kept.
                 delay(900)
                 coroutineScope {

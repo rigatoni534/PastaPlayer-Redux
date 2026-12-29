@@ -33,7 +33,7 @@ object ShareExport {
 
     suspend fun picture(@Suppress("UNUSED_PARAMETER") context: Context, name: String, content: @Composable () -> Unit): String? =
         withContext(Dispatchers.Default) {
-            val scene = ImageComposeScene(1080, 1920, Density(3f), content = content)
+            val scene = ImageComposeScene(1440, 1080, Density(3f), content = content)
             val file = try {
                 var time = 0L
                 repeat(20) { scene.render(time); time += 33_000_000 }
@@ -64,16 +64,16 @@ object ShareExport {
 
     internal fun write(file: File, song: File, startMs: Long, endMs: Long, onProgress: (Float) -> Unit, content: @Composable (State<Long>) -> Unit) {
         val position = mutableLongStateOf(startMs)
-        val scene = ImageComposeScene(720, 1280, Density(2f)) { content(position) }
+        val scene = ImageComposeScene(960, 720, Density(2f)) { content(position) }
         var whole = false
         try {
             var time = 0L
             // Everything settles into place before the first frame that's kept.
             repeat(45) { scene.render(time); time += 1_000_000_000L / VideoWriter.Fps }
             val bitmap = Bitmap()
-            bitmap.allocPixels(ImageInfo(720, 1280, ColorType.RGBA_8888, ColorAlphaType.PREMUL))
+            bitmap.allocPixels(ImageInfo(960, 720, ColorType.RGBA_8888, ColorAlphaType.PREMUL))
             val (left, right) = sound(song, startMs, endMs)
-            VideoWriter(file, 720, 1280, left, right).use { video ->
+            VideoWriter(file, 960, 720, left, right).use { video ->
                 val frames = ((endMs - startMs) * VideoWriter.Fps / 1000).toInt()
                 for (i in 0 until frames) {
                     position.longValue = startMs + i * 1000L / VideoWriter.Fps

@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -160,7 +160,7 @@ fun ShareSheet(playing: MediaItem, loader: LyricsLoader, glow: Boolean, onDismis
                 FilterChip(!withLyrics, { withLyrics = false }, { Text("Song") })
                 FilterChip(withLyrics, { withLyrics = true }, { Text("Lyrics") }, enabled = lines.isNotEmpty())
             }
-            Box(Modifier.height(360.dp).aspectRatio(9f / 16f).clip(RoundedCornerShape(20.dp))) { themed { ShareCard(song, chosen) { 0f } } }
+            Box(Modifier.widthIn(max = 440.dp).fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(20.dp))) { themed { ShareCard(song, chosen) { 0f } } }
             val busy = progress >= 0f
             val canVideo = file != null && (!withLyrics || synced != null && picked.isNotEmpty())
             if (busy) {
