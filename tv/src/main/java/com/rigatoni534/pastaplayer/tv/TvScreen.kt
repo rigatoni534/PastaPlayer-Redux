@@ -9,6 +9,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -172,6 +174,19 @@ fun TvScreen(settings: AppSettings, onAllow: () -> Unit = {}, itemOf: (Peer, Que
                         value = true
                     }
                 }
+                // Done with the player: Home, with the music left as it is. Something starting to play again brings it back.
+                var away by remember { mutableStateOf(false) }
+                var quiet by remember { mutableStateOf(false) }
+                LaunchedEffect(playing) {
+                    if (playing) {
+                        if (quiet) away = false
+                        quiet = false
+                    } else {
+                        // A moment without sound between two songs isn't a stop.
+                        delay(3_000)
+                        quiet = true
+                    }
+                }
                 // The shapes, for the cards over them to be frosted.
                 val shapes = rememberLayerBackdrop()
                 val prefs = remember(settings) {
@@ -182,20 +197,25 @@ fun TvScreen(settings: AppSettings, onAllow: () -> Unit = {}, itemOf: (Peer, Que
                     )
                 }
                 if (item != null) GetNextReady(item, shown, prefs, itemOf)
-                val onShow = item != null && !resting && !pairing && !reading && peers.isNotEmpty()
+                val onShow = item != null && !resting && !away && !pairing && !reading && peers.isNotEmpty()
                 LaunchedEffect(onShow) { if (!onShow) LyricsMode.full = false }
                 val allowed = Nearby.allowed(LocalContext.current)
-                val floating = allowed && (peers.isEmpty() || pairing || reading || item == null || resting)
+                val floating = allowed && (peers.isEmpty() || pairing || reading || item == null || resting || away)
+                // Home left alone for a while: the shapes, and nothing else. Any button brings it back.
+                val idle = allowed && peers.isNotEmpty() && !pairing && !reading && (item == null || resting || away)
+                Screensaver.Watch(idle)
+                val visible by animateFloatAsState(if (Screensaver.on) 0f else 1f, tween(900), label = "screensaver")
                 // Solid all over, or what's under frosted glass would show through it as sharp as it is.
                 Box(if (floating) Modifier.fillMaxSize().layerBackdrop(shapes).background(Floor) else Modifier.fillMaxSize()) {
                     // Nothing under the full screen lyrics needs drawing.
-                    if (item != null && !resting && !LyricsMode.covering) {
+                    if (item != null && !resting && !away && !LyricsMode.covering) {
                         PlayerBackground(item.cover, PlayerController.isPlaying)
                         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)))
                     }
-                    if (floating) BouncingShapes(Modifier.fillMaxSize(), config = ExpressiveConfig.Home)
+                    // Not drawn behind the statistics, which have to scroll smoothly: they'd be all but covered anyway.
+                    if (floating) BouncingShapes(Modifier.fillMaxSize().graphicsLayer { alpha = if (reading) 0f else 1f }, config = ExpressiveConfig.Home, running = !reading)
                 }
-                when {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = visible }) { when {
                     !allowed -> Message("Allow it to use your Wi-Fi", "PastaPlayer needs it to find your phone and your PC.") {
                         TvButton(R.drawable.ms_check, "Allow", first = true, onClick = onAllow)
                     }
@@ -203,17 +223,21 @@ fun TvScreen(settings: AppSettings, onAllow: () -> Unit = {}, itemOf: (Peer, Que
                         BackHandler(enabled = peers.isNotEmpty()) { pairing = false }
                         PairPage(peers, shapes) { pairing = false }
                     }
-                    reading -> TvStats(shapes) {
+                    reading -> TvStats {
                         reading = false
                         wasReading = true
                     }
-                    item != null && !resting -> if (!LyricsMode.covering) TvPlayer(item, shown, peers, prefs) { pairing = true }
+                    item != null && !resting && !away -> {
+                        BackHandler { away = true }
+                        if (!LyricsMode.covering) TvPlayer(item, shown, peers, prefs, onHome = { away = true }) { pairing = true }
+                    }
                     else -> {
                         // The remote's back on the statistics after those, and on the button any other time.
                         DisposableEffect(Unit) { onDispose { wasReading = false } }
-                        Ready(peers, item, shapes, wasReading, onStats = { reading = true }) { pairing = true }
+                        Ready(peers, item, shapes, wasReading, onPlayer = { away = false }, onStats = { reading = true }) { pairing = true }
                     }
-                }
+                } }
+                BackHandler(enabled = Screensaver.on) { Screensaver.wake() }
                 FullLyrics(playerOpen = onShow, prefs) {}
                 UpdatePopup()
             }
@@ -223,14 +247,18 @@ fun TvScreen(settings: AppSettings, onAllow: () -> Unit = {}, itemOf: (Peer, Que
 
 /** Nothing's on: Home's shapes drifting about, and what you've listened to, on all your devices together. */
 @Composable
-private fun Ready(peers: List<Peer>, left: MediaItem?, shapes: Backdrop, statsFirst: Boolean, onStats: () -> Unit, onDevices: () -> Unit) {
+private fun Ready(peers: List<Peer>, left: MediaItem?, shapes: Backdrop, statsFirst: Boolean, onPlayer: () -> Unit, onStats: () -> Unit, onDevices: () -> Unit) {
     Row(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 32.dp), verticalAlignment = Alignment.CenterVertically) {
         val entrance = rememberEntrance()
         Column(Modifier.weight(1f).padding(end = 40.dp).springIn(entrance, 0)) {
             Text("Ready\nwhen\nyou are", style = MaterialTheme.typography.displayLargeEmphasized, fontWeight = FontWeight.SemiBold)
-            Text(if (left != null) "${left.title} is paused." else waitingFor(peers), Modifier.padding(top = 14.dp, bottom = 28.dp), style = MaterialTheme.typography.titleMedium, color = Soft)
+            val playing = PlayerController.isPlaying
+            Text(if (left != null) "${left.title} is ${if (playing) "playing" else "paused"}." else waitingFor(peers), Modifier.padding(top = 14.dp, bottom = 28.dp), style = MaterialTheme.typography.titleMedium, color = Soft)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (left != null) TvButton(R.drawable.ms_play_arrow_fill, "Carry on", first = !statsFirst, onClick = PlayerController::toggle)
+                if (left != null) TvButton(if (playing) R.drawable.ms_music_note_fill else R.drawable.ms_play_arrow_fill, if (playing) "Now playing" else "Carry on", first = !statsFirst) {
+                    if (!playing) PlayerController.toggle()
+                    onPlayer()
+                }
                 TvButton(R.drawable.ms_devices, "Devices", first = left == null && !statsFirst, onClick = onDevices)
             }
         }
@@ -397,7 +425,7 @@ private fun showElsewhere(peers: List<Peer>, itemOf: (Peer, QueuedSong) -> Media
 }
 
 @Composable
-private fun TvPlayer(item: MediaItem, there: Peer?, peers: List<Peer>, prefs: LyricsPrefs, onDevices: () -> Unit) {
+private fun TvPlayer(item: MediaItem, there: Peer?, peers: List<Peer>, prefs: LyricsPrefs, onHome: () -> Unit, onDevices: () -> Unit) {
     val loader = rememberLyrics(item, prefs)
     val words = (loader.state as? LyricsState.Found)?.lyrics?.synced == true
     // TVs may cut off the edges.
@@ -408,7 +436,7 @@ private fun TvPlayer(item: MediaItem, there: Peer?, peers: List<Peer>, prefs: Ly
                 AnimatedContent(item, contentKey = { it.cover ?: it.mediaId }, transitionSpec = { expressiveSwap(motion) }, label = "cover") {
                     AlbumArt(it.cover, Modifier.size(188.dp), RoundedCornerShape(38.dp), iconSize = 72.dp)
                 }
-                Where(there, peers, onDevices)
+                Where(there, peers, onHome, onDevices)
             }
             Spacer(Modifier.height(14.dp))
             // The same card the phone's player has.
@@ -502,7 +530,7 @@ private fun Progress(below: FocusRequester) {
 
 /** Where it's playing, with a way to move it. */
 @Composable
-private fun Where(there: Peer?, peers: List<Peer>, onDevices: () -> Unit) {
+private fun Where(there: Peer?, peers: List<Peer>, onHome: () -> Unit, onDevices: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     var problem by remember { mutableStateOf<String?>(null) }
@@ -524,11 +552,12 @@ private fun Where(there: Peer?, peers: List<Peer>, onDevices: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (other != null) {
                 val name = if (there != null) "Play here" else if (other.kind == "pc") "Play on PC" else "Play on phone"
-                TvButton(if (there != null) R.drawable.ms_tv else kindIcon(other.kind), name, Modifier.fillMaxWidth(), height = 40.dp) {
+                TvButton(if (there != null) R.drawable.ms_tv else kindIcon(other.kind), name, Modifier.fillMaxWidth(), height = 36.dp) {
                     scope.launch { problem = if (there != null) Sync.carryOnHere(there) else Sync.carryOnThere(other) }
                 }
             }
-            TvButton(R.drawable.ms_devices, "Devices", Modifier.fillMaxWidth(), height = 40.dp, onClick = onDevices)
+            TvButton(R.drawable.ms_devices, "Devices", Modifier.fillMaxWidth(), height = 36.dp, onClick = onDevices)
+            TvButton(R.drawable.ms_home, "Home", Modifier.fillMaxWidth(), height = 36.dp, onClick = onHome)
         }
     }
 }

@@ -34,7 +34,8 @@ can be turned off, and so can PastaPlayer's icon in the corner.
 A now playing screen for a TV or a Chromecast with Google TV: cover, progress and lyrics, worked with the remote. The first
 time it shows a code to type into the phone or the PC. After that it shows what's playing there, and "Play here" moves the
 music to the TV, which streams the songs from that device. Going over to the lyrics gives them the whole screen, and back
-brings the player back. With nothing playing, Home's shapes drift about behind how long you've listened, and pressing that
+brings the player back. Back or Home leaves the player, with the music left as it is. Home left alone for two minutes
+turns into a screensaver of just the shapes. With nothing playing, Home's shapes drift about behind how long you've listened, and pressing that
 opens the full statistics. It has no library or settings of its own.
 
 It's in [`tv`](tv) and is also made from the phone app's own source.

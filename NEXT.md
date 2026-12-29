@@ -19,7 +19,8 @@ delete this file when it's empty.
       default), and more settings for Discord, the theme and Now Playing.
 - [x] A macOS build in the release workflow (Apple silicon, carries its own Java). Its release notes should say that
       macOS stops it the first time: System Settings → Privacy & Security → Open Anyway.
-- [ ] Android TV fixes: which problems is still to be said.
+- [x] TV: Back or the Home button leaves Now Playing, the statistics scroll smoothly (19 ms a frame on a Chromecast,
+      53 before), and the shapes are a screensaver after two minutes on Home. Tried on the Chromecast as a test copy.
 
 ## House rules
 

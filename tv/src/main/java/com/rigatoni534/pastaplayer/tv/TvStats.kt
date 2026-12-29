@@ -65,7 +65,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
 import com.rigatoni534.pastaplayer.R
 import com.rigatoni534.pastaplayer.stats.BarChart
 import com.rigatoni534.pastaplayer.stats.Few
@@ -86,11 +85,11 @@ private val Between = 12.dp
 
 /** The phone's statistics page, for a remote: the time on the left, and the leaderboards on the right. */
 @Composable
-internal fun TvStats(shapes: Backdrop, onBack: () -> Unit) {
+internal fun TvStats(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
-    // Frosted as one: blurring what's under each side by itself is too much for a TV.
+    // Not blurring what's behind: a TV can't do that and scroll the leaderboards at the same time.
     Row(
-        Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 27.dp).frosted(shapes, SideBySide, MaterialTheme.colorScheme.surfaceContainer, plain = 0.92f),
+        Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 27.dp).frosted(null, SideBySide, MaterialTheme.colorScheme.surfaceContainer, plain = 0.92f),
         horizontalArrangement = Arrangement.spacedBy(Between),
     ) {
         ListeningTime(Modifier.width(TimeWidth).fillMaxHeight().padding(24.dp))
