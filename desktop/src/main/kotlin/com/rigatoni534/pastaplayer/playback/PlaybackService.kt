@@ -6,10 +6,12 @@ import android.content.Intent
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import com.rigatoni534.pastaplayer.lyrics.LyricsRepository
+import com.rigatoni534.pastaplayer.settings.SettingsRepository
 import com.rigatoni534.pastaplayer.stats.ListeningRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /** The player and what goes with it, for as long as the app is open. */
 class PlaybackService private constructor() {
@@ -19,6 +21,7 @@ class PlaybackService private constructor() {
         val player: PcPlayer by lazy {
             PcPlayer().also { player ->
                 player.loudness = Volume.level
+                scope.launch { SettingsRepository.flow(Context.app).collect { Equalizer.use(it.equalizer, it.eqGains) } }
                 player.playInOrder()
                 player.addListener(object : Player.Listener {
                     override fun onTracksChanged(tracks: Tracks) {

@@ -16,6 +16,9 @@ import com.rigatoni534.pastaplayer.ui.LocalPageSides
 import com.rigatoni534.pastaplayer.musicPlaces
 import com.rigatoni534.pastaplayer.Device
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
@@ -102,6 +105,7 @@ import com.rigatoni534.pastaplayer.lyrics.CarbonaraEar
 import com.rigatoni534.pastaplayer.lyrics.LyricsFolder
 import com.rigatoni534.pastaplayer.music.ArtistNames
 import com.rigatoni534.pastaplayer.music.ArtistSeparator
+import com.rigatoni534.pastaplayer.playback.PlaybackService
 import com.rigatoni534.pastaplayer.settings.SongBackground
 import com.rigatoni534.pastaplayer.sync.syncPage
 import com.rigatoni534.pastaplayer.ui.LocalBottomBarSpace
@@ -133,6 +137,7 @@ private enum class SettingsPage(
     Expressive("Expressive", "Faithful, Ultra and Smart Expressive", R.drawable.ms_auto_awesome),
     Lyrics("Lyrics", "Synced lyrics, their effects, and finding them online", R.drawable.ms_lyrics),
     Player("Player", "The seek bar, how artists are written, and a few songs", R.drawable.ms_graphic_eq),
+    Equalizer("Equalizer", "Bass, treble and presets for what you play", R.drawable.ms_equalizer),
     // Keeps its old name in code: Better Together used to be called Cool Integrations.
     Cool("Better Together", "PastaPlayer and Pastaboard, the keyboard, as a pair", R.drawable.ms_interests),
     Sync("Sync", "Your phone, PC and TV, all the same", R.drawable.ms_devices),
@@ -147,6 +152,7 @@ private fun SettingsPage.shape(): RoundedPolygon = when (this) {
     SettingsPage.Expressive -> MaterialShapes.SoftBurst
     SettingsPage.Lyrics -> MaterialShapes.Puffy
     SettingsPage.Player -> MaterialShapes.Cookie6Sided
+    SettingsPage.Equalizer -> MaterialShapes.Flower
     SettingsPage.Cool -> MaterialShapes.Pentagon
     SettingsPage.Sync -> MaterialShapes.Clover8Leaf
     SettingsPage.Discord -> MaterialShapes.Cookie7Sided
@@ -161,6 +167,7 @@ fun SettingsScreen(settings: AppSettings, onChange: SettingsChange) {
     var pageName by rememberSaveable { mutableStateOf<String?>(null) }
     val page = SettingsPage.entries.firstOrNull { it.name == pageName }
     val motion = MaterialTheme.motionScheme
+    val context = LocalContext.current
 
     // Wide windows have room for both: the categories on the left, the picked one on the right.
     if (LocalWide.current) {
@@ -180,7 +187,7 @@ fun SettingsScreen(settings: AppSettings, onChange: SettingsChange) {
                             .togetherWith(fadeOut(motion.fastEffectsSpec()))
                     },
                     label = "settingsPane",
-                ) { p -> SettingsPageScaffold(p.title, onBack = null) { settingsPage(p, settings, onChange) } }
+                ) { p -> SettingsPageScaffold(p.title, onBack = null) { settingsPage(p, settings, onChange, context) } }
             }
         }
         return
@@ -205,19 +212,21 @@ fun SettingsScreen(settings: AppSettings, onChange: SettingsChange) {
             }
         } else {
             SettingsPageScaffold(p.title, onBack = { pageName = null }) {
-                settingsPage(p, settings, onChange)
+                settingsPage(p, settings, onChange, context)
             }
         }
     }
 }
 
-private fun LazyListScope.settingsPage(page: SettingsPage, settings: AppSettings, onChange: SettingsChange) = when (page) {
+private fun LazyListScope.settingsPage(page: SettingsPage, settings: AppSettings, onChange: SettingsChange, context: Context) = when (page) {
     SettingsPage.Look -> lookPage(settings, onChange)
     SettingsPage.Song -> songPage(settings, onChange)
     SettingsPage.Glass -> glassPage(settings, onChange)
     SettingsPage.Expressive -> expressivePage(settings, onChange)
     SettingsPage.Lyrics -> lyricsPage(settings, onChange)
     SettingsPage.Player -> playerPage(settings, onChange)
+    // PCs have none of their own to open.
+    SettingsPage.Equalizer -> equalizerPage(settings, onChange, if (Device.isPc) null else { { openPhonesEqualizer(context) } })
     SettingsPage.Cool -> coolPage(settings, onChange)
     SettingsPage.Sync -> syncPage()
     SettingsPage.Discord -> discordPage()
@@ -311,6 +320,19 @@ private class EntranceListScope(private val base: LazyListScope, private val ent
         next += count
         val e = entrance
         base.items(count, key, contentType) { i -> Box(Modifier.springIn(e, first + i)) { itemContent(i) } }
+    }
+}
+
+private fun openPhonesEqualizer(context: Context) {
+    val intent = PlaybackService.equalizerIntent(context.packageName)
+    if (intent == null) {
+        Toast.makeText(context, "Play something first, then open the equalizer", Toast.LENGTH_SHORT).show()
+        return
+    }
+    try {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "This phone doesn't have an equalizer", Toast.LENGTH_SHORT).show()
     }
 }
 

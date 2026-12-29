@@ -18,9 +18,6 @@ import java.nio.channels.SocketChannel
  * so it's always one, then the other.
  */
 internal class DiscordPipe private constructor(private val wire: Wire) : Closeable {
-    /** Discord doesn't want to talk to this app at all (a wrong ID, say): trying again won't help. */
-    class Refused(message: String) : IOException(message)
-
     private interface Wire : Closeable {
         fun write(bytes: ByteArray)
         fun read(into: ByteArray)
@@ -62,7 +59,7 @@ internal class DiscordPipe private constructor(private val wire: Wire) : Closeab
                 Close -> {
                     val why = runCatching { JSONObject(body).optString("message") }.getOrNull().orEmpty().ifEmpty { "Discord hung up" }
                     // Later on it only means Discord is closing.
-                    throw if (greeting) Refused(why) else IOException(why)
+                    throw if (greeting) DiscordLine.Refused(why) else IOException(why)
                 }
             }
         }
@@ -106,7 +103,7 @@ internal class DiscordPipe private constructor(private val wire: Wire) : Closeab
                     pipe.send(Hello, JSONObject().put("v", 1).put("client_id", id).toString())
                     pipe.receive(greeting = true)
                     return pipe
-                } catch (e: Refused) {
+                } catch (e: DiscordLine.Refused) {
                     pipe.close()
                     throw e
                 } catch (_: Exception) {

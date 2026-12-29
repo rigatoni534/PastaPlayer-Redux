@@ -10,6 +10,7 @@ import androidx.media3.session.CommandButton
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import com.rigatoni534.pastaplayer.lyrics.LyricsRepository
+import com.rigatoni534.pastaplayer.settings.SettingsRepository
 import com.rigatoni534.pastaplayer.stats.ListeningRecorder
 import android.os.Bundle
 import android.os.PowerManager
@@ -21,13 +22,22 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import android.content.Context
+import java.nio.ByteBuffer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.rigatoni534.pastaplayer.MainActivity
+import com.rigatoni534.pastaplayer.integrations.Discord
 import com.rigatoni534.pastaplayer.integrations.NowPlayingLink
+import com.rigatoni534.pastaplayer.integrations.discordContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -59,7 +69,8 @@ class PlaybackService : MediaSessionService() {
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
-        val player = ExoPlayer.Builder(this)
+        scope.launch { SettingsRepository.flow(this@PlaybackService).collect { Equalizer.use(it.equalizer, it.eqGains) } }
+        val player = ExoPlayer.Builder(this, EqRenderers(this))
             .setMediaSourceFactory(DefaultMediaSourceFactory(RemoteSongs.sources(this)))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
@@ -133,6 +144,8 @@ class PlaybackService : MediaSessionService() {
         SleepTimer.attach(player)
         listening = ListeningRecorder(this, player, scope).also { it.start() }
         pastaboard = NowPlayingLink(this, player, scope).also { it.start() }
+        discordContext = applicationContext
+        Discord.attach(player)
         // Let the phone's equalizer (and other sound effects apps) work on PastaPlayer's sound.
         audioSession = player.audioSessionId
         sendBroadcast(effectsIntent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION, player.audioSessionId))
@@ -158,6 +171,7 @@ class PlaybackService : MediaSessionService() {
         SleepTimer.detach()
         listening?.stop()
         listening = null
+        Discord.detach()
         pastaboard?.stop()
         pastaboard = null
         scope.cancel()
@@ -270,5 +284,53 @@ class PlaybackService : MediaSessionService() {
                 if (item.localConfiguration == null && uri != null) item.buildUpon().setUri(uri).build() else item
             },
         )
+    }
+}
+
+/** ExoPlayer's own, with the equalizer on the way to the speakers. */
+@OptIn(UnstableApi::class)
+private class EqRenderers(context: Context) : DefaultRenderersFactory(context) {
+    override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink =
+        DefaultAudioSink.Builder(context)
+            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+            .setAudioProcessors(arrayOf(EqProcessor()))
+            .build()
+}
+
+/** Runs what plays through an [EqFilter]. It's always in the way, so turning the equalizer on doesn't interrupt the song. */
+@OptIn(UnstableApi::class)
+internal class EqProcessor : BaseAudioProcessor() {
+    private var filter: EqFilter? = null
+    private var made: AudioProcessor.AudioFormat? = null
+    private var sound = emptyArray<FloatArray>()
+
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
+        return inputAudioFormat
+    }
+
+    override fun queueInput(inputBuffer: ByteBuffer) {
+        val format = inputAudioFormat
+        val f = filter?.takeIf { made == format } ?: EqFilter(format.sampleRate, format.channelCount).also { filter = it; made = format }
+        val channels = format.channelCount
+        val frames = inputBuffer.remaining() / (2 * channels)
+        if (frames == 0) return
+        val out = replaceOutputBuffer(inputBuffer.remaining())
+        if (!f.busy && Equalizer.wanted.all { it == 0f }) {
+            out.put(inputBuffer)
+        } else {
+            if (sound.size != channels || sound[0].size < frames) sound = Array(channels) { FloatArray(frames) }
+            for (i in 0 until frames) for (c in 0 until channels) sound[c][i] = inputBuffer.short.toFloat()
+            f.run(sound, frames)
+            for (i in 0 until frames) for (c in 0 until channels) out.putShort(Math.round(sound[c][i]).coerceIn(-32768, 32767).toShort())
+        }
+        out.flip()
+    }
+
+    override fun onReset() {
+        filter = null
+        made = null
+        sound = emptyArray()
     }
 }

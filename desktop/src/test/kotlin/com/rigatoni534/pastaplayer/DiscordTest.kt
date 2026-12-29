@@ -1,6 +1,7 @@
 package com.rigatoni534.pastaplayer
 
 import com.rigatoni534.pastaplayer.integrations.Discord
+import com.rigatoni534.pastaplayer.integrations.DiscordDoor
 import com.rigatoni534.pastaplayer.integrations.DiscordLink
 import com.rigatoni534.pastaplayer.integrations.DiscordSong
 import org.json.JSONObject
@@ -111,7 +112,7 @@ class DiscordTest {
 
     private fun start(fake: FakeDiscord? = if (windows) WindowsDiscord(name) else SocketDiscord(socket), cover: (DiscordSong) -> String? = { null }) {
         discord = fake
-        link = DiscordLink("123", gap = 300, retry = 200, cover = cover) { states += it }
+        link = DiscordLink(gap = 300, retry = 200, open = { DiscordDoor.open("123") }, cover = cover) { states += it }
     }
 
     @After fun hangUp() {

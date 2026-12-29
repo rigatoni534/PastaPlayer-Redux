@@ -1,7 +1,7 @@
-# Builds PastaPlayer (on main) or PastaPlayer Experimental (on experimental) and releases it:
+# Builds PastaPlayer and releases it:
 #
 #   1. The website is the main download: the signed APK and a version file
-#      (stuff/apks/stable.json or stuff/apks/experimental.json) are pushed to the `pages`
+#      (stuff/apks/stable.json) are pushed to the `pages`
 #      branch, which GitHub Pages serves. The app's updater reads that version file first.
 #   2. GitHub Releases is the backup: a draft release with the same APK is made. Nothing is
 #      published there until someone presses Publish on GitHub.
@@ -10,16 +10,16 @@
 #      published GitHub releases for a newer installer.
 #      The same for Linux on ARM64 (a Mac with Apple silicon running Linux, say): an .AppImage for any distribution,
 #      a .deb and a .tar.gz.
-#   4. The TV app (stable only) is built and signed with the phone's. It's PastaPlayer-TV.apk with tv.json on
+#   4. The TV app is built and signed with the phone's. It's PastaPlayer-TV.apk with tv.json on
 #      the website, and PastaPlayer-TV-<version>.apk on the GitHub release. TVs only take files that start with
 #      "PastaPlayer-TV", and phones never do (see Updater.isOurs). It's added after the phone's, because
 #      0.9.4 and older take the first APK of a release.
 #
-# It runs by itself on every push to main or experimental: it always builds and tests, and it
+# It runs by itself on every push to main: it always builds and tests, and it
 # publishes (website + draft release) when the version isn't on the website yet. It can also be run
-# by hand from Actions > Release > Run workflow, with the branch set to "main" or "experimental".
+# by hand from Actions > Release > Run workflow, with the branch set to "main".
 # The version comes from versionName in app/build.gradle.kts, and the notes from
-# release-notes/<tag>.md (tag "v1.2.0" on main, "experimental-v3" on experimental).
+# release-notes/<tag>.md (tag "v1.2.0").
 #
 # Repository secrets (Settings > Secrets and variables > Actions):
 #   KEYSTORE_BASE64    the signing keystore (.jks), base64-encoded
@@ -29,7 +29,7 @@ name: Release
 
 on:
   push:
-    branches: [main, experimental]
+    branches: [main]
   workflow_dispatch:
     inputs:
       website:
@@ -53,7 +53,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
-      channel: ${{ steps.version.outputs.channel }}
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
       github: ${{ steps.version.outputs.github }}
@@ -61,7 +60,7 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Work out the channel and version
+      - name: Work out the version
         id: version
         run: |
           # versionName is appVersion, plus ".tinyNumber" when showTiny is true (see app/build.gradle.kts).
@@ -71,28 +70,17 @@ jobs:
           elif grep -q '^val showTiny = true' app/build.gradle.kts; then
             version="$version.$(sed -n 's/^val tinyNumber = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)"
           fi
-          if grep -q 'applicationId = ".*\.experimental"' app/build.gradle.kts; then
-            channel=experimental
-            tag="experimental-$version"
-            name="PastaPlayer Experimental $version"
-            apk="PastaPlayer-Experimental-$version.apk"
-            [[ "$version" =~ ^v[0-9]+$ ]] || { echo "::error::Experimental versionName must look like v3, not $version"; exit 1; }
-          else
-            channel=stable
-            tag="v$version"
-            name="PastaPlayer $version"
-            apk="PastaPlayer-$version.apk"
-            [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+){0,2}$ ]] || { echo "::error::versionName must look like 1.2.0 (or 1.2.0.1), not $version"; exit 1; }
-          fi
+          tag="v$version"
+          name="PastaPlayer $version"
+          apk="PastaPlayer-$version.apk"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+){0,2}$ ]] || { echo "::error::versionName must look like 1.2.0 (or 1.2.0.1), not $version"; exit 1; }
           test -f "release-notes/$tag.md" || { echo "::error::Missing release-notes/$tag.md"; exit 1; }
           {
-            echo "CHANNEL=$channel"
             echo "VERSION=$version"
             echo "TAG=$tag"
             echo "NAME=$name"
             echo "APK=$apk"
-            # Experimental is for the phone only.
-            if [ "$channel" = stable ] && [ -f tv/build.gradle.kts ]; then echo "TV_APK=PastaPlayer-TV-$version.apk"; fi
+            if [ -f tv/build.gradle.kts ]; then echo "TV_APK=PastaPlayer-TV-$version.apk"; fi
           } >> "$GITHUB_ENV"
           # By hand: publish where asked. On a push: only when this version isn't on the website yet.
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -102,8 +90,8 @@ jobs:
             # Straight from the website's branch. If that can't be read, stop: guessing would put a build out again under a version that's already out.
             git fetch --depth 1 origin pages || { echo "::error::Couldn't check which version is on the website"; exit 1; }
             live=""
-            if git cat-file -e "FETCH_HEAD:stuff/apks/$channel.json" 2>/dev/null; then
-              live=$(git show "FETCH_HEAD:stuff/apks/$channel.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')
+            if git cat-file -e "FETCH_HEAD:stuff/apks/stable.json" 2>/dev/null; then
+              live=$(git show "FETCH_HEAD:stuff/apks/stable.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')
               [ -n "$live" ] || { echo "::error::Couldn't tell which version is on the website"; exit 1; }
             fi
             if [ "$live" = "$version" ]; then
@@ -116,7 +104,6 @@ jobs:
             fi
           fi
           {
-            echo "channel=$channel"
             echo "version=$version"
             echo "tag=$tag"
             echo "github=$(sed -n 's/^GITHUB_RELEASE=//p' "$GITHUB_ENV" | tail -1)"
@@ -175,7 +162,7 @@ jobs:
           git fetch --depth 1 origin pages
           git worktree add "$RUNNER_TEMP/site" FETCH_HEAD
           mkdir -p "$RUNNER_TEMP/site/stuff/apks"
-          cp "$APK" "$RUNNER_TEMP/site/stuff/apks/$CHANNEL.apk"
+          cp "$APK" "$RUNNER_TEMP/site/stuff/apks/stable.apk"
           if [ -n "$TV_APK" ]; then cp "$TV_APK" "$RUNNER_TEMP/site/stuff/apks/PastaPlayer-TV.apk"; fi
           # The version files the apps' updaters and the website's download buttons read.
           python3 - "$RUNNER_TEMP/site/stuff/apks" <<'PY'
@@ -192,7 +179,7 @@ jobs:
                       "sha256": sha256,
                       "page": "https://rigatoni534.github.io/PastaPlayer-Redux/",
                   }, out, indent=2, ensure_ascii=False)
-          version_file(os.environ["CHANNEL"], f"{os.environ['CHANNEL']}.apk", os.environ["NAME"], os.environ["APK"], os.environ["SHA256"])
+          version_file("stable", "stable.apk", os.environ["NAME"], os.environ["APK"], os.environ["SHA256"])
           if os.environ.get("TV_APK"):
               version_file("tv", "PastaPlayer-TV.apk", f"PastaPlayer for TV {os.environ['VERSION']}", os.environ["TV_APK"], os.environ["TV_SHA256"])
           PY
@@ -217,17 +204,13 @@ jobs:
             echo "A release for $TAG already exists; uploading the APK to it."
             gh release upload "$TAG" "$APK" --clobber
           else
-            pre=()
-            [ "$CHANNEL" = experimental ] && pre=(--prerelease)
-            gh release create "$TAG" "$APK" --draft "${pre[@]}" --target "$(git rev-parse HEAD)" \
+            gh release create "$TAG" "$APK" --draft --target "$(git rev-parse HEAD)" \
               --title "$NAME" --notes-file "$notes"
           fi
           if [ -n "$TV_APK" ]; then gh release upload "$TAG" "$TV_APK" --clobber; fi
 
   pc:
     needs: release
-    # Experimental is for the phone only.
-    if: needs.release.outputs.channel == 'stable'
     runs-on: windows-latest
     timeout-minutes: 75
     defaults:
@@ -287,8 +270,6 @@ jobs:
 
   linux-arm64:
     needs: release
-    # Experimental is for the phone only.
-    if: needs.release.outputs.channel == 'stable'
     # Installers are made for the kind of computer they're made on.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90

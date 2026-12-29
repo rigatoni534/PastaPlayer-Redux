@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.rigatoni534.pastaplayer.integrations.CoolIntegrations
+import com.rigatoni534.pastaplayer.integrations.discordContext
 import com.rigatoni534.pastaplayer.music.MusicLibrary
 import com.rigatoni534.pastaplayer.playback.PlayerController
 import com.rigatoni534.pastaplayer.settings.AppSettings
@@ -33,6 +34,7 @@ open class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        discordContext = applicationContext
         handleIntent(intent)
         val settingsFlow = SettingsRepository.flow(applicationContext)
         com.rigatoni534.pastaplayer.stats.ListeningStats.wake()

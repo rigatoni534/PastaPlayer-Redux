@@ -10,6 +10,9 @@ build/
 .externalNativeBuild/
 .cxx/
 
+# Discord's SDK: its terms don't let it be here
+/app/libs/*.aar
+
 # Release signing (keys live outside the repo)
 /keystore.properties
 *.jks

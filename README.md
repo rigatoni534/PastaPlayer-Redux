@@ -6,9 +6,7 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 1.0.2**. This is the `main` branch, the stable version of PastaPlayer.
-New features are tried out first in [PastaPlayer Experimental](https://github.com/rigatoni534/PastaPlayer-Redux/tree/experimental),
-on the `experimental` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
+**Current version: 1.0.2**. This is the `main` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
 ## PastaPlayer for PC
 
@@ -52,6 +50,16 @@ GraalVM only keeps what it sees being used, so what's looked up by name is liste
 [`Reachable.java`](desktop/native/Reachable.java) lists the libraries' native halves, and
 `desktop/native/windows` is what its tracing agent wrote down while the app and its tests ran.
 
+## Discord on the phone
+
+Settings → Discord works on the phone too. It uses
+[Discord's Social SDK](https://discord.com/developers/social-sdk), which hands the song to the Discord app on the same phone:
+no signing in, and PastaPlayer never sees the account. It takes a 64-bit phone with Discord on it.
+
+The SDK's terms don't let it be in this repository. To build with it, download the SDK for C++ from Discord's developer site and
+put its `lib/release/discord_partner_sdk.aar` in `app/libs`. Without that file the app builds all the same, just without the
+Discord page, and that includes the builds GitHub releases.
+
 ## What's in it so far
 
 - **Library**: every song on the phone (read from Android's media library), sorted into Songs, Albums and
@@ -89,7 +97,9 @@ GraalVM only keeps what it sees being used, so what's looked up by name is liste
 - **Follows your song**: the whole app's background is the playing song's album cover, blurred to fill the
   screen, or a gradient made from its colors (or off). The app's colors come from the cover too and change
   smoothly with the song. Both are in Settings → Song background.
-- **More**: the app's info and updates, snow, your phone's equalizer, synced lyrics for your whole library, a button to
+- **Equalizer** (Settings → Equalizer): ten bands to drag, eleven presets, and your own to come back to.
+  Each device keeps its own. Your phone's equalizer is there too.
+- **More**: the app's info and updates, snow, synced lyrics for your whole library, a button to
   look for new music, and your statistics.
 - **Statistics**: listening time by day, week, month and year, and your most played, most listened to and most skipped
   songs. Kept only on your phone, and on the devices you sync it with.
@@ -121,7 +131,6 @@ GraalVM only keeps what it sees being used, so what's looked up by name is liste
 | Branch | What it is |
 |---|---|
 | `main` | PastaPlayer, the stable app (`com.rigatoni534.pastaplayer`, versions like `1.2.0`) |
-| `experimental` | PastaPlayer Experimental, its own app next to the stable one (`com.rigatoni534.pastaplayer.experimental`, versions `v1`, `v2`, …) |
 | `pages` | The website (`index.html`) and the website downloads (`stuff/apks/`), served by GitHub Pages |
 
 ## Releasing
@@ -130,12 +139,12 @@ Downloads come from the website first and GitHub Releases second.
 
 1. Bump `versionCode` and `appVersion` in `app/build.gradle.kts` and add `release-notes/<tag>.md`
    (the tiny fourth number, `tinyNumber`, never resets: it's only in the version when `showTiny` is true)
-   (`v1.2.0` on `main`, `experimental-v3` on `experimental`).
-2. Push it. The **Release** workflow runs by itself on every push to `main` or `experimental`: it always
+   (`v1.2.0`, say).
+2. Push it. The **Release** workflow runs by itself on every push to `main`: it always
    tests and builds, and when that version isn't on the website yet it signs the APK, then:
-   - pushes it to the `pages` branch as `stuff/apks/stable.apk` (or `experimental.apk`) with a version file
-     (`stable.json` / `experimental.json`) that the website and the app's updater read, along with the TV app
-     (`PastaPlayer-TV.apk` and `tv.json`, stable only);
+   - pushes it to the `pages` branch as `stuff/apks/stable.apk` with a version file
+     (`stable.json`) that the website and the app's updater read, along with the TV app
+     (`PastaPlayer-TV.apk` and `tv.json`);
    - drafts a GitHub release with the same APK, and the TV's next to it (`PastaPlayer-TV-<version>.apk`). Press **Publish** on GitHub when you're ready.
 
    It can still be run by hand from **Actions → Release → Run workflow**.

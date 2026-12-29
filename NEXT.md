@@ -12,7 +12,7 @@ delete this file when it's empty.
 
 ## House rules
 
-- 1.0.x is for polish. New things go to `experimental`.
+- Everything goes to `main`: there is no Experimental app or branch any more.
 - Don't release or bump the version until asked. A push to `main` always builds and tests, and publishes
   only if `appVersion` in `app/build.gradle.kts` isn't on the website yet. A release also needs
   `release-notes/v<version>.md`.
@@ -22,6 +22,19 @@ delete this file when it's empty.
   itself goes in `androidOnly` in `desktop/build.gradle.kts`, with a file of the same name in
   `desktop/src/main/kotlin`.
 - No copyrighted songs or lyrics in the repo, and nothing trained on them in the app.
+
+## Equalizer
+
+- [x] PastaPlayer's own equalizer, on phones and PCs (`playback/Equalizer.kt`, Settings → Equalizer): the same filter on both, in
+      `EqProcessor` on phones and in `PcSound` on PCs. Its settings aren't synced: they're for one device's speakers.
+- [ ] A page for it on the TV, if anyone wants it: the sound already goes through it there, set flat.
+
+## Discord on the phone
+
+- [x] What's playing on the phone, on Discord, with Discord's own SDK (`app/src/discord`). Tried on a Galaxy S21 Ultra: Discord takes
+      the song, pausing takes it off, and it goes on with the app swiped away.
+- [ ] GitHub's build has no copy of the SDK (`app/libs/discord_partner_sdk.aar`; its terms keep it out of the repository), so
+      what it builds has no Discord page. It needs a private place to get it from before the released app can have it.
 
 ## 1. Device sync: try it for real
 

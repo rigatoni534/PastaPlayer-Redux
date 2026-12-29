@@ -84,7 +84,6 @@ import com.rigatoni534.pastaplayer.R
 import com.rigatoni534.pastaplayer.music.LibraryState
 import com.rigatoni534.pastaplayer.music.MusicLibrary
 import com.rigatoni534.pastaplayer.music.rememberLibrary
-import com.rigatoni534.pastaplayer.playback.PlaybackService
 import com.rigatoni534.pastaplayer.settings.CategoryRow
 import com.rigatoni534.pastaplayer.settings.GroupPosition
 import com.rigatoni534.pastaplayer.settings.SectionHeader
@@ -214,18 +213,7 @@ private fun MoreHome(settings: AppSettings, onOpen: (MorePage) -> Unit) {
                 snow()
             } }
             item(key = "music") { Box(Modifier.springIn(entrance, 4)) { SectionHeader("Music management") } }
-            // PCs have no equalizer of their own to open.
-            if (!Device.isPc) item(key = "eq") { Box(Modifier.springIn(entrance, 5)) {
-                CategoryRow(
-                    position = GroupPosition.First,
-                    icon = R.drawable.ms_equalizer,
-                    shape = MaterialShapes.Cookie6Sided,
-                    title = "Equalizer",
-                    summary = "Tune the sound with your phone's equalizer",
-                    index = 2,
-                ) { openEqualizer(context) }
-            } }
-            if (ready != null) item(key = "lyricsSync") { Box(Modifier.springIn(entrance, 6)) { SyncLyricsRow(ready, if (Device.isPc) GroupPosition.First else GroupPosition.Middle) } }
+            if (ready != null) item(key = "lyricsSync") { Box(Modifier.springIn(entrance, 6)) { SyncLyricsRow(ready, GroupPosition.First) } }
             item(key = "rescan") { Box(Modifier.springIn(entrance, 7)) {
                 rescan()
             } }
@@ -339,13 +327,12 @@ private fun AboutCard(ready: LibraryState.Ready?) {
                 Spacer(Modifier.width(20.dp))
                 Column {
                     Text("PastaPlayer", style = MaterialTheme.typography.headlineMediumEmphasized)
-                    Text((if (AppChannel.experimental) "Experimental " else "Version ") + AppChannel.displayVersion, style = MaterialTheme.typography.titleMedium)
+                    Text("Version " + AppChannel.displayVersion, style = MaterialTheme.typography.titleMedium)
                     Text("A music player that's all about expression", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
                 }
             }
             Spacer(Modifier.height(16.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Fact(if (AppChannel.experimental) "Experimental channel" else "Stable channel")
                 Fact(Device.system)
                 if (ready != null) Fact(if (ready.songs.size == 1) "1 song" else "${ready.songs.size} songs")
                 Fact("Contributor: WeWaffles")
@@ -393,19 +380,6 @@ private fun open(context: Context, url: String) {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, "No browser found to open $url", Toast.LENGTH_LONG).show()
-    }
-}
-
-private fun openEqualizer(context: Context) {
-    val intent = PlaybackService.equalizerIntent(context.packageName)
-    if (intent == null) {
-        Toast.makeText(context, "Play something first, then open the equalizer", Toast.LENGTH_SHORT).show()
-        return
-    }
-    try {
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "This phone doesn't have an equalizer", Toast.LENGTH_SHORT).show()
     }
 }
 

@@ -9,6 +9,9 @@ val appVersion = "1.0.2"
 val tinyNumber = 1
 val showTiny = false
 
+/** Discord's SDK, if it's here. Its terms keep it out of the repository; without it the app has no Discord page. */
+val discordSdk = file("libs/discord_partner_sdk.aar").takeIf { it.exists() }
+
 android {
     namespace = "com.rigatoni534.pastaplayer"
     compileSdk {
@@ -38,6 +41,20 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        getByName("main") {
+            val folder = if (discordSdk != null) "src/discord/java" else "src/nodiscord/java"
+            java.srcDir(folder)
+            kotlin.srcDir(folder)
+            if (discordSdk != null) assets.srcDir("src/discord/assets")
+        }
+    }
+
+    packaging {
+        // Discord's SDK is only for the phones there are by now: 9 MB for each kind otherwise.
+        if (discordSdk != null) jniLibs.excludes += listOf("armeabi", "armeabi-v7a", "x86", "x86_64", "mips", "mips64").flatMap { listOf("lib/$it/libdiscord_partner_sdk.so", "lib/$it/libjnidispatch.so") }
     }
 
     buildFeatures {
@@ -74,6 +91,12 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // What's playing, on Discord. JNA calls the SDK's functions.
+    discordSdk?.let {
+        implementation(files(it))
+        implementation("${libs.jna.get()}@aar")
+    }
 
     testImplementation(kotlin("test-junit"))
 }

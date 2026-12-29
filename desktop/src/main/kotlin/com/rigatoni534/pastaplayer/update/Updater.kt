@@ -42,7 +42,7 @@ object Updater {
         }
     }
 
-    /** Some releases are only for the phone, and Experimental's aren't for this app. */
+    /** Some releases are only for the phone. */
     internal fun newest(releases: JSONArray, windows: Boolean): Release? = (0 until releases.length()).mapNotNull { i ->
         val r = releases.getJSONObject(i)
         val version = r.getString("tag_name").removePrefix("v")

@@ -19,6 +19,16 @@ class SettingsStoreTest {
     @get:Rule val folder = TemporaryFolder()
     private fun data() = PreferenceDataStoreFactory.create { File(folder.root, "${UUID.randomUUID()}.preferences_pb") }
 
+    @Test fun theEqualizerIsKeptButStaysOnItsDevice() = runBlocking {
+        val a = SettingsStore(data())
+        val b = SettingsStore(data())
+        val mine = List(10) { it - 4.5f }
+        a.update { it.copy(equalizer = true, eqGains = mine, eqOwn = mine) }
+        assertEquals(AppSettings(equalizer = true, eqGains = mine, eqOwn = mine), a.flow.first())
+        assertFalse(b.merge(a.synced()))
+        assertEquals(AppSettings(), b.flow.first())
+    }
+
     @Test fun theLastChangeWins() = runBlocking {
         val a = SettingsStore(data())
         val b = SettingsStore(data())

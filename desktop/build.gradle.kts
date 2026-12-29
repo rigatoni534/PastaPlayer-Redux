@@ -30,7 +30,6 @@ val androidOnly = listOf(
     "lyrics/LyricsFolder.kt",
     "extras/PastaSongs.kt",
     "integrations/CoolIntegrations.kt",
-    "integrations/DiscordUi.kt",
     "integrations/NowPlayingLink.kt",
     "sync/Nearby.kt",
     "sync/RemoteSongs.kt",
@@ -206,6 +205,8 @@ sourceSets.test {
     kotlin.exclude("**/PastaSongsTest.kt")
     // The phone and TV apps update themselves; the PC has its own updater.
     kotlin.exclude("**/UpdateFileTest.kt")
+    // The equalizer's place in ExoPlayer; the PC runs its sound through it itself.
+    kotlin.exclude("**/EqProcessorTest.kt")
 }
 
 tasks.test {

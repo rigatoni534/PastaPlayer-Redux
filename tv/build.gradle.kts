@@ -32,6 +32,8 @@ android {
         getByName("main") {
             java.srcDir("../app/src/main/java")
             kotlin.srcDir("../app/src/main/java")
+            java.srcDir("../app/src/nodiscord/java")
+            kotlin.srcDir("../app/src/nodiscord/java")
             res.srcDir("../app/src/main/res")
             resources.srcDir("../app/src/main/resources")
         }

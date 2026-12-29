@@ -40,12 +40,12 @@ object Updater {
     const val ActionInstallStatus = "com.rigatoni534.pastaplayer.INSTALL_STATUS"
 
     /**
-     * This channel's version file: on the website, and (as a backup) the same file straight from
+     * This app's version file: on the website, and (as a backup) the same file straight from
      * the repository's `pages` branch. The file's "apk" is relative to where it was found.
      */
     private val manifests: List<String>
         get() {
-            val file = if (AppChannel.tv) "tv.json" else if (AppChannel.experimental) "experimental.json" else "stable.json"
+            val file = if (AppChannel.tv) "tv.json" else "stable.json"
             return listOf(
                 "${Website}stuff/apks/$file",
                 "https://raw.githubusercontent.com/rigatoni534/PastaPlayer-Redux/pages/stuff/apks/$file",
@@ -55,7 +55,7 @@ object Updater {
     /** The newest version for this app: from the website, else GitHub Releases. */
     suspend fun latest(): Release? =
         manifests.firstNotNullOfOrNull { runCatching { fromManifest(it) }.getOrNull() }
-            ?: releases().maxWithOrNull { a, b -> compare(a.version, b.version) }
+            ?: releases().maxWithOrNull { a, b -> compareVersions(a.version, b.version) }
 
     /** Reads a version file like {"version": "0.2.0", "name": ..., "notes": ..., "apk": "stable.apk", "sha256": ...}. */
     private suspend fun fromManifest(url: String): Release = withContext(Dispatchers.IO) {
@@ -111,29 +111,13 @@ object Updater {
     /** The TV app's file is "PastaPlayer-TV-1.0.0.apk", next to the phone's "PastaPlayer-1.0.0.apk": each only takes its own. */
     internal fun isOurs(file: String, tv: Boolean) = file.endsWith(".apk") && file.startsWith("PastaPlayer-TV") == tv
 
-    fun isNewer(release: Release, appVersion: String) = compare(release.version, appVersion) > 0
+    fun isNewer(release: Release, appVersion: String) = compareVersions(release.version, appVersion) > 0
 
-    /** Stable versions look like "1.2.0" (or, once in a lifetime, "0.6.0.1"); Experimental ones like "v12". */
-    private fun validVersion(v: String): Boolean =
-        if (AppChannel.experimental) v.startsWith("v") && v.length > 1 && v.drop(1).all(Char::isDigit)
-        else Regex("\\d+\\.\\d+(\\.\\d+){0,2}").matches(v)
+    /** Versions look like "1.2.0" (or, once in a lifetime, "0.6.0.1"). */
+    private fun validVersion(v: String): Boolean = Regex("\\d+\\.\\d+(\\.\\d+){0,2}").matches(v)
 
-    /**
-     * The version a release tag stands for in this app's channel, or null if it's for the other one.
-     * Stable: "v1.0.0" -> "1.0.0". Experimental: "experimental-v12" -> "v12".
-     */
-    private fun versionOf(tag: String): String? =
-        if (AppChannel.experimental) {
-            tag.removePrefix(AppChannel.experimentalTagPrefix)
-                .takeIf { tag.startsWith(AppChannel.experimentalTagPrefix) && it.isNotEmpty() && it.all(Char::isDigit) }
-                ?.let { "v$it" }
-        } else {
-            if (tag.startsWith("experimental")) null else Regex("\\d+\\.\\d+(\\.\\d+){0,2}").find(tag)?.value
-        }
-
-    private fun compare(a: String, b: String): Int =
-        if (AppChannel.experimental) (a.removePrefix("v").toIntOrNull() ?: 0).compareTo(b.removePrefix("v").toIntOrNull() ?: 0)
-        else compareVersions(a, b)
+    /** The version a release tag stands for: "v1.0.0" -> "1.0.0". */
+    private fun versionOf(tag: String): String? = Regex("\\d+\\.\\d+(\\.\\d+){0,2}").find(tag)?.value
 
     /** Downloads the release APK, reporting progress 0..1, and checks it against the website's checksum. */
     suspend fun download(context: Context, release: Release, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {

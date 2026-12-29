@@ -2,6 +2,8 @@ package com.rigatoni534.pastaplayer.integrations
 
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,8 +17,8 @@ import com.rigatoni534.pastaplayer.player.artist
 import com.rigatoni534.pastaplayer.player.cover
 import com.rigatoni534.pastaplayer.player.title
 import org.json.JSONObject
+import java.io.Closeable
 import java.io.IOException
-import javax.swing.SwingUtilities
 import kotlin.math.abs
 
 /** The song, the way Discord shows it. [startedAt]: when it would have begun, had it played straight through. */
@@ -56,12 +58,23 @@ internal data class DiscordSong(
     }
 }
 
+/** The way to the Discord app on this device. How it goes is in DiscordDoor.kt: the PC's and the phone's are nothing alike. */
+internal interface DiscordLine : Closeable {
+    /** Puts [song] on the profile (null: takes it off), with its [cover] if there's one. Waits until Discord has it; an [IOException] if it's gone. */
+    fun show(song: DiscordSong?, cover: String?, badge: Boolean)
+
+    /** Discord doesn't want to talk to this app at all (a wrong ID, say): trying again won't help. */
+    class Refused(message: String) : IOException(message)
+}
+
 /**
  * Keeps Discord up to date, on a thread of its own: only the newest song counts, not more often than
  * Discord allows (5 times in 20 seconds), and it finds Discord again when that's restarted.
  */
 internal class DiscordLink(
-    private val id: String, private val gap: Long = 4_000, private val retry: Long = 15_000,
+    private val gap: Long = 4_000, private val retry: Long = 15_000,
+    /** Finds Discord. Null if it isn't there. */
+    private val open: () -> DiscordLine?,
     /** Finds the address of a song's cover; may take a while. */
     private val cover: (DiscordSong) -> String? = { null },
     private val showBadge: () -> Boolean = { true },
@@ -99,11 +112,10 @@ internal class DiscordLink(
     fun close() = synchronized(lock) { closed = true; lock.notifyAll() }
 
     private fun work() {
-        var pipe: DiscordPipe? = null
+        var line: DiscordLine? = null
         var sentAt = 0L
-        var plain = false
         var wasOn = false
-        fun drop() { pipe?.close(); pipe = null }
+        fun drop() { line?.close(); line = null }
         while (true) {
             var wanted = false
             var what: DiscordSong? = null
@@ -131,24 +143,18 @@ internal class DiscordLink(
             // The newest there is by now.
             synchronized(lock) { what = song; changed = false }
             try {
-                val p = pipe ?: DiscordPipe.open(id)?.also { pipe = it }
-                if (p == null) {
+                val l = line ?: open()?.also { line = it }
+                if (l == null) {
                     onState(Discord.State.Looking)
                     continue
                 }
                 val picture = what?.let(cover)
                 // Skipped or turned off while looking for the cover: never mind this one.
                 if (synchronized(lock) { changed }) continue
-                fun tell(a: JSONObject?) = p.ask("SET_ACTIVITY", JSONObject().put("pid", ProcessHandle.current().pid()).apply { if (a != null) put("activity", a) })
-                var answer = tell(what?.activity(picture, plain, showBadge()))
+                l.show(what, picture, showBadge())
                 sentAt = now()
-                if (answer.optString("evt") == "ERROR" && what != null && !plain) {
-                    plain = true
-                    answer = tell(what?.activity(picture, plain = true, badge = showBadge()))
-                }
-                if (answer.optString("evt") == "ERROR") Log.w("Discord", "Didn't take the song: $answer")
                 onState(Discord.State.Connected)
-            } catch (e: DiscordPipe.Refused) {
+            } catch (e: DiscordLine.Refused) {
                 Log.w("Discord", "Refused: ${e.message}")
                 drop()
                 onState(Discord.State.Refused)
@@ -169,7 +175,7 @@ internal class DiscordLink(
 
 private val MediaItem.album get() = mediaMetadata.albumTitle?.toString().orEmpty()
 
-/** Shows the song that's playing on the user's Discord profile, through the Discord app on this computer. Off until they turn it on. */
+/** Shows the song that's playing on the user's Discord profile, through the Discord app on this device. Off until they turn it on. */
 object Discord {
     /**
      * PastaPlayer's application ID, from discord.com/developers/applications. It isn't a secret. A
@@ -180,9 +186,10 @@ object Discord {
     enum class State { Off, Looking, Connected, Refused }
 
     private val id: String = System.getProperty("pastaplayer.discord.id") ?: AppId
-    val available: Boolean get() = id.isNotEmpty()
+    val available: Boolean get() = id.isNotEmpty() && DiscordDoor.isThere
 
-    private val prefs get() = Context.app.getSharedPreferences("discord", Context.MODE_PRIVATE)
+    private val main = Handler(Looper.getMainLooper())
+    private val prefs by lazy { discordContext.getSharedPreferences("discord", Context.MODE_PRIVATE) }
     var on by mutableStateOf(prefs.getBoolean("on", false))
         private set
     var state by mutableStateOf(State.Off)
@@ -195,7 +202,7 @@ object Discord {
         private set
     private val uploadedCache = JSONObject(prefs.getString("uploaded_covers", "{}") ?: "{}")
     private val finder = DiscordCovers(
-        readLocal = ::localCover,
+        readLocal = DiscordDoor::localCover,
         saved = uploadedCache.keys().asSequence().associateWith { uploadedCache.optString(it) }.filterValues { it.startsWith("https://") },
         onSaved = { hash, url ->
             synchronized(uploadedCache) {
@@ -208,6 +215,7 @@ object Discord {
     private var covered by mutableStateOf<Pair<String, String>?>(null)
 
     private var link: DiscordLink? = null
+    private var letGo: (() -> Unit)? = null
 
     fun turn(to: Boolean) {
         on = to
@@ -233,24 +241,31 @@ object Discord {
 
     private fun cover(song: DiscordSong): String? {
         val url = if (covers) finder.find(song) else null
-        SwingUtilities.invokeLater { covered = if (url != null) song.title to song.album else null }
+        main.post { covered = if (url != null) song.title to song.album else null }
         return url
     }
 
     internal fun attach(player: Player) {
         if (!available) return
-        val l = DiscordLink(id, cover = ::cover, showBadge = { badge }) { s -> SwingUtilities.invokeLater { state = if (on) s else State.Off } }
+        detach()
+        val l = DiscordLink(retry = DiscordDoor.Retry, open = { DiscordDoor.open(id) }, cover = ::cover, showBadge = { badge }) { s -> main.post { state = if (on) s else State.Off } }
         link = l
-        player.addListener(object : Player.Listener {
+        val ear = object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) = l.show(song(player))
-        })
+        }
+        player.addListener(ear)
+        letGo = { player.removeListener(ear) }
         l.show(song(player))
         l.turn(on)
     }
 
-    private fun localCover(song: DiscordSong): ByteArray? {
-        val embedded = song.songId?.let { MusicSource.file(Uri.parse("content://media/external/audio/media/$it")) }?.let(MusicSource::inside)
-        return embedded ?: song.coverUri?.let { MusicSource.picture(Uri.parse(it)) }
+    /** The player is going away: hangs up, which takes the song off the profile. */
+    internal fun detach() {
+        letGo?.invoke()
+        letGo = null
+        link?.close()
+        link = null
+        state = if (on) State.Looking else State.Off
     }
 
     /** What's on, or null while nothing is: a paused song isn't being listened to. */

@@ -181,6 +181,7 @@ class PcSound(private val listener: Listener) {
         var have = 0
         var done = 0
         var gain = volume * 32767f
+        val eq = EqFilter(Rate, 2)
         while (true) {
             // Something else to put on, or stop?
             var fresh: Song? = null
@@ -235,6 +236,7 @@ class PcSound(private val listener: Listener) {
                 have = f.count * 4
                 done = 0
                 if (bytes.size < have) bytes = ByteArray(have)
+                eq.run(arrayOf(f.left, f.right), f.count)
                 // Glides to a new volume over the block; a jump would click.
                 val to = volume * 32767f
                 val step = if (f.count > 0) (to - gain) / f.count else 0f

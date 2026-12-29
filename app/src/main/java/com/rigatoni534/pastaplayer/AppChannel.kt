@@ -1,15 +1,10 @@
 package com.rigatoni534.pastaplayer
 
-/** Which build this is: stable PastaPlayer, or PastaPlayer Experimental (its own app, numbered v1, v2, ...). */
+/** Which build this is. */
 object AppChannel {
-    val experimental: Boolean = BuildConfig.CHANNEL == "experimental"
-
     /** The TV app has downloads of its own. */
     val tv: Boolean = BuildConfig.CHANNEL == "tv"
 
-    /** The version people see and updates compare: "1.0.0", or "v12" for Experimental. */
+    /** The version people see and updates compare: "1.0.0". */
     const val displayVersion: String = BuildConfig.VERSION_NAME
-
-    /** Experimental releases are tagged like this, followed by the number ("experimental-v12"). */
-    const val experimentalTagPrefix = "experimental-v"
 }

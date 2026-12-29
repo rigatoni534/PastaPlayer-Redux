@@ -1,6 +1,7 @@
 package com.rigatoni534.pastaplayer.settings
 
 import com.rigatoni534.pastaplayer.music.ArtistNames
+import com.rigatoni534.pastaplayer.playback.Equalizer
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
@@ -141,6 +142,12 @@ data class AppSettings(
     val lyricsListen: Boolean = true,
     /** The seek bar's squiggle moves at the speed of the song's beat. */
     val squiggleBeat: Boolean = false,
+    /** PastaPlayer's own equalizer. */
+    val equalizer: Boolean = false,
+    /** How far each of its bands is up or down, in dB (see Equalizer.Bands). */
+    val eqGains: List<Float> = Equalizer.Flat,
+    /** The last ones that were the user's own, to come back to after trying a preset. */
+    val eqOwn: List<Float>? = null,
     /** What separates several artists in a song's tag (see ArtistSeparator). */
     val artistSeparators: String = ArtistNames.DefaultSeparators,
     /** Better Together: tell Pastaboard (the keyboard) which song is playing, for its Song colors and Share Song. */
@@ -219,6 +226,9 @@ class SettingsStore(private val data: DataStore<Preferences>) {
     private val LYRICS_ON_COVER = booleanPreferencesKey("lyrics_on_cover")
     private val LYRICS_LISTEN = booleanPreferencesKey("lyrics_listen")
     private val SQUIGGLE_BEAT = booleanPreferencesKey("squiggle_beat")
+    private val EQUALIZER = booleanPreferencesKey("equalizer")
+    private val EQ_GAINS = stringPreferencesKey("eq_gains")
+    private val EQ_OWN = stringPreferencesKey("eq_own")
     private val ARTIST_SEPARATORS = stringPreferencesKey("artist_separators")
     private val COOL_NOW_PLAYING = booleanPreferencesKey("cool_now_playing")
     private val SNOWFALL = booleanPreferencesKey("snowfall")
@@ -265,6 +275,9 @@ class SettingsStore(private val data: DataStore<Preferences>) {
             lyricsOnCover = p[LYRICS_ON_COVER] ?: d.lyricsOnCover,
             lyricsListen = p[LYRICS_LISTEN] ?: d.lyricsListen,
             squiggleBeat = p[SQUIGGLE_BEAT] ?: d.squiggleBeat,
+            equalizer = p[EQUALIZER] ?: d.equalizer,
+            eqGains = p[EQ_GAINS]?.let(Equalizer::read) ?: d.eqGains,
+            eqOwn = p[EQ_OWN]?.let(Equalizer::read),
             artistSeparators = p[ARTIST_SEPARATORS] ?: d.artistSeparators,
             coolNowPlaying = p[COOL_NOW_PLAYING] ?: d.coolNowPlaying,
             snowfall = p[SNOWFALL] ?: d.snowfall,
@@ -332,8 +345,10 @@ class SettingsStore(private val data: DataStore<Preferences>) {
 
     private val Defaults = mutablePreferencesOf().also { write(it, AppSettings()) }
 
-    /** All of them but the lyrics folder, which is a place on one device. */
-    private val Synced: List<Preferences.Key<*>> = Defaults.asMap().keys.filter { it != LYRICS_FOLDER } + FONT
+    /** What belongs to one device: a folder on it, and what makes its own speakers or headphones sound right. */
+    private val Here = setOf<Preferences.Key<*>>(LYRICS_FOLDER, EQUALIZER, EQ_GAINS, EQ_OWN)
+
+    private val Synced: List<Preferences.Key<*>> = Defaults.asMap().keys.filter { it !in Here } + FONT
 
     private fun write(p: MutablePreferences, new: AppSettings) {
         p[THEME] = new.themeMode.name
@@ -370,6 +385,9 @@ class SettingsStore(private val data: DataStore<Preferences>) {
         p[LYRICS_ON_COVER] = new.lyricsOnCover
         p[LYRICS_LISTEN] = new.lyricsListen
         p[SQUIGGLE_BEAT] = new.squiggleBeat
+        p[EQUALIZER] = new.equalizer
+        p[EQ_GAINS] = Equalizer.write(new.eqGains)
+        if (new.eqOwn != null) p[EQ_OWN] = Equalizer.write(new.eqOwn) else p.remove(EQ_OWN)
         p[ARTIST_SEPARATORS] = new.artistSeparators
         p[COOL_NOW_PLAYING] = new.coolNowPlaying
         p[SNOWFALL] = new.snowfall
