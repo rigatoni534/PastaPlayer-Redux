@@ -33,6 +33,7 @@ internal class WindowsFrame private constructor(private val window: Pointer, pri
         fun GetWindowPlacement(window: Pointer, place: IntArray): Boolean
         fun SetWindowPlacement(window: Pointer, place: IntArray): Boolean
         fun GetMonitorInfoW(monitor: Pointer?, info: IntArray): Boolean
+        fun GetAsyncKeyState(key: Int): Int
     }
 
     @Suppress("FunctionName")
@@ -162,6 +163,7 @@ internal class WindowsFrame private constructor(private val window: Pointer, pri
 
     companion object {
         const val TITLE = 2
+        private const val SHIFT = 0x10
         const val LEFT = 10
         const val RIGHT = 11
         const val TOP = 12
@@ -199,6 +201,9 @@ internal class WindowsFrame private constructor(private val window: Pointer, pri
         private const val KEEP_OWNER = 0x200
 
         private val user: User32 by lazy { Native.load("user32", User32::class.java, W32APIOptions.DEFAULT_OPTIONS) }
+
+        /** Whether Shift is down right now, whichever window has the keyboard. Null if Windows can't be asked. */
+        fun shiftHeld(): Boolean? = runCatching { user.GetAsyncKeyState(SHIFT) and 0x8000 != 0 }.getOrNull()
 
         /** Takes the title bar off [handle]'s window, or leaves it be (null) if that doesn't work out. */
         fun of(handle: Long, bare: Boolean): WindowsFrame? = runCatching { WindowsFrame(Pointer(handle), bare).also { it.install() } }

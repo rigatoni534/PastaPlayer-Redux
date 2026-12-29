@@ -94,6 +94,12 @@ object TitleBar {
     /** Makes the window fill the screen, or go back. False if that's not up to us. */
     internal fun fill(on: Boolean): Boolean = frame?.fill(on) == true
 
+    /**
+     * Whether Shift is held, going by what the window heard of it ([said]) and what Windows says: Shift let go of while
+     * the window was away still counts as held here, and closing would put it back in the tray.
+     */
+    internal fun shift(said: Boolean): Boolean = said && (frame == null || WindowsFrame.shiftHeld() != false)
+
     internal fun minimize() {
         window?.isMinimized = true
     }
@@ -170,10 +176,12 @@ fun WindowButtons(modifier: Modifier = Modifier) {
                     drawLine(color, Offset(center.x + s, center.y - s + off / 2), Offset(center.x + s, center.y + s - off * 1.6f), line.width, StrokeCap.Round)
                 } else drawRoundRect(color, Offset(center.x - s, center.y - s), Size(2 * s, 2 * s), round, style = line)
             }
-            val tray = LocalWindowInfo.current.keyboardModifiers.isShiftPressed
+            val keys = LocalWindowInfo.current
+            // Looked at again when the window comes back.
+            val tray = remember(keys.keyboardModifiers, keys.isWindowFocused) { TitleBar.shift(keys.keyboardModifiers.isShiftPressed) }
             WindowButton(
                 if (tray) "Hide in the tray" else "Close", if (tray) c.primary else Color(0xFFC42B1C), if (tray) c.onPrimary else Color.White,
-                { if (tray) TitleBar.hide() else TitleBar.close() },
+                { if (TitleBar.shift(keys.keyboardModifiers.isShiftPressed)) TitleBar.hide() else TitleBar.close() },
             ) { color, s ->
                 val line = 1.9.dp.toPx()
                 if (tray) {
