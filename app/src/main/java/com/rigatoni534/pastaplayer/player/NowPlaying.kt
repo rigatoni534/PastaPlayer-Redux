@@ -363,6 +363,8 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
             if (snow != null) CoverDrift(snow, { if (measured) coverRect() else null }, ::cornerPx, { sheet.stage(0.8f, 1f) })
             val lyricsShowing by remember { androidx.compose.runtime.derivedStateOf { turn.value > 0.01f } }
             if ((lyricsOpen || lyricsShowing) && measured) {
+                // Beside the cover there's room for the glow to fade out well clear of the words.
+                stage.side = if (wide) 68.dp else 36.dp
                 // Sung from across the room: there's space for bigger words next to the cover.
                 CompositionLocalProvider(LocalDensity provides if (wide) Density(density.density, density.fontScale * 1.3f) else density) {
                     LyricsPane(
@@ -374,8 +376,7 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
                         bottom = if (wide) 0.dp else with(density) { (screenH - cardTop).coerceAtLeast(0).toDp() },
                         behindControls = clearControls || wide || frost != null,
                         modifier = Modifier.fillMaxSize().padding(
-                            start = if (wide) with(density) { (beside.center.x + card / 2).toDp() } + 32.dp else 0.dp,
-                            end = if (wide) 32.dp else 0.dp,
+                            start = if (wide) with(density) { (beside.center.x + card / 2).toDp() } else 0.dp,
                         ).graphicsLayer {
                             val t = turn.value.coerceIn(0f, 1f)
                             alpha = t * sheet.stage(0.35f, 0.9f)

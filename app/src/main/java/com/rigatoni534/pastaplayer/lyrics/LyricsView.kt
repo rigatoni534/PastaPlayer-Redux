@@ -346,10 +346,12 @@ internal class LyricMotion {
 
 /** Where the lyrics sit on the player: the room for the cover above them, and how far that's scrolled. */
 @Stable
-class LyricsStage(
-    /** How far the lyrics fade in from the side, so a glow there isn't cut off. */
-    internal val side: Dp = 0.dp,
-) {
+class LyricsStage(side: Dp = 36.dp) {
+    /**
+     * The room at each side of the words, over which their glow fades away. A glow that reaches the edge
+     * of the list is cut off there in a straight line, so give it more where there's more to give.
+     */
+    var side by mutableStateOf(side)
     internal val list = LazyListState()
     internal val motion = LyricMotion()
     internal var topPx = 0f
@@ -407,7 +409,7 @@ fun LyricsPane(
         label = "lyricsState",
     ) { (from, s) ->
         // A song on its way out keeps a list of its own, so it doesn't fight over the new one's.
-        val here = if (from === loader) stage else remember { LyricsStage() }
+        val here = if (from === loader) stage else remember { LyricsStage(stage.side) }
         val listed = s is LyricsState.Found
         if (from === loader) SideEffect { stage.scrolls = listed }
         val message = Modifier.padding(top = top + cover, bottom = bottom)
@@ -492,7 +494,7 @@ private fun LyricsMessage(
  * Fades the lyrics out at the top, and at the bottom: right at the screen's edge when they carry on
  * behind glass controls, or just above the controls when those are solid.
  */
-private fun Modifier.edgeFade(top: Dp, bottom: Dp, behindControls: Boolean, side: Dp = 0.dp) = this
+private fun Modifier.edgeFade(top: Dp, bottom: Dp, behindControls: Boolean, side: Dp) = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
@@ -507,7 +509,11 @@ private fun Modifier.edgeFade(top: Dp, bottom: Dp, behindControls: Boolean, side
             ),
             blendMode = BlendMode.DstIn,
         )
-        if (side > 0.dp) drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), endX = side.toPx()), blendMode = BlendMode.DstIn)
+        // Away to nothing at the sides too, easing in and out so there's no line where the fade starts or ends.
+        val s = (side.toPx() / size.width.coerceAtLeast(1f)).coerceIn(0f, 0.5f)
+        val rise = listOf(0f to 0f, 0.25f to 0.16f, 0.5f to 0.5f, 0.75f to 0.84f, 1f to 1f)
+        val stops = rise.map { (at, a) -> at * s to Color.Black.copy(alpha = a) } + rise.asReversed().map { (at, a) -> 1f - at * s to Color.Black.copy(alpha = a) }
+        drawRect(Brush.horizontalGradient(*stops.toTypedArray()), blendMode = BlendMode.DstIn)
     }
 
 private fun lyricStyle(base: TextStyle, size: Float) = base.copy(
@@ -584,7 +590,8 @@ fun SyncedLyrics(
         }
         LazyColumn(
             state = list,
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = top, bottom = maxHeight * 0.75f),
+            // The words have 12 dp of their own inside the line, for the rest of the way.
+            contentPadding = PaddingValues(start = stage.side - 12.dp, end = stage.side - 12.dp, top = top, bottom = maxHeight * 0.75f),
             modifier = Modifier.fillMaxSize().edgeFade(top, bottom, behindControls, stage.side),
         ) {
             item(key = "cover") { Spacer(Modifier.height(cover)) }
@@ -918,8 +925,8 @@ private fun PlainLyrics(loader: LyricsLoader, lyrics: Lyrics, prefs: LyricsPrefs
     val muted = LocalContentColor.current.copy(alpha = 0.6f)
     LazyColumn(
         state = stage.list,
-        modifier = modifier.edgeFade(top, bottom, behindControls),
-        contentPadding = PaddingValues(start = 36.dp, end = 36.dp, top = top, bottom = bottom + 32.dp),
+        modifier = modifier.edgeFade(top, bottom, behindControls, stage.side),
+        contentPadding = PaddingValues(start = stage.side, end = stage.side, top = top, bottom = bottom + 32.dp),
     ) {
         item(key = "cover") { Spacer(Modifier.height(cover)) }
         item {

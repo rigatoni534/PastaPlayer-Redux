@@ -14,7 +14,7 @@ delete this file when it's empty.
 
 - [x] Search no longer freezes the phone, and going back keeps pages as they were.
 - [x] Share a song or its lyrics as a 4:3 picture or video (`share/`).
-- [ ] Try sharing on a real phone: the video is made through an unseen screen (`app/.../share/ShareExport.kt`).
+- [x] Try sharing on a real phone: the video is made through an unseen screen (`app/.../share/ShareExport.kt`).
 - [x] Frosted glass with grain and a lit edge, a close button on the PC's mini player, notifications on PC (off by
       default), and more settings for Discord, the theme and Now Playing.
 - [x] A macOS build in the release workflow (Apple silicon, carries its own Java). Its release notes should say that

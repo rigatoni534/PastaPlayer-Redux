@@ -429,7 +429,8 @@ private fun TvPlayer(item: MediaItem, there: Peer?, peers: List<Peer>, prefs: Ly
     val loader = rememberLyrics(item, prefs)
     val words = (loader.state as? LyricsState.Found)?.lyrics?.synced == true
     // TVs may cut off the edges.
-    Row(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 32.dp), horizontalArrangement = Arrangement.Center) {
+    // The lyrics have their own room at the sides, which makes up what's taken off here.
+    Row(Modifier.fillMaxSize().padding(start = 56.dp, end = if (words) 24.dp else 56.dp, top = 32.dp, bottom = 32.dp), horizontalArrangement = Arrangement.Center) {
         Column(Modifier.width(400.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 val motion = MaterialTheme.motionScheme
@@ -459,13 +460,12 @@ private fun TvPlayer(item: MediaItem, there: Peer?, peers: List<Peer>, prefs: Ly
             }
         }
         if (words) {
-            Spacer(Modifier.width(48.dp))
+            Spacer(Modifier.width(16.dp))
             // Going over to them with the remote gives them the whole screen.
             Box(
                 Modifier.weight(1f).fillMaxHeight().focusProperties { onEnter = { LyricsMode.full = true; cancelFocusChange() } },
             ) {
-                // The glow fades out at the side instead of being cut off there.
-                LyricsPane(loader, prefs, remember(item.mediaId) { LyricsStage(side = 36.dp) }, top = 40.dp, cover = 0.dp, bottom = 40.dp, behindControls = false, modifier = Modifier.fillMaxSize())
+                LyricsPane(loader, prefs, remember(item.mediaId) { LyricsStage(side = 68.dp) }, top = 40.dp, cover = 0.dp, bottom = 40.dp, behindControls = false, modifier = Modifier.fillMaxSize())
             }
         }
     }
