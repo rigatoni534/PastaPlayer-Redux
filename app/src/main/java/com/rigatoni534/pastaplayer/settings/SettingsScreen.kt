@@ -644,6 +644,15 @@ private fun LazyListScope.lyricsPage(settings: AppSettings, onChange: SettingsCh
 }
 
 private fun LazyListScope.playerPage(settings: AppSettings, onChange: SettingsChange) {
+    // The phone has its media notification already.
+    if (Device.isPc) {
+        item { SectionHeader("Notifications") }
+        item {
+            ToggleRow(GroupPosition.Single, true, R.drawable.ms_music_note_fill, "Say what's playing",
+                "A notification with the cover when a new song comes on and PastaPlayer isn't the window you're in. It makes no sound",
+                settings.songNotices) { v -> onChange { it.copy(songNotices = v) } }
+        }
+    }
     item { SectionHeader("Seek bar") }
     item {
         ToggleRow(GroupPosition.Single, true, R.drawable.ms_graphic_eq, "Squiggle to the beat",

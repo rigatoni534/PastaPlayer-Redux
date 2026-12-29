@@ -1,5 +1,9 @@
 package com.rigatoni534.pastaplayer
 
+import com.rigatoni534.pastaplayer.music.FullCover
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -119,6 +123,27 @@ fun main() {
         ) {
             // Nothing needs to move in a window that's put away.
             LaunchedEffect(window.isMinimized, shown, mini.open) { Beat.seen = shown && !window.isMinimized || mini.open }
+            // Settings → Player → Say what's playing.
+            LaunchedEffect(settings.songNotices) {
+                if (!settings.songNotices) return@LaunchedEffect
+                var told: String? = null
+                snapshotFlow { PlayerController.current?.takeIf { PlayerController.isPlaying } }.filterNotNull().collectLatest { song ->
+                    if (song.mediaId == told) return@collectLatest
+                    // Not for songs that are only being skipped past.
+                    delay(900)
+                    told = song.mediaId
+                    if (this@Window.window.isFocused && shown && !window.isMinimized) return@collectLatest
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            val cover = song.mediaId.toLongOrNull()?.let { FullCover(it, song.mediaMetadata.artworkUri).bytes(app) }
+                            SongNotices.show(
+                                song.mediaMetadata.title?.toString() ?: "Untitled", song.mediaMetadata.artist?.toString().orEmpty(),
+                                cover, java.io.File(PcFiles.cache, "notices"),
+                            )
+                        }.onFailure { android.util.Log.w("Notices", "Couldn't show it", it) }
+                    }
+                }
+            }
             LaunchedEffect(shown) {
                 if (shown) this@Window.window.toFront()
             }

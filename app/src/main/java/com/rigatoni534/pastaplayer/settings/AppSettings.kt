@@ -142,6 +142,8 @@ data class AppSettings(
     val lyricsListen: Boolean = true,
     /** The seek bar's squiggle moves at the speed of the song's beat. */
     val squiggleBeat: Boolean = false,
+    /** PC: a notification saying what's come on, while the window isn't in front. */
+    val songNotices: Boolean = false,
     /** PastaPlayer's own equalizer. */
     val equalizer: Boolean = false,
     /** How far each of its bands is up or down, in dB (see Equalizer.Bands). */
@@ -226,6 +228,7 @@ class SettingsStore(private val data: DataStore<Preferences>) {
     private val LYRICS_ON_COVER = booleanPreferencesKey("lyrics_on_cover")
     private val LYRICS_LISTEN = booleanPreferencesKey("lyrics_listen")
     private val SQUIGGLE_BEAT = booleanPreferencesKey("squiggle_beat")
+    private val SONG_NOTICES = booleanPreferencesKey("song_notices")
     private val EQUALIZER = booleanPreferencesKey("equalizer")
     private val EQ_GAINS = stringPreferencesKey("eq_gains")
     private val EQ_OWN = stringPreferencesKey("eq_own")
@@ -275,6 +278,7 @@ class SettingsStore(private val data: DataStore<Preferences>) {
             lyricsOnCover = p[LYRICS_ON_COVER] ?: d.lyricsOnCover,
             lyricsListen = p[LYRICS_LISTEN] ?: d.lyricsListen,
             squiggleBeat = p[SQUIGGLE_BEAT] ?: d.squiggleBeat,
+            songNotices = p[SONG_NOTICES] ?: d.songNotices,
             equalizer = p[EQUALIZER] ?: d.equalizer,
             eqGains = p[EQ_GAINS]?.let(Equalizer::read) ?: d.eqGains,
             eqOwn = p[EQ_OWN]?.let(Equalizer::read),
@@ -385,6 +389,7 @@ class SettingsStore(private val data: DataStore<Preferences>) {
         p[LYRICS_ON_COVER] = new.lyricsOnCover
         p[LYRICS_LISTEN] = new.lyricsListen
         p[SQUIGGLE_BEAT] = new.squiggleBeat
+        p[SONG_NOTICES] = new.songNotices
         p[EQUALIZER] = new.equalizer
         p[EQ_GAINS] = Equalizer.write(new.eqGains)
         if (new.eqOwn != null) p[EQ_OWN] = Equalizer.write(new.eqOwn) else p.remove(EQ_OWN)
