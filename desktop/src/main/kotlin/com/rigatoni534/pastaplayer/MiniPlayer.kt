@@ -74,6 +74,7 @@ import com.rigatoni534.pastaplayer.ui.FrostTint
 import com.rigatoni534.pastaplayer.ui.MarqueeText
 import com.rigatoni534.pastaplayer.ui.WavySeekBar
 import com.rigatoni534.pastaplayer.ui.expressiveSwap
+import com.rigatoni534.pastaplayer.ui.frostFinish
 import com.rigatoni534.pastaplayer.ui.theme.PastaPlayerTheme
 import java.awt.GraphicsEnvironment
 import java.awt.MouseInfo
@@ -223,7 +224,7 @@ internal fun MiniPlayer(song: MediaItem?, onOpenApp: () -> Unit, onQuit: () -> U
                         }
                     }
                     Surface(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        modifier = Modifier.fillMaxWidth().weight(1f).then(if (song != null) Modifier.frostFinish(panelShape) else Modifier),
                         shape = panelShape,
                         color = c.surfaceContainerHigh.copy(alpha = if (song != null) FrostTint else 0.95f),
                         tonalElevation = 2.dp,

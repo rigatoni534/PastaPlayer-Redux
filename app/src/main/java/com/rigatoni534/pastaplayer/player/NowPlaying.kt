@@ -392,7 +392,7 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
                         }
                         .then(
                             if (clearControls) Modifier.glassOver(behind, RoundedCornerShape(38.dp), c.surfaceContainer, tintAlpha = 0.42f, blur = 12.dp, refraction = 24.dp, sheen = true)
-                            else Modifier.frosted(frost, RoundedCornerShape(38.dp), c.surfaceContainer, plain = solidity),
+                            else Modifier.frosted(frost, RoundedCornerShape(38.dp), c.surfaceContainer, plain = solidity, grain = frosty != null),
                         )
                         .clip(RoundedCornerShape(38.dp)),
                 ) { QueueList(Modifier.padding(top = 18.dp), small = true) }
@@ -412,7 +412,7 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
                             clearControls -> Modifier.glassOver(
                                 behind, RoundedCornerShape(38.dp), c.surfaceContainer, tintAlpha = 0.42f, blur = 12.dp, refraction = 24.dp, sheen = true,
                             )
-                            else -> Modifier.frosted(frost, RoundedCornerShape(38.dp), c.surfaceContainer, plain = solidity)
+                            else -> Modifier.frosted(frost, RoundedCornerShape(38.dp), c.surfaceContainer, plain = solidity, grain = frosty != null)
                         },
                     )
                     .clip(RoundedCornerShape(38.dp))

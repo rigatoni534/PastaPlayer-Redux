@@ -132,6 +132,7 @@ import com.rigatoni534.pastaplayer.ui.MarqueeText
 import com.rigatoni534.pastaplayer.ui.SlideSqueeze
 import com.rigatoni534.pastaplayer.ui.WavySeekBar
 import com.rigatoni534.pastaplayer.ui.expressiveSwap
+import com.rigatoni534.pastaplayer.ui.frostFinish
 import com.rigatoni534.pastaplayer.ui.frosted
 import com.rigatoni534.pastaplayer.ui.pressSquish
 import com.rigatoni534.pastaplayer.ui.theme.PastaPlayerTheme
@@ -412,7 +413,7 @@ private fun TvPlayer(item: MediaItem, there: Peer?, peers: List<Peer>, prefs: Ly
             Spacer(Modifier.height(14.dp))
             // The same card the phone's player has.
             Column(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = FrostTint), RoundedCornerShape(38.dp)).padding(16.dp),
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = FrostTint), RoundedCornerShape(38.dp)).frostFinish(RoundedCornerShape(38.dp)).padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val way = PlayerController.direction
