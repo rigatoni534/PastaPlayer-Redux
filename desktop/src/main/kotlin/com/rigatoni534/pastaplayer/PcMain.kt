@@ -1,9 +1,6 @@
 package com.rigatoni534.pastaplayer
 
-import com.rigatoni534.pastaplayer.music.FullCover
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -21,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -106,8 +104,10 @@ fun main() {
         // Shift and the close button put the window in the tray, with the music still going.
         var shown by remember { mutableStateOf(true) }
         val mini = remember { MiniPlayerState() }
+        val notice = remember { NoticeState() }
         val openApp = {
             mini.close()
+            notice.close()
             shown = true
             window.isMinimized = false
             MainWindow.comeForward()
@@ -116,13 +116,29 @@ fun main() {
             PcTray(away = !shown, onMini = mini::toggle, onOpen = openApp, onQuit = ::exitApplication)
             MiniPlayerWindow(mini, settings, onOpenApp = openApp, onQuit = ::exitApplication)
         }
+        NoticeWindow(notice, settings, onOpenApp = openApp)
         Window(
             onCloseRequest = ::exitApplication, state = window, visible = shown, title = "PastaPlayer", icon = appIcon(),
             decoration = if (TitleBar.roundsItself) WindowDecoration.Undecorated(resizerThickness = 0.dp) else WindowDecoration.SystemDefault,
             transparent = TitleBar.roundsItself, onKeyEvent = { shortcut(it) },
         ) {
             // Nothing needs to move in a window that's put away.
-            LaunchedEffect(window.isMinimized, shown, mini.open) { Beat.seen = shown && !window.isMinimized || mini.open }
+            LaunchedEffect(window.isMinimized, shown, mini.open, notice.open) { Beat.seen = shown && !window.isMinimized || mini.open || notice.open }
+            // The card for a new song goes to whichever screen this window was last seen on.
+            DisposableEffect(Unit) {
+                val w = this@Window.window
+                fun note() {
+                    if (w.isShowing && w.extendedState and java.awt.Frame.ICONIFIED == 0 && w.x > -30000) notice.screen = w.graphicsConfiguration
+                }
+                val moves = object : java.awt.event.ComponentAdapter() {
+                    override fun componentShown(e: java.awt.event.ComponentEvent) = note()
+                    override fun componentMoved(e: java.awt.event.ComponentEvent) = note()
+                    override fun componentResized(e: java.awt.event.ComponentEvent) = note()
+                }
+                w.addComponentListener(moves)
+                note()
+                onDispose { w.removeComponentListener(moves) }
+            }
             // Settings → Player → Say what's playing.
             LaunchedEffect(settings.songNotices) {
                 if (!settings.songNotices) return@LaunchedEffect
@@ -133,15 +149,7 @@ fun main() {
                     delay(900)
                     told = song.mediaId
                     if (this@Window.window.isFocused && shown && !window.isMinimized) return@collectLatest
-                    withContext(Dispatchers.IO) {
-                        runCatching {
-                            val cover = song.mediaId.toLongOrNull()?.let { FullCover(it, song.mediaMetadata.artworkUri).bytes(app) }
-                            SongNotices.show(
-                                song.mediaMetadata.title?.toString() ?: "Untitled", song.mediaMetadata.artist?.toString().orEmpty(),
-                                cover, java.io.File(PcFiles.cache, "notices"),
-                            )
-                        }.onFailure { android.util.Log.w("Notices", "Couldn't show it", it) }
-                    }
+                    notice.show(song)
                 }
             }
             LaunchedEffect(shown) {

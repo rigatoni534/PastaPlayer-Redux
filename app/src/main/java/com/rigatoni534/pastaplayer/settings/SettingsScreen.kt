@@ -676,7 +676,7 @@ private fun LazyListScope.playerPage(settings: AppSettings, onChange: SettingsCh
         item { SectionHeader("Notifications") }
         item {
             ToggleRow(GroupPosition.Single, true, R.drawable.ms_music_note_fill, "Say what's playing",
-                "A notification with the cover when a new song comes on and PastaPlayer isn't the window you're in. It makes no sound",
+                "A card with the cover pops up in the screen's bottom corner when a new song comes on and PastaPlayer isn't the window you're in. It makes no sound",
                 settings.songNotices) { v -> onChange { it.copy(songNotices = v) } }
         }
     }
