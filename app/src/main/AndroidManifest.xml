@@ -72,6 +72,15 @@
             </intent-filter>
         </service>
 
+        <!-- Hands a picture or video made for sharing to the app that's picked. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths" />
+        </provider>
+
         <activity android:name="com.discord.socialsdk.AuthenticationActivity" tools:node="remove" />
         <service android:name="com.discord.socialsdk.ForegroundService" tools:node="remove" />
     </application>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The pictures and videos made for sharing: all another app can be handed. -->
+<paths>
+    <cache-path name="share" path="share/" />
+</paths>

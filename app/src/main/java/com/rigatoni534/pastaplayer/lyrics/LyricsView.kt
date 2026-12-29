@@ -533,6 +533,8 @@ fun SyncedLyrics(
     bottom: Dp,
     behindControls: Boolean,
     modifier: Modifier = Modifier,
+    /** Say where the lyrics are from, after the last of them. */
+    sourced: Boolean = true,
 ) {
     val lyrics = synced.full
     val lines = lyrics.lines
@@ -613,7 +615,7 @@ fun SyncedLyrics(
                     }
                 }
             }
-            item {
+            if (sourced) item {
                 Text(
                     lyrics.source.label,
                     style = MaterialTheme.typography.labelMedium,

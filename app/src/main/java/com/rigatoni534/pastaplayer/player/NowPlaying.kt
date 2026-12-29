@@ -105,6 +105,8 @@ import com.rigatoni534.pastaplayer.lyrics.LyricsStage
 import com.rigatoni534.pastaplayer.lyrics.rememberLyrics
 import com.rigatoni534.pastaplayer.sync.OutputChip
 import com.rigatoni534.pastaplayer.sync.PlayOnSheet
+import com.rigatoni534.pastaplayer.share.ShareSheet
+import androidx.compose.foundation.shape.CircleShape
 import com.rigatoni534.pastaplayer.music.AlbumArt
 import com.rigatoni534.pastaplayer.music.ShortNames
 import com.rigatoni534.pastaplayer.music.formatDuration
@@ -204,6 +206,7 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
     var showQueue by remember { mutableStateOf(false) }
     var showTimer by remember { mutableStateOf(false) }
     var showOutput by remember { mutableStateOf(false) }
+    var showShare by remember { mutableStateOf(false) }
 
     // Everything the glass on top bends: the background, snow, cover and lyrics, recorded as one.
     val glass = LocalLiquidGlass.current
@@ -426,7 +429,7 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
                 }
                 Spacer(Modifier.height(10.dp))
                 Column(Modifier.appearsWith(sheet, 0.3f, 0.85f, rise = 28f)) {
-                    SeekBar(item, prefs.beat, onTimer = { showTimer = true }, onOutput = { showOutput = true })
+                    SeekBar(item, prefs.beat, onTimer = { showTimer = true }, onOutput = { showOutput = true }, onShare = { showShare = true })
                     Spacer(Modifier.height(6.dp))
                     PlaybackControls()
                     VolumeBar(Modifier.fillMaxWidth().padding(top = 8.dp))
@@ -437,6 +440,7 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
     if (showQueue) QueueSheet(onDismiss = { showQueue = false })
     if (showTimer) SleepTimerSheet(onDismiss = { showTimer = false })
     if (showOutput) PlayOnSheet(onDismiss = { showOutput = false })
+    if (showShare) ShareSheet(item, loader, prefs.lyrics.glow, onDismiss = { showShare = false })
 }
 
 /** Each song's place in the lyrics; the cover drops in from above for the next song. */
@@ -629,7 +633,7 @@ private fun CoverArt(
 }
 
 @Composable
-private fun SeekBar(item: MediaItem, beat: Boolean, onTimer: () -> Unit, onOutput: () -> Unit) {
+private fun SeekBar(item: MediaItem, beat: Boolean, onTimer: () -> Unit, onOutput: () -> Unit, onShare: () -> Unit) {
     val position by PlayerController.rememberPosition()
     val duration = PlayerController.duration.coerceAtLeast(1L)
     // While dragging, the bar follows the finger; the song only jumps when you let go.
@@ -656,6 +660,9 @@ private fun SeekBar(item: MediaItem, beat: Boolean, onTimer: () -> Unit, onOutpu
             Text(formatDuration((fraction * duration).toLong()), style = style, color = muted, modifier = Modifier.weight(1f))
             SleepTimerChip(onTimer)
             OutputChip(onOutput)
+            Box(Modifier.clip(CircleShape).clickable(onClickLabel = "Share", onClick = onShare).size(48.dp, 40.dp), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ms_share), "Share", Modifier.size(18.dp), tint = muted)
+            }
             Text(formatDuration(PlayerController.duration), style = style, color = muted, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
         }
     }
