@@ -10,6 +10,17 @@ delete this file when it's empty.
 - Sync and the TV app were tried on a Galaxy S21 Ultra and a Chromecast. What's left below is mostly trying the
   rest for real.
 
+## On `main`, for the next release
+
+- [x] Search no longer freezes the phone, and going back keeps pages as they were.
+- [x] Share a song or its lyrics as a 4:3 picture or video (`share/`).
+- [ ] Try sharing on a real phone: the video is made through an unseen screen (`app/.../share/ShareExport.kt`).
+- [x] Frosted glass with grain and a lit edge, a close button on the PC's mini player, notifications on PC (off by
+      default), and more settings for Discord, the theme and Now Playing.
+- [x] A macOS build in the release workflow (Apple silicon, carries its own Java). Its release notes should say that
+      macOS stops it the first time: System Settings → Privacy & Security → Open Anyway.
+- [ ] Android TV fixes: which problems is still to be said.
+
 ## House rules
 
 - Everything goes to `main`: there is no Experimental app or branch any more.
