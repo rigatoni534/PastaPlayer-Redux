@@ -216,12 +216,10 @@ internal fun MiniPlayer(song: MediaItem?, onOpenApp: () -> Unit, onQuit: () -> U
                                 onOpenApp, IconButtonDefaults.shapes(), Modifier.size(40.dp),
                                 colors = IconButtonDefaults.filledTonalIconButtonColors(c.secondaryContainer.copy(alpha = 0.92f), c.onSecondaryContainer),
                             ) { Icon(painterResource(R.drawable.ms_arrow_outward), "Open PastaPlayer", Modifier.size(20.dp)) }
-                            if (PcFiles.mac) {
-                                FilledTonalIconButton(
-                                    onQuit, IconButtonDefaults.shapes(), Modifier.size(34.dp),
-                                    colors = IconButtonDefaults.filledTonalIconButtonColors(c.surfaceContainerHighest.copy(alpha = 0.9f), c.onSurfaceVariant),
-                                ) { Icon(painterResource(R.drawable.ms_close), "Quit PastaPlayer", Modifier.size(18.dp)) }
-                            }
+                            FilledTonalIconButton(
+                                onQuit, IconButtonDefaults.shapes(), Modifier.size(34.dp),
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(c.surfaceContainerHighest.copy(alpha = 0.9f), c.onSurfaceVariant),
+                            ) { Icon(painterResource(R.drawable.ms_close), "Quit PastaPlayer", Modifier.size(18.dp)) }
                         }
                     }
                     Surface(
