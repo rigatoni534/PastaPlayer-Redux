@@ -210,6 +210,12 @@ private fun LibraryLists(library: LibraryState, open: (Page) -> Unit) {
     val subtitle = ready?.takeIf { it.songs.isNotEmpty() }?.let { countText(it.songs.size, "song") + " · " + countText(it.albums.size, "album") }
     // As many albums to a row as fit.
     val columns = albumColumns()
+    // Found once for what's typed, not again each time something else on the page changes.
+    val q = query.trim()
+    val separators = ArtistNames.separators
+    val songs = remember(ready, q, separators) { ready?.songs.orEmpty().filter { it.matches(q) } }
+    val albums = remember(ready, q, separators) { ready?.albums.orEmpty().filter { it.matches(q) } }
+    val artists = remember(ready, q) { ready?.artists.orEmpty().filter { it.name.contains(q, ignoreCase = true) } }
     TabPage("Library", subtitle) {
         when (library) {
             LibraryState.NeedsPermission -> item { PermissionCard() }
@@ -241,11 +247,10 @@ private fun LibraryLists(library: LibraryState, open: (Page) -> Unit) {
                         shape = RoundedCornerShape(28.dp),
                     )
                 }
-                val q = query.trim()
                 when (section) {
-                    Section.Songs -> songList(library.songs.filter { it.matches(q) }, q)
-                    Section.Albums -> albumGrid(library.albums.filter { it.matches(q) }, q, columns, open)
-                    Section.Artists -> artistList(library.artists.filter { it.name.contains(q, ignoreCase = true) }, q, if (columns > 2) 2 else 1, open)
+                    Section.Songs -> songList(songs, q)
+                    Section.Albums -> albumGrid(albums, q, columns, open)
+                    Section.Artists -> artistList(artists, q, if (columns > 2) 2 else 1, open)
                     Section.Playlists -> {
                         val all = Playlists.all.orEmpty()
                         val found = all.filter { it.name.contains(q, ignoreCase = true) }

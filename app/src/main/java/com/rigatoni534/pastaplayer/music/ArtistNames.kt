@@ -3,6 +3,7 @@ package com.rigatoni534.pastaplayer.music
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.util.concurrent.ConcurrentHashMap
 
 /** The ways music files list several artists in one tag. [id] is what's saved in settings. */
 enum class ArtistSeparator(val id: Char, val label: String, internal val pattern: String) {
@@ -30,6 +31,14 @@ object ArtistNames {
         "Crosby, Stills & Nash", "Emerson, Lake & Palmer", "Blood, Sweat & Tears", "Peter, Paul and Mary",
         "Peter, Paul & Mary", "Steins;Gate", "Now, Now", "Me First and the Gimme Gimmes", "10,000 Maniacs",
     ).filter { n -> n.any { it in ";/,|" } }
+        // Made once: making one takes far longer than using it, and lists and search read every song's tag.
+        .map { Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(it) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE) }
+
+    /** How to split, for each set of separators that's been in use. */
+    private val splitters = ConcurrentHashMap<String, Regex>()
+
+    /** Tags that have been taken apart, by the separators and the tag: a library only has so many. */
+    private val known = ConcurrentHashMap<String, List<String>>()
 
     /** ", The Something" and ", Jr." belong to the name before the comma. */
     private val belongsToName = Regex(""",\s+(?=(?:the\s|jr\b|sr\b|i{2,3}\b))""", RegexOption.IGNORE_CASE)
@@ -37,6 +46,8 @@ object ArtistNames {
     /** The artists in a tag, in order, each once. A tag with nothing to split comes back whole. */
     fun parse(tag: String, separators: String = this.separators): List<String> {
         if (tag.isBlank()) return emptyList()
+        val key = "$separators\u0001$tag"
+        known[key]?.let { return it }
         // Protected bits are swapped for private-use characters while splitting, then put back.
         val kept = ArrayList<String>()
         var text = tag
@@ -44,15 +55,18 @@ object ArtistNames {
             kept += s
             return (0xE000 + kept.lastIndex).toChar().toString()
         }
-        for (name in whole) text = text.replace(Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(name) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)) { keep(it.value) }
+        for (name in whole) text = text.replace(name) { keep(it.value) }
         text = text.replace(belongsToName) { keep(it.value) }
         // ID3v2.4 and Vorbis lists arrive joined by a null character: always a separator.
-        val patterns = listOf("\u0000") + ArtistSeparator.entries.filter { it.id in separators }.map { it.pattern }
+        val splitter = splitters.getOrPut(separators) {
+            Regex((listOf("\u0000") + ArtistSeparator.entries.filter { it.id in separators }.map { it.pattern }).joinToString("|"))
+        }
         val seen = HashSet<String>()
-        return text.split(Regex(patterns.joinToString("|")))
+        return text.split(splitter)
             .map { part -> part.map { c -> if (c.code - 0xE000 in kept.indices) kept[c.code - 0xE000] else c.toString() }.joinToString("").trim() }
             .filter { it.isNotEmpty() && seen.add(it.lowercase()) }
             .ifEmpty { listOf(tag.trim()) }
+            .also { known[key] = it }
     }
 
     /** "A", "A and B", or "A, B, and C". */
