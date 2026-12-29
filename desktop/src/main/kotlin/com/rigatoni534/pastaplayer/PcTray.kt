@@ -43,20 +43,42 @@ internal fun PcTray(away: Boolean, onMini: () -> Unit, onOpen: () -> Unit, onQui
         play.addActionListener { PlayerController.toggle() }
         TrayIcon(image, "PastaPlayer").apply {
             isImageAutoSize = true
-            popupMenu = PopupMenu().apply {
-                add(item("Open PastaPlayer") { open() })
-                addSeparator()
-                add(play)
-                add(item("Next") { PlayerController.next() })
-                add(item("Previous") { PlayerController.previous() })
-                addSeparator()
-                add(item("Quit") { quit() })
-            }
-            addMouseListener(object : MouseAdapter() {
-                override fun mouseClicked(e: MouseEvent) {
-                    if (e.button == MouseEvent.BUTTON1) mini()
+            if (PcFiles.mac) {
+                // On macOS, setting popupMenu makes left-click always open the native NSMenu.
+                // Leaving it null lets CTrayIcon deliver MouseEvents directly (single left-click
+                // fires MOUSE_PRESSED/RELEASED/CLICKED, not ActionEvent).
+                var lastToggle = 0L
+                fun toggleOnce() {
+                    val now = System.nanoTime()
+                    if (now - lastToggle < 250_000_000L) return
+                    lastToggle = now
+                    mini()
                 }
-            })
+                addActionListener { toggleOnce() }
+                addMouseListener(object : MouseAdapter() {
+                    override fun mouseClicked(e: MouseEvent) {
+                        if (e.button == MouseEvent.BUTTON1) toggleOnce()
+                    }
+                    override fun mouseReleased(e: MouseEvent) {
+                        if (e.button == MouseEvent.BUTTON1) toggleOnce()
+                    }
+                })
+            } else {
+                popupMenu = PopupMenu().apply {
+                    add(item("Open PastaPlayer") { open() })
+                    addSeparator()
+                    add(play)
+                    add(item("Next") { PlayerController.next() })
+                    add(item("Previous") { PlayerController.previous() })
+                    addSeparator()
+                    add(item("Quit") { quit() })
+                }
+                addMouseListener(object : MouseAdapter() {
+                    override fun mouseClicked(e: MouseEvent) {
+                        if (e.button == MouseEvent.BUTTON1) mini()
+                    }
+                })
+            }
         }
     }
     DisposableEffect(icon) {

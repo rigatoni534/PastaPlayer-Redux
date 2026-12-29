@@ -110,7 +110,7 @@ fun main() {
         }
         if (hasTray) {
             PcTray(away = !shown, onMini = mini::toggle, onOpen = openApp, onQuit = ::exitApplication)
-            MiniPlayerWindow(mini, settings, onOpenApp = openApp)
+            MiniPlayerWindow(mini, settings, onOpenApp = openApp, onQuit = ::exitApplication)
         }
         Window(
             onCloseRequest = ::exitApplication, state = window, visible = shown, title = "PastaPlayer", icon = appIcon(),

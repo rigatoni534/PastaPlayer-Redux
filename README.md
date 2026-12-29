@@ -203,3 +203,4 @@ release-notes/      Notes for each release, used by the release workflow
 - Carbonara-Sync's net was taught with [LibriSpeech](https://www.openslr.org/12) (CC BY 4.0) read aloud over music from
   [MUSAN](https://www.openslr.org/17) (CC BY 4.0), and none of anyone's own songs
 - Website: [MDUI](https://www.mdui.org) Material 3 web components
+- macOS port & performance optimizations: [WeWaffles](https://github.com/WeWaffles)
