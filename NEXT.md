@@ -5,22 +5,10 @@ delete this file when it's empty.
 
 ## Where things stand
 
-- Version **1.0.2** is out (1.0.0 with fixes for Linux, faster glass, and your own covers on Discord): the TV app, sync, playlists, audio outputs, Carbonara-Sync 2.0, full screen lyrics,
-  Google Sans Flex, frosted glass, the PC's tray mini player, and a first Linux build.
+- Version **1.1.2** is out: the equalizer, Discord on the phone, sharing a song or its lyrics, and fixes for search, going
+  back, the lyrics' glow and the TV.
 - Sync and the TV app were tried on a Galaxy S21 Ultra and a Chromecast. What's left below is mostly trying the
   rest for real.
-
-## On `main`, for the next release
-
-- [x] Search no longer freezes the phone, and going back keeps pages as they were.
-- [x] Share a song or its lyrics as a 4:3 picture or video (`share/`).
-- [x] Try sharing on a real phone: the video is made through an unseen screen (`app/.../share/ShareExport.kt`).
-- [x] Frosted glass with grain and a lit edge, a close button on the PC's mini player, notifications on PC (off by
-      default), and more settings for Discord, the theme and Now Playing.
-- [x] A macOS build in the release workflow (Apple silicon, carries its own Java). Its release notes should say that
-      macOS stops it the first time: System Settings → Privacy & Security → Open Anyway.
-- [x] TV: Back or the Home button leaves Now Playing, the statistics scroll smoothly (19 ms a frame on a Chromecast,
-      53 before), and the shapes are a screensaver after two minutes on Home. Tried on the Chromecast as a test copy.
 
 ## House rules
 
@@ -45,8 +33,13 @@ delete this file when it's empty.
 
 - [x] What's playing on the phone, on Discord, with Discord's own SDK (`app/src/discord`). Tried on a Galaxy S21 Ultra: Discord takes
       the song, pausing takes it off, and it goes on with the app swiped away.
-- [ ] GitHub's build has no copy of the SDK (`app/libs/discord_partner_sdk.aar`; its terms keep it out of the repository), so
-      what it builds has no Discord page. It needs a private place to get it from before the released app can have it.
+- [x] GitHub's build gets the SDK (its terms keep it out of the repository) from the draft release `discord-sdk`. Never
+      publish that draft.
+
+## Mac
+
+- [x] `build-mac.command` builds and installs it on the Mac itself; releases carry no Mac download.
+- [ ] Hear that it works for the person trying it.
 
 ## 1. Device sync: try it for real
 

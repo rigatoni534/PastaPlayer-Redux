@@ -6,7 +6,7 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 1.0.2**. This is the `main` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
+**Current version: 1.1.2**. This is the `main` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
 ## PastaPlayer for PC
 
@@ -15,9 +15,8 @@ the pages, Settings in two panes, and the full player with the cover, controls, 
 narrow and it's the phone's layout. The installer (`PastaPlayer-<version>.msi`) is with each
 [GitHub release](https://github.com/rigatoni534/PastaPlayer-Redux/releases). There's one for Linux on ARM64 too
 (`PastaPlayer-<version>-linux-arm64`): the `.AppImage` runs on any distribution (make it executable and open it), the `.deb` is for
-Debian and Ubuntu, and the `.tar.gz` is the plain folder, which needs `libva` installed. For a Mac with Apple silicon there's
-`PastaPlayer-<version>-macos-arm64.dmg`: drag the app into Applications. It isn't signed with an Apple developer ID, so the first
-time macOS stops it; allow it in System Settings → Privacy & Security → Open Anyway.
+Debian and Ubuntu, and the `.tar.gz` is the plain folder, which needs `libva` installed. For a Mac there's no download:
+[build it on the Mac](#pastaplayer-for-mac), which is one line.
 
 It plays your Music folder (add others in Settings → Player): MP3, FLAC, M4A, Ogg, Opus, WAV and more. Space plays and
 pauses, Ctrl+←/→ skip, Ctrl+↑/↓ change the volume, F11 fills the screen, Esc goes back, and media keys work while it's
@@ -28,6 +27,17 @@ player, with an arrow that opens the whole app.
 Settings → Discord shows friends what you're listening to. Discord can't show the covers in your files, so they're
 uploaded to [catbox.moe](https://catbox.moe), a public site; a song without one gets its cover from Apple's music search. Both
 can be turned off, and so can PastaPlayer's icon in the corner.
+
+## PastaPlayer for Mac
+
+Paste this into Terminal. It gets the source, builds PastaPlayer, puts it in Applications and opens it. Nothing has to be
+installed first (without Java 21 it keeps a copy of its own in `~/.pastaplayer-build`), and running it again updates the app.
+
+```sh
+d=$(mktemp -d) && curl -L https://github.com/rigatoni534/PastaPlayer-Redux/archive/refs/heads/main.tar.gz | tar xz -C "$d" && bash "$d"/PastaPlayer-Redux-main/build-mac.command
+```
+
+With the repository already cloned, run `./build-mac.command` in it.
 
 ## PastaPlayer for Android TV
 
@@ -61,7 +71,7 @@ no signing in, and PastaPlayer never sees the account. It takes a 64-bit phone w
 
 The SDK's terms don't let it be in this repository. To build with it, download the SDK for C++ from Discord's developer site and
 put its `lib/release/discord_partner_sdk.aar` in `app/libs`. Without that file the app builds all the same, just without the
-Discord page, and that includes the builds GitHub releases.
+Discord page. The released app has it: the workflow gets the SDK from a draft release that's never published.
 
 ## What's in it so far
 

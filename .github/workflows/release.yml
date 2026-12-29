@@ -10,7 +10,7 @@
 #      published GitHub releases for a newer installer.
 #      The same for Linux on ARM64 (a Mac with Apple silicon running Linux, say): an .AppImage for any distribution,
 #      a .deb and a .tar.gz.
-#      And for macOS on Apple silicon, a .dmg. It carries its own Java: GraalVM can't compile the Mac's windows.
+#      There's no Mac download: build-mac.command in the repository builds and installs it on the Mac itself.
 #   4. The TV app is built and signed with the phone's. It's PastaPlayer-TV.apk with tv.json on
 #      the website, and PastaPlayer-TV-<version>.apk on the GitHub release. TVs only take files that start with
 #      "PastaPlayer-TV", and phones never do (see Updater.isOurs). It's added after the phone's, because
@@ -26,6 +26,10 @@
 #   KEYSTORE_BASE64    the signing keystore (.jks), base64-encoded
 #   KEYSTORE_PASSWORD  its password (used for both the store and the key)
 #   KEY_ALIAS          the key's alias
+#
+# Discord's Social SDK isn't in the repository, because its terms don't allow that. The build gets it from the
+# release "discord-sdk", which is a draft and has to stay one: only people who can write here can see a draft.
+# To move to a newer SDK, upload its .aar there and put its SHA-256 below.
 name: Release
 
 on:
@@ -124,6 +128,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Get Discord's SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p app/libs
+          gh release download discord-sdk -p discord_partner_sdk.aar -D app/libs
+          echo "4001d396ee59ee5883440811c965993e63b0c4b7c0010f0d164b84e8508ed978  app/libs/discord_partner_sdk.aar" | sha256sum -c
+
       - name: Run unit tests
         run: bash ./gradlew --no-daemon :app:testDebugUnitTest
 
@@ -152,6 +164,7 @@ jobs:
           sign app/build/outputs/apk/release/app-release-unsigned.apk "$APK"
           if [ -n "$TV_APK" ]; then sign tv/build/outputs/apk/release/tv-release-unsigned.apk "$TV_APK"; fi
           rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/release.pass"
+          unzip -l "$APK" | grep -q "lib/arm64-v8a/libdiscord_partner_sdk.so" || { echo "::error::The APK came out without Discord"; exit 1; }
           echo "SHA256=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"
           if [ -n "$TV_APK" ]; then echo "TV_SHA256=$(sha256sum "$TV_APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"; fi
 
@@ -368,64 +381,3 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" PastaPlayer-*-linux-arm64.* --clobber
-
-  macos:
-    needs: release
-    runs-on: macos-latest
-    timeout-minutes: 45
-    env:
-      VERSION: ${{ needs.release.outputs.version }}
-      TAG: ${{ needs.release.outputs.tag }}
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Test and pack it
-        run: |
-          bash ./gradlew --no-daemon :desktop:test :desktop:packageDmg
-          cp desktop/build/compose/binaries/main/dmg/*.dmg "PastaPlayer-$VERSION-macos-arm64.dmg"
-          ls -l *.dmg
-          echo "SHA256=$(shasum -a 256 "PastaPlayer-$VERSION-macos-arm64.dmg" | cut -d' ' -f1)" >> "$GITHUB_ENV"
-
-      - name: Install it and open it
-        run: |
-          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/dmg" "PastaPlayer-$VERSION-macos-arm64.dmg"
-          cp -R "$RUNNER_TEMP/dmg/PastaPlayer.app" /Applications/
-          hdiutil detach "$RUNNER_TEMP/dmg"
-          JAVA_TOOL_OPTIONS="-Dpastaplayer.home=$RUNNER_TEMP/home -Dpastaplayer.music=$PWD/songs" \
-            /Applications/PastaPlayer.app/Contents/MacOS/PastaPlayer > mac.log 2>&1 &
-          app=$!
-          sleep 30
-          screencapture -x mac-window.png || true
-          if ! kill -0 $app 2> /dev/null; then echo "::error::It didn't stay open"; cat mac.log; exit 1; fi
-          if grep -E "Exception in thread|NoClassDefFoundError|UnsatisfiedLinkError" mac.log; then cat mac.log; exit 1; fi
-          kill $app
-
-      - name: Keep the pictures and what was made
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: macos
-          path: |
-            mac-*.png
-            *.log
-            PastaPlayer-*.dmg
-          retention-days: 7
-          if-no-files-found: ignore
-
-      - name: Add it to the GitHub release
-        if: needs.release.outputs.github == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload "$TAG" "PastaPlayer-$VERSION-macos-arm64.dmg" --clobber
-          echo "PastaPlayer-$VERSION-macos-arm64.dmg: SHA-256 $SHA256"

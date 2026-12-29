@@ -15,8 +15,8 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "PastaPlayer"
-include(":app")
 // The PC version: the same app, for Windows (and Linux and Mac).
 include(":desktop")
-// The TV app: a second screen for the other two.
-include(":tv")
+// The phone app and the TV app (a second screen for the other two). Both take the Android SDK, so
+// -Ppastaplayer.pc leaves them out and the PC version builds without it (build-mac.command does that).
+if (!providers.gradleProperty("pastaplayer.pc").isPresent) include(":app", ":tv")
