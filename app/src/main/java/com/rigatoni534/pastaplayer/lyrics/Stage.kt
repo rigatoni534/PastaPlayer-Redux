@@ -42,8 +42,8 @@ import kotlin.math.sin
 
 /**
  * The full screen lyrics' stage: sets each line up like a poster when its turn comes near, and draws
- * whatever's on at any moment of the song: the words, their light, the outlines running past behind
- * them, sparks that the beat pushes around, and notes while nobody sings.
+ * whatever's on at any moment of the song: the words, their light, scenery that changes with each part
+ * of the song, sparks that the beat pushes around, and notes while nobody sings.
  *
  * It's one drawing with no blurring in it: what's out of focus or glows is a small soft picture made
  * once for each word, so it costs next to nothing to move.
@@ -63,6 +63,14 @@ internal class Stage(
 ) {
     private val lines = synced.full.lines
     private val turns = Turns(synced)
+    /** Every song gets an order of styles and scenery of its own. */
+    private val seed = title.hashCode()
+    private val chorus = BooleanArray(lines.size) { synced.chorus[it] }
+    private val sections = sectionsOf(BooleanArray(lines.size) { lines[it].isBreak }, chorus)
+    private val scenery = sceneryOf(sections, chorus, seed)
+    /** The first line of each section. */
+    private val opens = IntArray(scenery.size).also { for (i in lines.indices.reversed()) it[sections[i]] = i }
+    private val backdrop = Backdrops(width, height)
     private val scenes = HashMap<Int, Scene>()
     private var pulse: PulseMap? = null
 
@@ -78,7 +86,7 @@ internal class Stage(
         if (until < 3_200) null
         else {
             fun words(text: String, from: Long) = CarbonaraSync.words(text).mapIndexed { i, w -> WordTiming(w.from, w.to, from + i * 130L, from + 200 + i * 130L) }
-            Scene(Feel(Move.Flow, 0.3f, echo = false), 0.5f, 0f, false, title, words(title, 500), artist, words(artist, 1_100), artistFirst = false, until = min(until, 9_000))
+            Scene(Feel(Move.Flow, 0.3f, echo = false), Style.Poster, 0.5f, 0f, false, title, words(title, 500), artist, words(artist, 1_100), artistFirst = false, until = min(until, 9_000))
         }
     }
 
@@ -122,7 +130,7 @@ internal class Stage(
             else -> 0.5f
         }
         Scene(
-            feel, align, if (i % 2 == 0) 1f else -1f, line.second && synced.duet, text, words,
+            feel, styleOf(feel.move, i, words.size, (to - from) / 1000f, seed), align, if (i % 2 == 0) 1f else -1f, line.second && synced.duet, text, words,
             if (alone) "" else v.backing, if (alone) emptyList() else synced.timing.backing(i), artistFirst = v.after.firstOrNull() == 0,
         )
     }
@@ -148,12 +156,25 @@ internal class Stage(
         flown += step / 1000f * (0.35f + 1.1f * energy + 2.4f * kick * energy)
         val i = turns.at(now)
         shown = i
-        light(accent, kick, energy)
         val on = lines.getOrNull(i)
+        val section = if (i >= 0) sections[i] else 0
+        // Each part of the song leans on the other of the two colours.
+        val tone = if (section % 2 == 0) accent else second
+        light(tone, section, kick, energy)
         val scene = if (on != null && !on.isBreak) scene(i) else null
         val from = if (i >= 0) turns.from(i) else 0L
+        if (scenery.isNotEmpty()) {
+            // The last part's scenery fades as this one's comes up.
+            val since = if (i >= 0) now - turns.from(opens[section]) else Long.MAX_VALUE
+            val here = Pose.ease(since / 800f)
+            val strong = if (i >= 0 && chorus[i]) 1f else 0.7f
+            if (section > 0 && here < 1f) backdrop.draw(this, scenery[section - 1], (1f - here) * strong, if (section % 2 == 0) second else accent, flown, ms, kick, energy)
+            backdrop.draw(this, scenery[section], here * strong, tone, flown, ms, kick, energy)
+        }
         if (scene != null && scene.feel.echo) scene.echo(this, now, from, accent, kick)
         sparks(accent, second, kick, energy)
+        // A chorus starts with a bang.
+        if (i >= 0 && chorus[i] && (i == 0 || !chorus[i - 1])) backdrop.burst(this, now - turns.from(i), accent, second, i)
         // The one before, on its way out.
         if (i > 0) lines[i - 1].let { if (!it.isBreak) scene(i - 1).draw(this, now, turns.from(i - 1), from, accent, second, kick) }
         when {
@@ -164,10 +185,15 @@ internal class Stage(
         }
     }
 
-    /** A light from below, in the song's colour, that the beat turns up. */
-    private fun DrawScope.light(accent: Color, kick: Float, energy: Float) {
+    /** A light in the song's colour, that the beat turns up: from below, a side or above, as the song goes on. */
+    private fun DrawScope.light(accent: Color, section: Int, kick: Float, energy: Float) {
         val a = 0.10f + 0.16f * energy + 0.30f * kick * (0.35f + 0.65f * energy)
-        val at = Offset(width / 2, height * 1.08f)
+        val at = when (Math.floorMod(section + seed, 4)) {
+            0 -> Offset(width / 2, height * 1.08f)
+            1 -> Offset(width * 0.08f, height * 1.02f)
+            2 -> Offset(width / 2, -height * 0.08f)
+            else -> Offset(width * 0.92f, height * 1.02f)
+        }
         val r = width * (0.56f + 0.05f * kick)
         scale(1f, 0.85f, at) {
             drawCircle(Brush.radialGradient(0f to accent.copy(alpha = a), 0.5f to accent.copy(alpha = a * 0.32f), 1f to accent.copy(alpha = 0f), center = at, radius = r), r, at)
@@ -242,7 +268,7 @@ internal class Stage(
     }
 
     private inner class Scene(
-        val feel: Feel, private val align: Float, private val side: Float, private val other: Boolean,
+        val feel: Feel, private val dress: Style, private val align: Float, private val side: Float, private val other: Boolean,
         private val text: String, words: List<WordTiming>, backText: String, back: List<WordTiming>, artistFirst: Boolean, val until: Long = 0,
     ) {
         private val style = font.copy(
@@ -252,20 +278,22 @@ internal class Stage(
         )
         private val signs: List<Sign>
         private val behind: List<Sign>
+        /** Some loud lines sit at a slant. */
+        private val slant = if (feel.move != Move.Drift && dress == Style.Poster && chance(text.hashCode()) > 0.4f) side * 4.5f else 0f
 
         init {
             // The backing vocals get a strip of their own, under the words (or over them, if that's how they're written).
             val strip = if (back.isEmpty()) 0f else roomH * 0.2f
             val room = roomH - strip * 1.15f
-            signs = set(text, words, left, top + if (artistFirst) strip * 1.15f else 0f, room, 1f)
+            signs = set(text, words, left, top + if (artistFirst) strip * 1.15f else 0f, room, 1f, dress)
             behind = if (back.isEmpty()) emptyList() else {
                 // Close to the words, wherever those ended up.
                 val y = if (artistFirst) (signs.minOfOrNull { it.y } ?: top) - strip * 1.05f else (signs.maxOfOrNull { it.y + it.h } ?: top) + strip * 0.05f
-                set(backText, back, left, y.coerceIn(top * 0.5f, top + roomH - strip * 0.9f), strip, 0.5f)
+                set(backText, back, left, y.coerceIn(top * 0.5f, top + roomH - strip * 0.9f), strip, 0.5f, Style.Poster)
             }
         }
 
-        private fun set(text: String, words: List<WordTiming>, x: Float, y: Float, room: Float, big: Float): List<Sign> {
+        private fun set(text: String, words: List<WordTiming>, x: Float, y: Float, room: Float, big: Float, dress: Style): List<Sign> {
             val ok = words.filter { it.from < it.to && it.to <= text.length }
             if (ok.isEmpty()) return emptyList()
             val base = 100f
@@ -281,14 +309,25 @@ internal class Stage(
             val rtl = text.firstOrNull { it.isLetter() }?.let { Character.getDirectionality(it) in Character.DIRECTIONALITY_RIGHT_TO_LEFT..Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC } == true
             // The word that's held the longest stands out in the song's colour.
             val key = ok.maxByOrNull { it.endMs - it.startMs }?.takeIf { it.held && ok.size > 1 }
-            return rows.flatMap { r ->
-                var at = r.x
+            // One at a time: each in the middle, as big as fits.
+            if (dress == Style.Punch) return ok.indices.map { i ->
+                val fit = minOf(roomW * 0.86f / first[i].size.width.coerceAtLeast(1), room * 0.8f / first[i].size.height, largest * 2.2f)
+                val l = measure(ok[i], base * fit)
+                Sign(ok[i], l, x + (roomW - l.size.width) / 2, y + (room - l.size.height) / 2, chance(ok[i].startMs.toInt() + i) * 2 - 1, rtl, ok[i] === key)
+            }
+            val stairs = dress == Style.Stairs
+            return rows.flatMapIndexed { row, r ->
+                // Stepping across the screen, a row at a time.
+                val step = if (stairs && rows.size > 1) (roomW - r.width) * (if (side > 0) row else rows.lastIndex - row) / rows.lastIndex else r.x
+                var at = step
                 (r.from..r.to).map { i ->
                     val l = measure(ok[i], base * r.scale)
                     val w = first[i].size.width * r.scale
-                    val px = if (rtl) r.x + r.width - (at - r.x) - w else at
+                    val px = if (rtl) step + r.width - (at - step) - w else at
                     at += w + gaps[i] * r.scale
-                    Sign(ok[i], l, x + px, y + r.y, chance(ok[i].startMs.toInt() + i) * 2 - 1, rtl, ok[i] === key)
+                    // With one row, the words step down instead.
+                    val down = if (stairs && rows.size == 1) (i - (ok.size - 1) / 2f) * l.size.height * 0.24f * side else 0f
+                    Sign(ok[i], l, x + px, y + r.y + down, chance(ok[i].startMs.toInt() + i) * 2 - 1, rtl, ok[i] === key)
                 }
             }
         }
@@ -310,20 +349,22 @@ internal class Stage(
             val shake = if (feel.move == Move.Slam) sin(now * 0.09f) * kick * feel.heat * 0.0035f else 0f
             withTransform({
                 translate((line.x + shake) * width, (line.y + sway) * height)
-                rotate(line.turn, center)
-                val s = line.scale * (1f + push + nudge)
+                rotate(line.turn + slant, center)
+                // Smaller when it's slanted, to stay on the screen.
+                val s = line.scale * (1f + push + nudge) * if (slant != 0f) 0.93f else 1f
                 scale(s, s, center)
             }) {
                 val lit = if (other) lerp(Color.White, second, 0.45f) else Color.White
-                signs.forEachIndexed { i, s -> sign(s, i, now, from, lit, accent, line.alpha, line.soft) }
-                behind.forEachIndexed { i, s -> sign(s, i, now, from, lerp(Color.White, accent, 0.55f), accent, line.alpha * 0.85f, line.soft) }
+                signs.forEachIndexed { i, s -> sign(s, i, now, from, lit, accent, line.alpha, line.soft, dress, signs.getOrNull(i + 1)?.time?.startMs ?: Long.MAX_VALUE / 2) }
+                behind.forEachIndexed { i, s -> sign(s, i, now, from, lerp(Color.White, accent, 0.55f), accent, line.alpha * 0.85f, line.soft, Style.Poster, 0) }
             }
         }
 
-        private fun DrawScope.sign(s: Sign, order: Int, now: Long, from: Long, lit: Color, accent: Color, alpha: Float, soft: Float) {
+        private fun DrawScope.sign(s: Sign, order: Int, now: Long, from: Long, lit: Color, accent: Color, alpha: Float, soft: Float, dress: Style, next: Long) {
             val loud = synced.power(now).coerceIn(0f, 1f)
             val p = s.time.progress(now)
             pose.word(feel.move, now, s.time.startMs, s.time.endMs, p, now - from, order, s.lean, loud, room = (width / s.w - 1f).coerceIn(0.06f, 0.5f))
+            pose.dress(dress, now, s.time.startMs, order, s.lean, loud, next)
             val a = (pose.alpha * alpha).coerceIn(0f, 1f)
             if (a <= 0.004f) return
             val out = if (prefs.blur) max(pose.soft, soft).coerceIn(0f, 1f) else 0f
@@ -332,8 +373,10 @@ internal class Stage(
             withTransform({
                 translate(s.x + pose.x * s.h, s.y + pose.y * s.h)
                 rotate(pose.turn, Offset(s.w / 2, s.h / 2))
-                scale(pose.scale, pose.scale, Offset(s.w / 2, s.h * 0.62f))
+                scale(pose.scale, pose.scale * pose.tall, Offset(s.w / 2, s.h * 0.62f))
             }) {
+                // The held word has a shape turning behind it.
+                if (s.key && now > s.time.startMs) backdrop.halo(this, accent, alpha * Pose.ease((now - s.time.startMs) / 250f) * (1f - Pose.ease((now - s.time.endMs) / 700f)), now, s.w, s.h)
                 if (prefs.glow && pose.glow > 0.01f) s.glow.draw(this, accent, pose.glow * alpha)
                 if (out > 0.01f) s.blurred.draw(this, color, a * out)
                 if (out > 0.99f) return@withTransform

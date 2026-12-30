@@ -68,7 +68,7 @@ It's in `tv/`: the phone app's source with another activity and one screen. It p
 streaming songs from the paired device, and shows (and controls) what's playing there while it isn't. Its
 statistics are sent to the others. With nothing on it says "Ready when you are" over Home's shapes, with how long
 you've listened on all devices together; pressing that opens the full statistics (`TvStats.kt`). Going over to the lyrics with the remote
-opens the app's full screen lyrics, and back closes them.
+opens the app's full screen lyrics, and back closes them. Its settings are in `TvSettings.kt`, and snow falls on it too.
 
 - [x] Pairing, streaming, the remote's buttons and lyrics on a real Chromecast. It's slow, so `Device.isTv` turns on
       cheaper drawing. Measure an optimized build: a debug one is much slower.

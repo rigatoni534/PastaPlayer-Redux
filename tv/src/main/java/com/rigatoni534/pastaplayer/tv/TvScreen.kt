@@ -6,6 +6,11 @@ import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -19,6 +24,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -33,6 +39,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -89,6 +97,8 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.rigatoni534.pastaplayer.R
+import com.rigatoni534.pastaplayer.extras.SnowfallOverlay
+import com.rigatoni534.pastaplayer.extras.snowSeason
 import com.rigatoni534.pastaplayer.home.BouncingShapes
 import com.rigatoni534.pastaplayer.home.ExpressiveConfig
 import com.rigatoni534.pastaplayer.lyrics.FullLyrics
@@ -109,6 +119,7 @@ import com.rigatoni534.pastaplayer.player.prepareCoverColors
 import com.rigatoni534.pastaplayer.player.rememberCoverSeed
 import com.rigatoni534.pastaplayer.player.title
 import com.rigatoni534.pastaplayer.settings.AppSettings
+import com.rigatoni534.pastaplayer.settings.SettingsChange
 import com.rigatoni534.pastaplayer.settings.ThemeMode
 import com.rigatoni534.pastaplayer.settings.rememberEntrance
 import com.rigatoni534.pastaplayer.settings.springIn
@@ -149,7 +160,7 @@ import kotlinx.coroutines.launch
  * itself or, while it isn't playing anything, on the device that is.
  */
 @Composable
-fun TvScreen(settings: AppSettings, onAllow: () -> Unit = {}, itemOf: (Peer, QueuedSong) -> MediaItem? = RemoteSongs::item) {
+fun TvScreen(settings: AppSettings, change: SettingsChange = {}, onAllow: () -> Unit = {}, itemOf: (Peer, QueuedSong) -> MediaItem? = RemoteSongs::item) {
     val item = PlayerController.current
     val seed = rememberCoverSeed(item?.cover)
     PastaPlayerTheme(settings.copy(themeMode = ThemeMode.Dark), seed) {
@@ -162,6 +173,9 @@ fun TvScreen(settings: AppSettings, onAllow: () -> Unit = {}, itemOf: (Peer, Que
                 // The statistics page, and whether it was just left.
                 var reading by remember { mutableStateOf(false) }
                 var wasReading by remember { mutableStateOf(false) }
+                // The settings, likewise.
+                var setting by remember { mutableStateOf(false) }
+                var wasSetting by remember { mutableStateOf(false) }
                 val known = remember { peers.mapTo(HashSet()) { it.id } }
                 // Paired: straight on to what's playing.
                 LaunchedEffect(peers) { if (peers.any { known.add(it.id) }) pairing = false }
@@ -197,16 +211,18 @@ fun TvScreen(settings: AppSettings, onAllow: () -> Unit = {}, itemOf: (Peer, Que
                     )
                 }
                 if (item != null) GetNextReady(item, shown, prefs, itemOf)
-                val onShow = item != null && !resting && !away && !pairing && !reading && peers.isNotEmpty()
+                val onShow = item != null && !resting && !away && !pairing && !reading && !setting && peers.isNotEmpty()
                 LaunchedEffect(onShow) { if (!onShow) LyricsMode.full = false }
                 val allowed = Nearby.allowed(LocalContext.current)
-                val floating = allowed && (peers.isEmpty() || pairing || reading || item == null || resting || away)
+                val floating = allowed && (peers.isEmpty() || pairing || reading || setting || item == null || resting || away)
+                // Frosted glass can be turned off, and then there's nothing to record for it.
+                val glass = shapes.takeIf { settings.tvFrost }
                 // Home left alone for a while: the shapes, and nothing else. Any button brings it back.
-                val idle = allowed && peers.isNotEmpty() && !pairing && !reading && (item == null || resting || away)
+                val idle = allowed && peers.isNotEmpty() && !pairing && !reading && !setting && (item == null || resting || away)
                 Screensaver.Watch(idle)
                 val visible by animateFloatAsState(if (Screensaver.on) 0f else 1f, tween(900), label = "screensaver")
                 // Solid all over, or what's under frosted glass would show through it as sharp as it is.
-                Box(if (floating) Modifier.fillMaxSize().layerBackdrop(shapes).background(Floor) else Modifier.fillMaxSize()) {
+                Box(if (floating && glass != null) Modifier.fillMaxSize().layerBackdrop(shapes).background(Floor) else Modifier.fillMaxSize()) {
                     // Nothing under the full screen lyrics needs drawing.
                     if (item != null && !resting && !away && !LyricsMode.covering) {
                         PlayerBackground(item.cover, PlayerController.isPlaying)
@@ -221,7 +237,11 @@ fun TvScreen(settings: AppSettings, onAllow: () -> Unit = {}, itemOf: (Peer, Que
                     }
                     peers.isEmpty() || pairing -> {
                         BackHandler(enabled = peers.isNotEmpty()) { pairing = false }
-                        PairPage(peers, shapes) { pairing = false }
+                        PairPage(peers, glass) { pairing = false }
+                    }
+                    setting -> TvSettings(settings, change, glass) {
+                        setting = false
+                        wasSetting = true
                     }
                     reading -> TvStats {
                         reading = false
@@ -229,15 +249,26 @@ fun TvScreen(settings: AppSettings, onAllow: () -> Unit = {}, itemOf: (Peer, Que
                     }
                     item != null && !resting && !away -> {
                         BackHandler { away = true }
-                        if (!LyricsMode.covering) TvPlayer(item, shown, peers, prefs, onHome = { away = true }) { pairing = true }
+                        if (!LyricsMode.covering) TvPlayer(item, shown, peers, prefs, settings, onHome = { away = true }, onSettings = { setting = true }) { pairing = true }
                     }
                     else -> {
                         // The remote's back on the statistics after those, and on the button any other time.
-                        DisposableEffect(Unit) { onDispose { wasReading = false } }
-                        Ready(peers, item, shapes, wasReading, onPlayer = { away = false }, onStats = { reading = true }) { pairing = true }
+                        DisposableEffect(Unit) {
+                            onDispose {
+                                wasReading = false
+                                wasSetting = false
+                            }
+                        }
+                        Ready(peers, item, glass, wasReading, wasSetting, onPlayer = { away = false }, onStats = { reading = true }, onSettings = { setting = true }) { pairing = true }
                     }
                 } }
                 BackHandler(enabled = Screensaver.on) { Screensaver.wake() }
+                // Snow, in season, if it's on. A TV can't be tilted or shaken clear, so it only piles up a little,
+                // and there's less of it than on a phone, for the TV's sake.
+                if (settings.snowfall && snowSeason()) SnowfallOverlay(
+                    pileUp = settings.snowPile, speed = settings.snowSpeed, rate = settings.snowRate.coerceAtMost(2f),
+                    saveKey = "tv", scale = 0.6f, covered = LyricsMode.covering, deepest = 22f,
+                )
                 FullLyrics(playerOpen = onShow, prefs) {}
                 UpdatePopup()
             }
@@ -247,7 +278,10 @@ fun TvScreen(settings: AppSettings, onAllow: () -> Unit = {}, itemOf: (Peer, Que
 
 /** Nothing's on: Home's shapes drifting about, and what you've listened to, on all your devices together. */
 @Composable
-private fun Ready(peers: List<Peer>, left: MediaItem?, shapes: Backdrop, statsFirst: Boolean, onPlayer: () -> Unit, onStats: () -> Unit, onDevices: () -> Unit) {
+private fun Ready(
+    peers: List<Peer>, left: MediaItem?, shapes: Backdrop?, statsFirst: Boolean, settingsFirst: Boolean,
+    onPlayer: () -> Unit, onStats: () -> Unit, onSettings: () -> Unit, onDevices: () -> Unit,
+) {
     Row(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 32.dp), verticalAlignment = Alignment.CenterVertically) {
         val entrance = rememberEntrance()
         Column(Modifier.weight(1f).padding(end = 40.dp).springIn(entrance, 0)) {
@@ -255,11 +289,12 @@ private fun Ready(peers: List<Peer>, left: MediaItem?, shapes: Backdrop, statsFi
             val playing = PlayerController.isPlaying
             Text(if (left != null) "${left.title} is ${if (playing) "playing" else "paused"}." else waitingFor(peers), Modifier.padding(top = 14.dp, bottom = 28.dp), style = MaterialTheme.typography.titleMedium, color = Soft)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (left != null) TvButton(if (playing) R.drawable.ms_music_note_fill else R.drawable.ms_play_arrow_fill, if (playing) "Now playing" else "Carry on", first = !statsFirst) {
+                if (left != null) TvButton(if (playing) R.drawable.ms_music_note_fill else R.drawable.ms_play_arrow_fill, if (playing) "Now playing" else "Carry on", first = !statsFirst && !settingsFirst) {
                     if (!playing) PlayerController.toggle()
                     onPlayer()
                 }
-                TvButton(R.drawable.ms_devices, "Devices", first = left == null && !statsFirst, onClick = onDevices)
+                TvButton(R.drawable.ms_devices, "Devices", first = left == null && !statsFirst && !settingsFirst, onClick = onDevices)
+                TvButton(R.drawable.ms_settings, "Settings", first = settingsFirst, onClick = onSettings)
             }
         }
         ReadyStats(shapes, statsFirst, onStats, Modifier.width(400.dp))
@@ -272,7 +307,7 @@ internal val Soft = Color.White.copy(alpha = 0.75f)
 private class Listened(val all: ListeningSummary, val week: RangeStats, val top: List<SongStat>)
 
 @Composable
-private fun ReadyStats(shapes: Backdrop, first: Boolean, onOpen: () -> Unit, modifier: Modifier) {
+private fun ReadyStats(shapes: Backdrop?, first: Boolean, onOpen: () -> Unit, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     val version = ListeningStats.version
@@ -294,7 +329,7 @@ private fun ReadyStats(shapes: Backdrop, first: Boolean, onOpen: () -> Unit, mod
     if (first) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Box(modifier.springIn(entrance, 1).scale(grow).focusRequester(focus).picked(focused, parts).clickable(source, null, onClickLabel = "Open the statistics", onClick = onOpen)) {
         // Only once it's known how tall they are: glass sticks to the outline it starts with.
-        if (heights[0] > 0) key(parts) { Spacer(Modifier.matchParentSize().frosted(shapes, parts, c.surfaceContainer, plain = 0.92f)) }
+        if (heights[0] > 0) key(parts, shapes) { Spacer(Modifier.matchParentSize().frosted(shapes, parts, c.surfaceContainer, plain = if (shapes != null) 0.92f else 1f)) }
         Column(verticalArrangement = Arrangement.spacedBy(PartGap)) {
             Part(Modifier.onSizeChanged { heights[0] = it.height }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -425,24 +460,37 @@ private fun showElsewhere(peers: List<Peer>, itemOf: (Peer, QueuedSong) -> Media
 }
 
 @Composable
-private fun TvPlayer(item: MediaItem, there: Peer?, peers: List<Peer>, prefs: LyricsPrefs, onHome: () -> Unit, onDevices: () -> Unit) {
+private fun TvPlayer(
+    item: MediaItem, there: Peer?, peers: List<Peer>, prefs: LyricsPrefs, settings: AppSettings,
+    onHome: () -> Unit, onSettings: () -> Unit, onDevices: () -> Unit,
+) {
     val loader = rememberLyrics(item, prefs)
     val words = (loader.state as? LyricsState.Found)?.lyrics?.synced == true
     // TVs may cut off the edges.
     // The lyrics have their own room at the sides, which makes up what's taken off here.
     Row(Modifier.fillMaxSize().padding(start = 56.dp, end = if (words) 24.dp else 56.dp, top = 32.dp, bottom = 32.dp), horizontalArrangement = Arrangement.Center) {
-        Column(Modifier.width(400.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                val motion = MaterialTheme.motionScheme
-                AnimatedContent(item, contentKey = { it.cover ?: it.mediaId }, transitionSpec = { expressiveSwap(motion) }, label = "cover") {
-                    AlbumArt(it.cover, Modifier.size(188.dp), RoundedCornerShape(38.dp), iconSize = 72.dp)
-                }
-                Where(there, peers, onHome, onDevices)
+        Column(Modifier.width(400.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            val motion = MaterialTheme.motionScheme
+            @Composable
+            fun Cover(size: Dp) = AnimatedContent(item, contentKey = { it.cover ?: it.mediaId }, transitionSpec = { expressiveSwap(motion) }, label = "cover") {
+                AlbumArt(it.cover, Modifier.size(size), RoundedCornerShape(38.dp), iconSize = size * 0.38f)
+            }
+            // With the buttons on it, the cover has the room the column beside it had.
+            if (settings.tvCoverButtons) Box(Modifier.size(236.dp)) {
+                Cover(236.dp)
+                OnCover(there, peers, onHome, onDevices, onSettings)
+            } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Cover(188.dp)
+                Where(there, peers, onHome, onDevices, onSettings)
             }
             Spacer(Modifier.height(14.dp))
             // The same card the phone's player has.
+            val card = RoundedCornerShape(38.dp)
+            val tone = MaterialTheme.colorScheme.surfaceContainer
             Column(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = FrostTint), RoundedCornerShape(38.dp)).frostFinish(RoundedCornerShape(38.dp)).padding(16.dp),
+                Modifier.fillMaxWidth()
+                    .then(if (settings.tvFrost) Modifier.background(tone.copy(alpha = FrostTint), card).frostFinish(card) else Modifier.background(tone, card))
+                    .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val way = PlayerController.direction
@@ -528,10 +576,16 @@ private fun Progress(below: FocusRequester) {
     }
 }
 
-/** Where it's playing, with a way to move it. */
+/** Where the music is, and the one way it can go from there. */
+private class Moving(
+    /** What's wrong, if something is. */
+    val wrong: String?,
+    /** Its icon and what it's called, and doing it: nothing if there's nowhere to take it. */
+    val move: Triple<Int, String, () -> Unit>?,
+)
+
 @Composable
-private fun Where(there: Peer?, peers: List<Peer>, onHome: () -> Unit, onDevices: () -> Unit) {
-    val c = MaterialTheme.colorScheme
+private fun rememberMoving(there: Peer?, peers: List<Peer>): Moving {
     val scope = rememberCoroutineScope()
     var problem by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(problem) {
@@ -539,26 +593,86 @@ private fun Where(there: Peer?, peers: List<Peer>, onHome: () -> Unit, onDevices
         problem = null
     }
     val lost = if (there == null && !PlayerController.isPlaying) peers.firstNotNullOfOrNull { Sync.around[it.id]?.problem } else null
+    // One button, whichever way the music can go: the remote's still on it after it's moved.
+    val other = there ?: peers.firstOrNull { Sync.around[it.id]?.here == true && it.kind != "tv" }
+    return Moving(
+        problem ?: lost,
+        other?.let {
+            val name = if (there != null) "Play here" else if (other.kind == "pc") "Play on PC" else "Play on phone"
+            Triple(if (there != null) R.drawable.ms_tv else kindIcon(other.kind), name) {
+                scope.launch { problem = if (there != null) Sync.carryOnHere(there) else Sync.carryOnThere(other) }
+                Unit
+            }
+        },
+    )
+}
+
+/** Where it's playing, with a way to move it: beside the cover. */
+@Composable
+private fun Where(there: Peer?, peers: List<Peer>, onHome: () -> Unit, onDevices: () -> Unit, onSettings: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val moving = rememberMoving(there, peers)
     Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.size(44.dp).background(c.primaryContainer, MaterialShapes.Cookie9Sided.toShape()), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp).background(c.primaryContainer, MaterialShapes.Cookie9Sided.toShape()), contentAlignment = Alignment.Center) {
             Icon(painterResource(if (there != null) kindIcon(there.kind) else R.drawable.ms_tv), null, Modifier.size(20.dp), tint = c.onPrimaryContainer)
         }
-        val wrong = problem ?: lost
-        Text(if (wrong != null) "Something's wrong" else "Playing on", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+        val wrong = moving.wrong
+        Text(if (wrong != null) "Something's wrong" else "Playing on", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
         Text(wrong ?: there?.name ?: "This TV", style = if (wrong != null) MaterialTheme.typography.bodySmall else MaterialTheme.typography.titleMediumEmphasized, maxLines = if (wrong != null) 2 else 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(10.dp))
-        // One button, whichever way the music can go: the remote's still on it after it's moved.
-        val other = there ?: peers.firstOrNull { Sync.around[it.id]?.here == true && it.kind != "tv" }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (other != null) {
-                val name = if (there != null) "Play here" else if (other.kind == "pc") "Play on PC" else "Play on phone"
-                TvButton(if (there != null) R.drawable.ms_tv else kindIcon(other.kind), name, Modifier.fillMaxWidth(), height = 36.dp) {
-                    scope.launch { problem = if (there != null) Sync.carryOnHere(there) else Sync.carryOnThere(other) }
-                }
-            }
-            TvButton(R.drawable.ms_devices, "Devices", Modifier.fillMaxWidth(), height = 36.dp, onClick = onDevices)
-            TvButton(R.drawable.ms_home, "Home", Modifier.fillMaxWidth(), height = 36.dp, onClick = onHome)
+        Spacer(Modifier.height(6.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            moving.move?.let { (icon, name, go) -> TvButton(icon, name, Modifier.fillMaxWidth(), height = 32.dp, onClick = go) }
+            TvButton(R.drawable.ms_devices, "Devices", Modifier.fillMaxWidth(), height = 32.dp, onClick = onDevices)
+            TvButton(R.drawable.ms_home, "Home", Modifier.fillMaxWidth(), height = 32.dp, onClick = onHome)
+            TvButton(R.drawable.ms_settings, "Settings", Modifier.fillMaxWidth(), height = 32.dp, onClick = onSettings)
         }
+    }
+}
+
+/** The same, on the cover: round buttons down one side of it, and where it's playing in a corner. */
+@Composable
+private fun BoxScope.OnCover(there: Peer?, peers: List<Peer>, onHome: () -> Unit, onDevices: () -> Unit, onSettings: () -> Unit) {
+    val moving = rememberMoving(there, peers)
+    Column(Modifier.align(Alignment.TopEnd).padding(10.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        moving.move?.let { (icon, name, go) -> CoverButton(icon, name, go) }
+        CoverButton(R.drawable.ms_devices, "Devices", onDevices)
+        CoverButton(R.drawable.ms_home, "Home", onHome)
+        CoverButton(R.drawable.ms_settings, "Settings", onSettings)
+    }
+    Row(
+        Modifier.align(Alignment.BottomStart).padding(10.dp).widthIn(max = 216.dp).background(OnArt, RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(if (there != null) kindIcon(there.kind) else R.drawable.ms_tv), "Playing on", Modifier.padding(end = 8.dp).size(16.dp))
+        Text(moving.wrong ?: there?.name ?: "This TV", style = MaterialTheme.typography.labelLarge, maxLines = if (moving.wrong != null) 3 else 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Dark enough to read on, whatever the cover's like. */
+private val OnArt = Color.Black.copy(alpha = 0.62f)
+
+/** A small round button that opens out to say what it does while the remote's on it. */
+@Composable
+private fun CoverButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val fill by animateColorAsState(if (focused) c.primary else OnArt, label = "fill")
+    val ink by animateColorAsState(if (focused) c.onPrimary else Color.White, label = "ink")
+    val shape = CircleShape
+    Row(
+        Modifier.pressSquish(source).height(36.dp).background(fill, shape).picked(focused, shape).clip(shape)
+            .clickable(source, null, onClick = onClick).padding(horizontal = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val motion = MaterialTheme.motionScheme
+        // Before the icon, so it opens away from the edge and the icon stays where it is.
+        AnimatedVisibility(
+            focused,
+            enter = expandHorizontally(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
+            exit = shrinkHorizontally(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+        ) { Text(label, Modifier.padding(start = 5.dp, end = 8.dp), color = ink, style = MaterialTheme.typography.labelLargeEmphasized, maxLines = 1) }
+        Icon(painterResource(icon), label, Modifier.size(18.dp), tint = ink)
     }
 }
 
@@ -672,7 +786,7 @@ private fun StepText(text: String) = Text(text, style = MaterialTheme.typography
 
 /** The code to type in on the phone or the PC, a new one whenever it's used up. */
 @Composable
-private fun PairPage(peers: List<Peer>, shapes: Backdrop, onBack: () -> Unit) {
+private fun PairPage(peers: List<Peer>, shapes: Backdrop?, onBack: () -> Unit) {
     val code by Sync.node.code.collectAsState()
     val name by Sync.node.name.collectAsState()
     val running = Sync.running
@@ -693,7 +807,7 @@ private fun PairPage(peers: List<Peer>, shapes: Backdrop, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 27.dp), contentAlignment = Alignment.Center) {
         // Both cards frosted as one, as on the statistics page.
         Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Min).frosted(shapes, StepsAndCode, c.surfaceContainer, plain = 0.92f),
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min).frosted(shapes, StepsAndCode, c.surfaceContainer, plain = if (shapes != null) 0.92f else 1f),
             horizontalArrangement = Arrangement.spacedBy(CardGap),
         ) {
             Column(Modifier.weight(1f).padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

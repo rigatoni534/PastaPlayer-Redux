@@ -173,6 +173,10 @@ data class AppSettings(
     val snowSpeed: Float = 1f,
     /** How much snow falls (multiplier). */
     val snowRate: Float = 1f,
+    /** TV: Play here, Devices, Home and Settings are small round buttons on the album's cover, rather than beside it. */
+    val tvCoverButtons: Boolean = true,
+    /** TV: cards are frosted glass, rather than solid. */
+    val tvFrost: Boolean = true,
 )
 
 val SeedColors = listOf(
@@ -250,6 +254,8 @@ class SettingsStore(private val data: DataStore<Preferences>) {
     private val SNOW_STICK = booleanPreferencesKey("snow_stick")
     private val SNOW_SPEED = floatPreferencesKey("snow_speed")
     private val SNOW_RATE = floatPreferencesKey("snow_rate")
+    private val TV_COVER_BUTTONS = booleanPreferencesKey("tv_cover_buttons")
+    private val TV_FROST = booleanPreferencesKey("tv_frost")
 
     private fun read(p: Preferences): AppSettings {
         val d = AppSettings()
@@ -303,6 +309,8 @@ class SettingsStore(private val data: DataStore<Preferences>) {
             snowStick = p[SNOW_STICK] ?: d.snowStick,
             snowSpeed = p[SNOW_SPEED] ?: d.snowSpeed,
             snowRate = p[SNOW_RATE] ?: d.snowRate,
+            tvCoverButtons = p[TV_COVER_BUTTONS] ?: d.tvCoverButtons,
+            tvFrost = p[TV_FROST] ?: d.tvFrost,
         )
     }
 
@@ -362,8 +370,8 @@ class SettingsStore(private val data: DataStore<Preferences>) {
 
     private val Defaults = mutablePreferencesOf().also { write(it, AppSettings()) }
 
-    /** What belongs to one device: a folder on it, and what makes its own speakers or headphones sound right. */
-    private val Here = setOf<Preferences.Key<*>>(LYRICS_FOLDER, EQUALIZER, EQ_GAINS, EQ_OWN)
+    /** What belongs to one device: a folder on it, what makes its own speakers or headphones sound right, and how the TV looks. */
+    private val Here = setOf<Preferences.Key<*>>(LYRICS_FOLDER, EQUALIZER, EQ_GAINS, EQ_OWN, TV_COVER_BUTTONS, TV_FROST)
 
     private val Synced: List<Preferences.Key<*>> = Defaults.asMap().keys.filter { it !in Here } + FONT
 
@@ -417,6 +425,8 @@ class SettingsStore(private val data: DataStore<Preferences>) {
         p[SNOW_STICK] = new.snowStick
         p[SNOW_SPEED] = new.snowSpeed
         p[SNOW_RATE] = new.snowRate
+        p[TV_COVER_BUTTONS] = new.tvCoverButtons
+        p[TV_FROST] = new.tvFrost
     }
 }
 

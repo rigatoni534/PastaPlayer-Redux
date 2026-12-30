@@ -1,6 +1,7 @@
 package com.rigatoni534.pastaplayer.lyrics
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -69,6 +70,41 @@ class PosterTest {
             assertTrue(turns.from(i) <= synced.timing.startOf(i))
             if (i > 0) assertTrue(turns.from(i) > turns.from(i - 1))
             assertEquals(i, turns.at(turns.from(i)))
+        }
+    }
+
+    @Test
+    fun linesInARowNeverLookAlike() {
+        for (move in Move.entries) for (seed in listOf(-7, 0, 3, Int.MIN_VALUE, Int.MAX_VALUE)) {
+            val styles = (0 until 24).map { styleOf(move, it, words = 4, seconds = 3f, seed = seed) }
+            styles.zipWithNext().forEach { (a, b) -> assertNotEquals("$move $seed", a, b) }
+            assertTrue(styles.distinct().size >= 3)
+        }
+    }
+
+    @Test
+    fun oneWordAtATimeNeedsAShortLineSungSlowlyEnough() {
+        fun styles(words: Int, seconds: Float) = (0 until 12).map { styleOf(Move.Slam, it, words, seconds, seed = 0) }.toSet()
+        assertTrue(Style.Punch in styles(3, 1.5f))
+        assertTrue(Style.Punch !in styles(12, 6f))
+        assertTrue(Style.Punch !in styles(1, 1f))
+        assertTrue(Style.Punch !in styles(5, 0.6f))
+    }
+
+    @Test
+    fun sceneryChangesWithTheSong() {
+        val breaks = BooleanArray(20) { it == 0 || it == 11 }
+        val chorus = BooleanArray(20) { it in 6..9 || it in 15..18 }
+        val sections = sectionsOf(breaks, chorus)
+        // A chorus and a break each start a section of their own, and no section runs long.
+        assertNotEquals(sections[5], sections[6])
+        assertNotEquals(sections[9], sections[10])
+        assertEquals(sections[6], sections[9])
+        sections.toList().groupBy { it }.values.forEach { assertTrue(it.size <= 4) }
+        for (seed in listOf(-3, 0, 1, 12345)) {
+            val scenery = sceneryOf(sections, chorus, seed)
+            assertEquals(sections.last() + 1, scenery.size)
+            scenery.zipWithNext().forEach { (a, b) -> assertNotEquals(a, b) }
         }
     }
 }

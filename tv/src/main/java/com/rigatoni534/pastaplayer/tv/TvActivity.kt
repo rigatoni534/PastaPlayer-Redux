@@ -48,7 +48,7 @@ class TvActivity : MainActivity() {
             if (playing) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
-        TvScreen(settings, onAllow = { ask.launch(Nearby.permission) })
+        TvScreen(settings, change, onAllow = { ask.launch(Nearby.permission) })
     }
 
     /** The remote's own music buttons, if it has them, work on whatever's shown: here or on another device. */

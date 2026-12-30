@@ -106,6 +106,8 @@ private class Snow(private val dp: Float) {
     var pile = FloatArray(0)
     /** As high as the screen: snow builds up for as long as it falls. */
     private var maxPile = 46f * dp
+    /** The deepest the pile may get, in dp; 0 for as high as the screen. */
+    var deepest = 0f
 
     // ---- Snow that builds up anywhere (Keep it between visits) ----
     /** The ground is a grid of snow that can fill the whole screen and slides with gravity. */
@@ -147,7 +149,7 @@ private class Snow(private val dp: Float) {
         val first = w == 0f
         w = width
         h = height
-        maxPile = max(46f * dp, h)
+        maxPile = if (deepest > 0f) deepest * dp else max(46f * dp, h)
         if (gridMode) setUpGrid()
         val cols = ceil(w / colW).toInt() + 1
         if (pile.size != cols) {
@@ -581,6 +583,8 @@ fun SnowfallOverlay(
     scale: Float = 1f,
     /** Something covers all of it, so it can hold still. */
     covered: Boolean = false,
+    /** The deepest the pile may get, in dp: for a screen that can't be tilted or shaken clear. 0 for no limit. */
+    deepest: Float = 0f,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -600,6 +604,7 @@ fun SnowfallOverlay(
     snow.speed = speed
     snow.active = (150 * snowAmount(rate) * scale).toInt().coerceIn(10, snow.n)
     snow.stick = stick
+    snow.deepest = deepest
     val keepNow by rememberUpdatedState(keep)
     // Clear snow from Extras sweeps this pile away too.
     val clearsAtStart = remember { SnowBus.clears }

@@ -51,6 +51,83 @@ internal fun feelOf(text: String, words: Int, seconds: Float, energy: Float, dri
     return Feel(move, heat, echo = repeats || (words in 1..3 && move == Move.Slam) || (chorus && words <= 6))
 }
 
+/** How a line's words come on, on top of how the line moves. */
+internal enum class Style {
+    /** Set like a poster, coming up into place. */
+    Poster,
+
+    /** A wave runs along them. */
+    Wave,
+
+    /** Each drops in from above and bounces. */
+    Drop,
+
+    /** They shoot in from the left and the right in turn. */
+    Sides,
+
+    /** Each spins up out of nothing. */
+    Spin,
+
+    /** Each flips up from lying flat. */
+    Flip,
+
+    /** Rows step down across the screen. */
+    Stairs,
+
+    /** One word at a time, as big as the screen. */
+    Punch,
+}
+
+/**
+ * The style for line [index] of a song. Lines in a row that move the same way never look alike, and
+ * [seed] gives every song an order of its own.
+ */
+internal fun styleOf(move: Move, index: Int, words: Int, seconds: Float, seed: Int): Style {
+    val choices = when (move) {
+        Move.Drift -> listOf(Style.Poster, Style.Wave, Style.Stairs)
+        Move.Flow -> listOf(Style.Poster, Style.Sides, Style.Wave, Style.Flip, Style.Stairs, Style.Drop)
+        Move.Slam -> listOf(Style.Drop, Style.Punch, Style.Spin, Style.Poster, Style.Sides, Style.Flip)
+    }
+    val at = (Math.floorMod(seed, choices.size) + index) % choices.size
+    val style = choices[at]
+    // One at a time takes a short line, with time to see each word.
+    return if (style == Style.Punch && (words !in 2..6 || seconds / words < 0.25f)) Style.Spin else style
+}
+
+/** What's going on behind the words. */
+internal enum class Scenery { Rays, Rings, Shapes, Bars, Bubbles, Warp }
+
+/** Which part of the song each line is in: a new one at every break, where a chorus starts or ends, and every few lines. */
+internal fun sectionsOf(breaks: BooleanArray, chorus: BooleanArray): IntArray {
+    var section = 0
+    var long = 0
+    return IntArray(breaks.size) { i ->
+        if (i > 0 && (breaks[i] || breaks[i - 1] || chorus[i] != chorus[i - 1] || long >= 4)) {
+            section++
+            long = 0
+        }
+        long++
+        section
+    }
+}
+
+/** The scenery of each section, never the same twice running. A chorus gets the big ones. */
+internal fun sceneryOf(sections: IntArray, chorus: BooleanArray, seed: Int): List<Scenery> {
+    val big = listOf(Scenery.Rays, Scenery.Warp, Scenery.Rings)
+    val calm = listOf(Scenery.Shapes, Scenery.Bubbles, Scenery.Bars, Scenery.Rings)
+    val out = ArrayList<Scenery>()
+    var choruses = 0
+    var verses = 0
+    for (i in sections.indices) {
+        if (sections[i] < out.size) continue
+        val of = if (chorus[i]) big else calm
+        var at = Math.floorMod(seed, of.size) + if (chorus[i]) choruses++ else verses++
+        if (of[at % of.size] == out.lastOrNull()) at++
+        out.add(of[at % of.size])
+    }
+    return out
+}
+
 /** Some of a line's words side by side: the first and last of them, how much they're scaled, and where they start. */
 internal class PosterRow(val from: Int, val to: Int, val scale: Float, val x: Float, val y: Float, val width: Float)
 
@@ -133,6 +210,9 @@ internal class Pose {
     var scale = 1f
     var turn = 0f
 
+    /** How tall it is next to how wide: under 1 is squashed. */
+    var tall = 1f
+
     /** How far it's stepped back after being sung. */
     var dim = 0f
 
@@ -153,6 +233,7 @@ internal class Pose {
      */
     fun word(move: Move, now: Long, start: Long, end: Long, progress: Float, shown: Long, order: Int, lean: Float, loud: Float, room: Float) {
         x = 0f
+        tall = 1f
         val age = (now - start) / 1000f
         // Before it's sung it waits, faintly, so you can read ahead.
         val here = ease((shown - order * 22L) / 380f)
@@ -192,6 +273,72 @@ internal class Pose {
         scale += 0.045f * loud * sung * (1f - after) * ease(progress * 4f)
         dim = ease(after)
         glow = sung * (0.12f + (0.33f + 0.55f * loud) * (1f - ease(after)) * ease(age * 7f))
+    }
+
+    /**
+     * What a [style] does to a word, on top of [word]. It's sung from [start], [order] is its place in
+     * the line, and [next] is when the word after it is sung (never, if it's the last).
+     */
+    fun dress(style: Style, now: Long, start: Long, order: Int, lean: Float, loud: Float, next: Long) {
+        val age = (now - start) / 1000f
+        val on = age > 0f
+        // There on a spring: past its place and back.
+        val k = if (on) 1f - exp(-10f * age) * cos(12f * age) else 0f
+        val seen = ease(age * 12f)
+        when (style) {
+            Style.Poster -> Unit
+            Style.Wave -> {
+                val at = now / 190f - order * 0.95f
+                val much = if (on) 1f else 0.4f
+                y += sin(at) * (0.045f + 0.08f * loud) * much
+                turn += cos(at) * (1.5f + 3f * loud) * much
+            }
+            Style.Drop -> {
+                y = if (on) -abs(exp(-6f * age) * cos(10f * age)) * 1.1f else -1.1f
+                // Squashed for a moment each time it lands.
+                tall = if (on) 1f - 0.28f * exp(-7f * age) * abs(sin(10f * age)) else 1f
+                turn = if (on) lean * 12f * exp(-7f * age) else 0f
+                alpha *= seen
+                soft = 0f
+            }
+            Style.Sides -> {
+                val from = if (order % 2 == 0) -3.2f else 3.2f
+                x = from * (1f - k)
+                y = 0f
+                turn = from * 2f * (1f - k)
+                alpha *= seen
+                soft = 0f
+            }
+            Style.Spin -> {
+                turn = (if (lean < 0) -130f else 130f) * (1f - k)
+                scale *= 0.15f + 0.85f * k
+                y = 0f
+                alpha *= seen
+                soft = 0f
+            }
+            Style.Flip -> {
+                // Lying flat and faint until it's sung.
+                tall = if (on) k.coerceAtLeast(0.5f) else 0.5f
+                y = if (on) -0.25f * sin(min(1f, age * 3.2f) * 3.1416f) else 0f
+                soft = 0f
+            }
+            Style.Stairs -> {
+                // A hop as each one's reached. Waiting ones stay put, clear of the row above.
+                val hop = if (on) exp(-7f * age) * sin(11f * age) else 0f
+                y = -0.34f * hop
+                turn = -9f * hop
+            }
+            Style.Punch -> {
+                val gone = ease((now - next) / 150f)
+                val over = if (on) exp(-11f * age) * cos(15f * age) else 0f
+                x = 0f
+                y = 0f
+                scale = (1f + 0.45f * over + 0.04f * loud) * (1f + 0.7f * gone)
+                turn = lean * (2.5f + 9f * over)
+                alpha = seen * (1f - gone)
+                soft = 0f
+            }
+        }
     }
 
     /** Letter [i] of [n] of a word that's being held: a wave goes through them, and they drift apart. */
