@@ -62,6 +62,7 @@ import coil3.compose.AsyncImage
 import com.rigatoni534.pastaplayer.R
 import com.rigatoni534.pastaplayer.playback.PlayerController
 import com.rigatoni534.pastaplayer.playlists.AddToPlaylist
+import com.rigatoni534.pastaplayer.playlists.Favorites
 import com.rigatoni534.pastaplayer.ui.glass.Button
 import com.rigatoni534.pastaplayer.ui.glass.DropdownMenu
 import com.rigatoni534.pastaplayer.ui.glass.IconButton
@@ -241,6 +242,7 @@ fun ListRow(
 private fun SongMenu(song: Song, onRemove: (() -> Unit)?) {
     var open by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     Box {
         IconButton(onClick = { open = true }) {
             Icon(painterResource(R.drawable.ms_more_vert), contentDescription = "More for ${song.title}")
@@ -267,6 +269,15 @@ private fun SongMenu(song: Song, onRemove: (() -> Unit)?) {
                 leadingIcon = { Icon(painterResource(R.drawable.ms_playlist_add), null) },
                 onClick = {
                     adding = true
+                    open = false
+                },
+            )
+            val favorite = open && song.key in Favorites
+            DropdownMenuItem(
+                text = { Text(if (favorite) "Remove from favorites" else "Add to favorites") },
+                leadingIcon = { Icon(painterResource(if (favorite) R.drawable.ms_favorite_fill else R.drawable.ms_favorite), null) },
+                onClick = {
+                    Favorites.set(context, song.key, !favorite)
                     open = false
                 },
             )

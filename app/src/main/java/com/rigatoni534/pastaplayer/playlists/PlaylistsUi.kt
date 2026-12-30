@@ -214,6 +214,8 @@ fun AddToPlaylist(song: Song, onDismiss: () -> Unit) {
 internal fun PlaylistPage(playlist: Playlist, library: LibraryState.Ready, onBack: () -> Unit) {
     val context = LocalContext.current
     val list = rememberLazyListState()
+    // Favorites are a list like any other, but in the order they were picked, and not for renaming or deleting.
+    val favorites = playlist.id == Favorites.Id
     // As it's being dragged around; the playlist itself changes when the song's let go.
     val order = remember(playlist.id, playlist.songs) { playlist.songs.toMutableStateList() }
     val found = remember(playlist.songs, library) { playlist.songs.associateWith(library::song) }
@@ -226,7 +228,7 @@ internal fun PlaylistPage(playlist: Playlist, library: LibraryState.Ready, onBac
         playlist.name,
         countText(playlist.songs.size, "song") + if (songs.isEmpty()) "" else " · " + formatDuration(playlist.songs.sumOf { it.durationMs }),
         navigationIcon = { BackButton(onBack) },
-        actions = { PlaylistMenu(playlist, onDeleted = onBack) },
+        actions = { if (!favorites) PlaylistMenu(playlist, onDeleted = onBack) },
         listState = list,
         about = if (playlist.songs.isEmpty()) null else {
             {
@@ -238,7 +240,9 @@ internal fun PlaylistPage(playlist: Playlist, library: LibraryState.Ready, onBac
                         .then(if (glassActive()) Modifier.padding(16.dp) else Modifier),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    PlaylistArt(songs, Modifier.fillMaxWidth(if (LocalWide.current) 1f else 0.6f).aspectRatio(1f), RoundedCornerShape(28.dp), iconSize = 64.dp)
+                    val art = Modifier.fillMaxWidth(if (LocalWide.current) 1f else 0.6f).aspectRatio(1f)
+                    if (favorites) FavoritesArt(art, RoundedCornerShape(28.dp), iconSize = 96.dp)
+                    else PlaylistArt(songs, art, RoundedCornerShape(28.dp), iconSize = 64.dp)
                     if (songs.isNotEmpty()) PlayButtons(
                         onPlay = { PlayerController.play(songs) },
                         onShuffle = { PlayerController.play(songs, shuffled = true) },
@@ -253,12 +257,12 @@ internal fun PlaylistPage(playlist: Playlist, library: LibraryState.Ready, onBac
                 icon = R.drawable.ms_playlist_add,
                 shape = MaterialShapes.Cookie6Sided,
                 title = "Nothing in it yet",
-                body = "Find a song in your library, open its menu and pick Add to playlist.",
+                body = "Find a song in your library, open its menu and pick ${if (favorites) "Add to favorites" else "Add to playlist"}.",
             )
         }
         itemsIndexed(order, key = { _, k -> k.id }) { i, key ->
             val modifier = if (reorder.dragging == key.id) Modifier.reordered(reorder) else expressiveItem()
-            val remove = { Playlists.remove(context, playlist.id, key); Unit }
+            val remove: () -> Unit = { if (favorites) Favorites.set(context, key, false) else Playlists.remove(context, playlist.id, key) }
             val song = found[key]
             if (song == null) MissingSong(key, remove, reorder, i, order.size, modifier)
             else SongRow(
@@ -270,8 +274,9 @@ internal fun PlaylistPage(playlist: Playlist, library: LibraryState.Ready, onBac
                 modifier = modifier,
                 index = i,
                 count = order.size,
-                onRemove = remove,
-            ) { Handle(reorder, key) }
+                // (A favorite's menu takes it off already.)
+                onRemove = remove.takeUnless { favorites },
+            ) { if (!favorites) Handle(reorder, key) }
         }
     }
 }

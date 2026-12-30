@@ -37,6 +37,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.rigatoni534.pastaplayer.MainActivity
 import com.rigatoni534.pastaplayer.integrations.Discord
 import com.rigatoni534.pastaplayer.integrations.NowPlayingLink
+import com.rigatoni534.pastaplayer.integrations.TogetherPlayer
 import com.rigatoni534.pastaplayer.integrations.discordContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +66,8 @@ class PlaybackService : MediaSessionService() {
     private var listening: ListeningRecorder? = null
     /** Tells Pastaboard what's playing (Better Together). */
     private var pastaboard: NowPlayingLink? = null
+    /** Gives a home screen the lyrics (Better Together). */
+    private var home: TogetherPlayer? = null
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -95,12 +98,14 @@ class PlaybackService : MediaSessionService() {
                 .build()
                 .apply { setSmallIcon(R.drawable.ic_notification) },
         )
+        val together = TogetherPlayer(this, player, scope).also { home = it }
         val built = MediaSession.Builder(this, player)
             .setSessionActivity(open)
-            .setCallback(Callback)
+            .setCallback(Callback())
             .setMediaButtonPreferences(buttons(player))
             .build()
         session = built
+        together.start(built)
         // Keep the shuffle and repeat buttons showing what's on.
         player.addListener(object : Player.Listener {
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = built.setMediaButtonPreferences(buttons(player))
@@ -174,6 +179,8 @@ class PlaybackService : MediaSessionService() {
         Discord.detach()
         pastaboard?.stop()
         pastaboard = null
+        home?.stop()
+        home = null
         scope.cancel()
         session?.player?.let { sendBroadcast(effectsIntent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION, (it as ExoPlayer).audioSessionId)) }
         audioSession = null
@@ -241,12 +248,13 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    private object Callback : MediaSession.Callback {
+    private inner class Callback : MediaSession.Callback {
         @OptIn(UnstableApi::class)
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
             MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(
-                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(ShuffleCommand).add(RepeatCommand).build(),
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                        .add(ShuffleCommand).add(RepeatCommand).add(TogetherPlayer.LyricsCommand).build(),
                 )
                 .setMediaButtonPreferences(buttons(session.player))
                 .build()
@@ -265,9 +273,17 @@ class PlaybackService : MediaSessionService() {
                     Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
                     else -> Player.REPEAT_MODE_OFF
                 }
+                TogetherPlayer.CommandLyrics -> {
+                    val lyrics = home?.ask(controller, args) ?: return Futures.immediateFuture(SessionResult(SessionError.ERROR_INVALID_STATE))
+                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS, lyrics))
+                }
                 else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
+        override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
+            home?.gone(controller)
         }
 
         /**

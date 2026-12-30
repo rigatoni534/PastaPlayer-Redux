@@ -84,7 +84,9 @@ import com.rigatoni534.pastaplayer.music.SongRow
 import com.rigatoni534.pastaplayer.music.formatDuration
 import com.rigatoni534.pastaplayer.music.rememberLibrary
 import com.rigatoni534.pastaplayer.playback.PlayerController
+import com.rigatoni534.pastaplayer.playlists.Favorites
 import com.rigatoni534.pastaplayer.playlists.PlaylistPage
+import com.rigatoni534.pastaplayer.playlists.favoritesRow
 import com.rigatoni534.pastaplayer.playlists.Playlists
 import com.rigatoni534.pastaplayer.playlists.playlistList
 import com.rigatoni534.pastaplayer.ui.PredictiveBackHost
@@ -194,7 +196,7 @@ fun LibraryScreen() {
             is Page.OfArtist -> ready?.artist(p.name)?.let { ArtistPage(it, onBack = { pageKey = "" }, onAlbum = { a -> open(Page.OfAlbum(a.id)) }) }
                 ?: LibraryLists(library, ::open)
             is Page.OfPlaylist -> {
-                val playlist = Playlists.get(p.id)
+                val playlist = if (p.id == Favorites.Id) Favorites.asPlaylist() else Playlists.get(p.id)
                 if (ready == null || playlist == null) LibraryLists(library, ::open)
                 else PlaylistPage(playlist, ready, onBack = { pageKey = "" })
             }
@@ -254,7 +256,10 @@ private fun LibraryLists(library: LibraryState, open: (Page) -> Unit) {
                     Section.Playlists -> {
                         val all = Playlists.all.orEmpty()
                         val found = all.filter { it.name.contains(q, ignoreCase = true) }
-                        if (found.isEmpty() && all.isNotEmpty()) nothingFound(q) else playlistList(found, library) { open(Page.OfPlaylist(it.id)) }
+                        val favorites = Favorites.songs.isNotEmpty() && "Favorites".contains(q, ignoreCase = true)
+                        if (favorites) favoritesRow { open(Page.OfPlaylist(Favorites.Id)) }
+                        if (found.isEmpty() && all.isNotEmpty()) { if (!favorites) nothingFound(q) }
+                        else playlistList(found, library) { open(Page.OfPlaylist(it.id)) }
                     }
                 }
             }

@@ -1,6 +1,8 @@
 package com.rigatoni534.pastaplayer.sync
 
 import com.rigatoni534.pastaplayer.music.SongKey
+import com.rigatoni534.pastaplayer.playlists.Favorite
+import com.rigatoni534.pastaplayer.playlists.FavoriteStore
 import com.rigatoni534.pastaplayer.playlists.Playlist
 import com.rigatoni534.pastaplayer.playlists.PlaylistStore
 import com.rigatoni534.pastaplayer.settings.SettingsStore
@@ -77,6 +79,8 @@ class SharedFile(val length: Long, val open: () -> InputStream)
 /** What a device has to share, and what's done with what comes in. Two of these make two devices, in a test. */
 interface SyncData {
     val playlists: PlaylistStore
+    /** Shared along with the playlists. */
+    val favorites: FavoriteStore
     val plays: PlayStore
     val settings: SettingsStore
     val wanted: Set<Shared>
@@ -520,7 +524,10 @@ class SyncNode(
             o.put("plays", JSONArray().also { a -> page.plays.forEach { a.put(it.json(id)) } })
             o.put("upTo", page.upTo).put("more", page.more).put("cleared", data.plays.cleared).put("after", peer(peerId)?.seen ?: 0L)
         }
-        if (Shared.Playlists in wanted) o.put("playlists", JSONArray().also { a -> data.playlists.all().forEach { a.put(it.json()) } })
+        if (Shared.Playlists in wanted) {
+            o.put("playlists", JSONArray().also { a -> data.playlists.all().forEach { a.put(it.json()) } })
+            o.put("favorites", JSONArray().also { a -> data.favorites.all().forEach { a.put(it.json()) } })
+        }
         if (Shared.Settings in wanted) o.put("settings", JSONArray().also { a -> data.settings.synced().filter { it.changed > 0 }.forEach { a.put(it.json()) } })
         o
     }
@@ -533,6 +540,8 @@ class SyncNode(
             change(peerId) { it.copy(seen = o.getLong("upTo"), had = o.optLong("after")) }
         }
         if (Shared.Playlists in wanted && o.has("playlists") && data.playlists.merge(o.getJSONArray("playlists").objects().map(::playlistOf))) news += Shared.Playlists
+        // (Devices on an older version don't send any.)
+        if (Shared.Playlists in wanted && o.has("favorites") && data.favorites.merge(o.getJSONArray("favorites").objects().map(::favoriteOf))) news += Shared.Playlists
         if (Shared.Settings in wanted && o.has("settings") && data.settings.merge(o.getJSONArray("settings").objects().map(::settingOf))) news += Shared.Settings
         change(peerId) { p ->
             p.copy(name = o.optString("name").trim().take(60).ifEmpty { p.name }, addresses = (p.addresses + o.optJSONArray("addresses").strings().take(8)).distinct().take(8))
@@ -562,6 +571,10 @@ private fun Playlist.json() = JSONObject().put("id", id).put("name", name).put("
     .put("songs", JSONArray().also { a -> songs.forEach { a.put(it.into(JSONObject())) } })
 
 private fun playlistOf(o: JSONObject) = Playlist(o.getString("id"), o.getString("name"), o.getJSONArray("songs").objects().map(::keyOf).distinct(), o.getLong("changed"), o.getBoolean("deleted"))
+
+private fun Favorite.json() = song.into(JSONObject()).put("on", on).put("changed", changed)
+
+private fun favoriteOf(o: JSONObject) = Favorite(keyOf(o), o.getBoolean("on"), o.getLong("changed"))
 
 private fun Play.json(self: String) = JSONObject().put("id", uid).put("device", device.ifEmpty { self }).put("title", title).put("artist", artist)
     .put("at", atMs).put("listened", listenedMs).put("played", played).put("skipped", skipped).put("changed", changed)

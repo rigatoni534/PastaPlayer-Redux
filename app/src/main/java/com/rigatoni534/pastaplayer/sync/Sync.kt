@@ -23,6 +23,7 @@ import com.rigatoni534.pastaplayer.music.Song
 import com.rigatoni534.pastaplayer.music.SongKey
 import com.rigatoni534.pastaplayer.playback.LivePlayer
 import com.rigatoni534.pastaplayer.playback.PlayerController
+import com.rigatoni534.pastaplayer.playlists.Favorites
 import com.rigatoni534.pastaplayer.playlists.Playlists
 import com.rigatoni534.pastaplayer.settings.SettingsRepository
 import com.rigatoni534.pastaplayer.stats.ListeningStats
@@ -356,6 +357,7 @@ object Sync {
 
     private object AppData : SyncData {
         override val playlists get() = Playlists.store(app)
+        override val favorites get() = Favorites.store(app)
         override val plays get() = ListeningStats.store(app)
         override val settings get() = SettingsRepository.store(app)
         override val wanted get() = Sync.wanted
@@ -418,7 +420,10 @@ object Sync {
         override suspend fun lyrics(id: Long): String? = song(id)?.let { LyricsRepository.asText(app, it) }
 
         override suspend fun changed(what: Set<Shared>) {
-            if (Shared.Playlists in what) Playlists.load(app)
+            if (Shared.Playlists in what) {
+                Playlists.load(app)
+                Favorites.load(app)
+            }
             if (Shared.Statistics in what) ListeningStats.changed()
         }
     }

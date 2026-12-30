@@ -97,6 +97,7 @@ import androidx.media3.common.MediaItem
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.rigatoni534.pastaplayer.R
+import com.rigatoni534.pastaplayer.playlists.FavoriteButton
 import com.rigatoni534.pastaplayer.lyrics.CoverLyric
 import com.rigatoni534.pastaplayer.lyrics.LyricsMode
 import com.rigatoni534.pastaplayer.lyrics.LyricsPane
@@ -678,6 +679,7 @@ private fun SeekBar(item: MediaItem, beat: Boolean, wavy: Boolean, onTimer: () -
             Text(formatDuration((fraction * duration).toLong()), style = style, color = muted, modifier = Modifier.weight(1f))
             SleepTimerChip(onTimer)
             OutputChip(onOutput)
+            FavoriteButton(item, muted)
             Box(Modifier.clip(CircleShape).clickable(onClickLabel = "Share", onClick = onShare).size(48.dp, 40.dp), contentAlignment = Alignment.Center) {
                 Icon(painterResource(R.drawable.ms_share), "Share", Modifier.size(18.dp), tint = muted)
             }

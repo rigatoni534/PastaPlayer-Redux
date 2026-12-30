@@ -81,6 +81,7 @@ import com.rigatoni534.pastaplayer.player.PlayerPrefs
 import com.rigatoni534.pastaplayer.player.PlayerSnowPrefs
 import com.rigatoni534.pastaplayer.player.rememberCoverSeed
 import com.rigatoni534.pastaplayer.player.rememberPlayerSheet
+import com.rigatoni534.pastaplayer.playlists.Favorites
 import com.rigatoni534.pastaplayer.playlists.Playlists
 import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.settings.SettingsChange
@@ -131,7 +132,10 @@ fun PastaPlayerApp(settings: AppSettings, change: SettingsChange) {
     if (ArtistNames.separators != settings.artistSeparators) ArtistNames.separators = settings.artistSeparators
     LaunchedEffect(settings.artistSeparators) { MusicLibrary.reorganize() }
     val app = LocalContext.current
-    LaunchedEffect(Unit) { Playlists.load(app) }
+    LaunchedEffect(Unit) {
+        Playlists.load(app)
+        Favorites.load(app)
+    }
     // The song that's on colours the app (if allowed) and paints its background.
     val cover = PlayerController.current?.mediaMetadata?.artworkUri
     val songSeed = rememberCoverSeed(if (settings.songColors) cover else null)

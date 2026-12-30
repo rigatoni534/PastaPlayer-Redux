@@ -3,6 +3,7 @@ package com.rigatoni534.pastaplayer.sync
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.rigatoni534.pastaplayer.music.SongKey
+import com.rigatoni534.pastaplayer.playlists.FavoriteStore
 import com.rigatoni534.pastaplayer.playlists.PlaylistStore
 import com.rigatoni534.pastaplayer.settings.SettingsStore
 import com.rigatoni534.pastaplayer.settings.ThemeMode
@@ -33,6 +34,7 @@ class SyncTest {
 
     private inner class Data : SyncData {
         override val playlists = PlaylistStore(Context.app, "${UUID.randomUUID()}.db")
+        override val favorites = FavoriteStore(Context.app, "${UUID.randomUUID()}.db")
         override val plays = PlayStore(Context.app, "${UUID.randomUUID()}.db")
         override val settings = SettingsStore(PreferenceDataStoreFactory.create { File(folder.root, "${UUID.randomUUID()}.preferences_pb") })
         override var wanted = Shared.entries.toSet()
@@ -167,6 +169,30 @@ class SyncTest {
         a.node.sync(peer)
         assertTrue(a.data.playlists.all().first { it.id == dinner.id }.deleted)
         assertTrue(a.data.titles().isEmpty() && b.data.titles().isEmpty())
+    }
+
+    @Test fun favoritesAddUpAndComeOffEverywhere() = runBlocking {
+        val a = Device("Phone")
+        val b = Device("PC")
+        a.data.favorites.set(song(1), true, now = 100)
+        b.data.favorites.set(song(2), true, now = 200)
+        val peer = paired(a, b)
+        a.node.sync(peer)
+        assertEquals(a.data.favorites.all().toSet(), b.data.favorites.all().toSet())
+        assertEquals(2, a.data.favorites.all().count { it.on })
+        // Taken off on one, even with a clock that's behind.
+        b.data.favorites.set(song(1), false, now = 50)
+        a.node.sync(peer)
+        assertEquals(listOf(song(2)), a.data.favorites.all().filter { it.on }.map { it.song })
+        assertEquals(a.data.favorites.all().toSet(), b.data.favorites.all().toSet())
+        // Nothing new the next time.
+        a.data.news.clear()
+        a.node.sync(peer)
+        assertTrue(a.data.news.isEmpty())
+        // The same song with a length measured a little differently is the same favorite.
+        a.data.favorites.set(song(2).copy(durationMs = song(2).durationMs + 1_000), false)
+        assertEquals(2, a.data.favorites.all().size)
+        assertTrue(a.data.favorites.all().none { it.on })
     }
 
     @Test fun aLongHistoryArrivesWhole() = runBlocking {
