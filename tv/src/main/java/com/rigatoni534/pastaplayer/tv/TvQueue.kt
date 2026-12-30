@@ -4,6 +4,24 @@ package com.rigatoni534.pastaplayer.tv
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -65,9 +83,10 @@ internal fun UpNext(item: MediaItem, there: Peer?, itemOf: (Peer, QueuedSong) ->
     }
     val mine = PlayerController.queue
     val current = PlayerController.currentIndex
-    val coming = remember(there?.id, theirs, mine, current) {
+    val after = remember(there?.id, mine, current) { if (there == null) mine.drop(mine.indexOfFirst { it.index == current } + 1).take(Most) else emptyList() }
+    val coming = remember(there?.id, theirs, after) {
         if (there == null) {
-            mine.drop(mine.indexOfFirst { it.index == current } + 1).take(Most).map { entry ->
+            after.map { entry ->
                 val m = entry.item.mediaMetadata
                 Coming(m.title?.toString().orEmpty(), m.artist?.toString().orEmpty(), m.artworkUri) { PlayerController.skipTo(entry.index) }
             }
@@ -78,32 +97,112 @@ internal fun UpNext(item: MediaItem, there: Peer?, itemOf: (Peer, QueuedSong) ->
             }.orEmpty()
         }
     }
+    // The one that's been picked up to be moved, by where it is in the list.
+    var held by remember(there?.id, item.mediaId) { mutableIntStateOf(-1) }
+    BackHandler(held >= 0) { held = -1 }
+
+    /** The held song goes one [by] up or down: of the two that trade places, the later one is put first. */
+    fun move(by: Int) {
+        val to = held + by
+        if (held !in coming.indices || to !in coming.indices) return
+        val first = minOf(held, to)
+        val second = maxOf(held, to)
+        if (there == null) PlayerController.playBefore(after[second].index, after[first].index)
+        else {
+            Sync.control(there, "before:${second + 1}:${first + 1}")
+            // Shown as moved now, rather than when the other device is next asked.
+            theirs = theirs?.let { now ->
+                now.copy(queue = now.queue.toMutableList().also { java.util.Collections.swap(it, now.at + 1 + first, now.at + 1 + second) })
+            }
+        }
+        held = to
+    }
+
     val c = MaterialTheme.colorScheme
     val card = RoundedCornerShape(32.dp)
     val tone = c.surfaceContainer
     val list = rememberLazyListState()
+    val rows = remember { mutableMapOf<Int, FocusRequester>() }
     // A new song: back to the top of what's after it.
     LaunchedEffect(item.mediaId) { list.scrollToItem(0) }
+    // The remote goes with the song that's being moved.
+    LaunchedEffect(held) {
+        if (held < 0) return@LaunchedEffect
+        if (list.layoutInfo.visibleItemsInfo.none { it.index == held }) list.scrollToItem((held - 2).coerceAtLeast(0))
+        withFrameNanos {}
+        runCatching { rows[held]?.requestFocus() }
+    }
     Column(
         modifier
             .then(if (settings.tvFrost) Modifier.background(tone.copy(alpha = FrostTint), card).frostFinish(card) else Modifier.background(tone, card))
-            .padding(start = 10.dp, end = 10.dp, top = 12.dp),
+            .padding(start = 8.dp, end = 8.dp, top = 12.dp),
     ) {
-        Text("Up next", Modifier.padding(start = 10.dp, bottom = 4.dp), style = MaterialTheme.typography.titleMediumEmphasized, color = c.primary, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Up next", Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized, color = c.primary, fontWeight = FontWeight.SemiBold)
+            if (coming.size > 1) Text(if (held >= 0) "OK to drop" else "Hold OK to move", style = MaterialTheme.typography.labelSmall, color = Soft, maxLines = 1)
+        }
         if (coming.isEmpty()) Text("Nothing after this one.", Modifier.padding(start = 10.dp, top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Soft)
         else LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 2.dp, bottom = 10.dp, start = 4.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            itemsIndexed(coming) { _, song ->
-                Pick(song.play, Modifier) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AlbumArt(song.art, Modifier.size(38.dp), RoundedCornerShape(12.dp), iconSize = 18.dp)
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(song.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(song.artist, style = MaterialTheme.typography.bodySmall, color = Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
+            itemsIndexed(coming) { i, song ->
+                QueueRow(
+                    song, held == i, rows.getOrPut(i) { FocusRequester() },
+                    onOk = { if (held >= 0) held = -1 else song.play() },
+                    onHold = { if (coming.size > 1) held = i },
+                    onMove = ::move,
+                )
             }
         }
+    }
+}
+
+/** One song that's coming. OK plays it; holding OK picks it up, and then up and down move it. */
+@Composable
+private fun QueueRow(song: Coming, held: Boolean, focus: FocusRequester, onOk: () -> Unit, onHold: () -> Unit, onMove: (Int) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    // Whether OK went down on this row, and whether it's been down long enough to pick the song up.
+    var down by remember { mutableStateOf(false) }
+    var long by remember { mutableStateOf(false) }
+    val grow by animateFloatAsState(if (held) 1.04f else if (focused) 1.02f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "row")
+    val fill by animateColorAsState(if (held) c.primaryContainer else if (focused) c.secondaryContainer else Color.Transparent, label = "fill")
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth().scale(grow).focusRequester(focus)
+            .onPreviewKeyEvent { e ->
+                val pressed = e.type == KeyEventType.KeyDown
+                when (e.key) {
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                        if (pressed && e.nativeKeyEvent.repeatCount == 0) {
+                            down = true
+                            long = false
+                        } else if (pressed && down && !long) {
+                            long = true
+                            if (!held) onHold()
+                        } else if (!pressed) {
+                            if (down && !long) onOk()
+                            down = false
+                        }
+                        true
+                    }
+                    Key.DirectionUp, Key.DirectionDown -> {
+                        if (held && pressed) onMove(if (e.key == Key.DirectionUp) -1 else 1)
+                        held
+                    }
+                    Key.DirectionLeft, Key.DirectionRight -> held
+                    else -> false
+                }
+            }
+            .background(fill, shape).picked(focused, shape).clip(shape).focusable(interactionSource = source)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AlbumArt(song.art, Modifier.size(36.dp), RoundedCornerShape(8.dp), iconSize = 18.dp)
+        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+            Text(song.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(song.artist, style = MaterialTheme.typography.bodySmall, color = Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (held) Text("▲▼", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelSmall, color = c.onPrimaryContainer)
     }
 }
 

@@ -15,6 +15,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -185,13 +186,14 @@ private fun FullSong(item: MediaItem, prefs: LyricsPrefs, current: Boolean, onLy
     if (current) LaunchedEffect(found != null) { onSynced(found != null) }
     // The TV has nothing else to show here, so it goes back to the player.
     if (current && Device.isTv && found == null && loader.state !is LyricsState.Loading) LaunchedEffect(Unit) { LyricsMode.full = false }
-    if (found == null) {
-        // Still looking, nothing found, or words without times: the usual lyrics, big.
+    if (found == null || !prefs.effects) {
+        // Still looking, nothing found, words without times, or the show's turned off: the usual lyrics, big.
         val density = LocalDensity.current
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        // With a remote, it stays on the screen as a whole rather than going from line to line.
+        Box(Modifier.fillMaxSize().then(if (Device.isTv) Modifier.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup() else Modifier), contentAlignment = Alignment.Center) {
             CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * if (loader.state is LyricsState.Found) 1.3f else 1f)) {
                 LyricsPane(
-                    loader, prefs, remember { LyricsStage() }, top = 44.dp, cover = 0.dp, bottom = 64.dp, behindControls = true,
+                    loader, prefs, remember { LyricsStage(side = if (Device.isTv || Device.isPc) 68.dp else 36.dp) }, top = 44.dp, cover = 0.dp, bottom = 64.dp, behindControls = true,
                     modifier = Modifier.widthIn(max = 860.dp).fillMaxSize(), onPickFolder = onLyricsFolder,
                 )
             }

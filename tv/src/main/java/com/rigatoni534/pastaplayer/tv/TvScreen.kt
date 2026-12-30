@@ -211,6 +211,7 @@ fun TvScreen(settings: AppSettings, change: SettingsChange = {}, onAllow: () -> 
                         online = settings.lyricsOnline, blur = settings.lyricsBlur, glow = settings.lyricsGlow, size = settings.lyricsSize,
                         // Listening to a song takes its file, which isn't here.
                         listen = false,
+                        effects = settings.lyricsEffects,
                     )
                 }
                 if (item != null) GetNextReady(item, shown, prefs, itemOf)
@@ -230,6 +231,8 @@ fun TvScreen(settings: AppSettings, change: SettingsChange = {}, onAllow: () -> 
                     if (item != null && !resting && !away && !LyricsMode.covering) {
                         PlayerBackground(item.cover, PlayerController.isPlaying)
                         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)))
+                        // Asked for on Now Playing too. Where they're floating already, they're drawn below.
+                        if (settings.tvPlayerShapes && !floating) BouncingShapes(Modifier.fillMaxSize().graphicsLayer { alpha = 0.7f }, config = ExpressiveConfig.Home)
                     }
                     // Not drawn behind the statistics, which have to scroll smoothly: they'd be all but covered anyway.
                     if (floating) BouncingShapes(Modifier.fillMaxSize().graphicsLayer { alpha = if (reading) 0f else 1f }, config = ExpressiveConfig.Home, running = !reading)
@@ -254,6 +257,8 @@ fun TvScreen(settings: AppSettings, change: SettingsChange = {}, onAllow: () -> 
                     item != null && !resting && !away -> {
                         BackHandler { away = true }
                         if (!LyricsMode.covering) TvPlayer(item, shown, peers, prefs, settings, itemOf, onHome = { away = true }, onSettings = { setting = true }, onLibrary = { browsing = true }) { pairing = true }
+                        // In the corner, out of the way of both the player and the words.
+                        if (!LyricsMode.covering) Clock(Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 40.dp))
                     }
                     else -> {
                         // The remote's back on the statistics after those, and on the button any other time.
@@ -449,17 +454,18 @@ private fun TvPlayer(
         fun Cover(size: Dp) = AnimatedContent(item, contentKey = { it.cover ?: it.mediaId }, transitionSpec = { expressiveSwap(motion) }, label = "cover") {
             AlbumArt(it.cover, Modifier.size(size), RoundedCornerShape(38.dp), iconSize = size * 0.38f)
         }
-        // With the buttons on it, the cover goes beside the player's card, and what's next fills the room under them.
-        if (settings.tvCoverButtons) Column(Modifier.width(540.dp).fillMaxHeight()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(220.dp)) {
-                    Cover(220.dp)
+        // With the buttons on it, the cover moves to the left and what's next fills the room beside it,
+        // over the player's card.
+        if (settings.tvCoverButtons) Column(Modifier.width(if (words) 500.dp else 600.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.size(236.dp)) {
+                    Cover(236.dp)
                     OnCover(there, peers, onHome, onDevices, onSettings, onLibrary)
                 }
-                PlayerCard(item, settings, Modifier.weight(1f))
+                UpNext(item, there, itemOf, settings, Modifier.weight(1f).height(236.dp))
             }
-            Spacer(Modifier.height(12.dp))
-            UpNext(item, there, itemOf, settings, Modifier.weight(1f).fillMaxWidth())
+            Spacer(Modifier.height(14.dp))
+            PlayerCard(item, settings, Modifier.fillMaxWidth())
         } else Column(Modifier.width(400.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Cover(188.dp)
@@ -474,10 +480,27 @@ private fun TvPlayer(
             Box(
                 Modifier.weight(1f).fillMaxHeight().focusProperties { onEnter = { LyricsMode.full = true; cancelFocusChange() } },
             ) {
-                LyricsPane(loader, prefs, remember(item.mediaId, settings.tvCoverButtons) { LyricsStage(side = if (settings.tvCoverButtons) 32.dp else 68.dp) }, top = 40.dp, cover = 0.dp, bottom = 40.dp, behindControls = false, modifier = Modifier.fillMaxSize())
+                LyricsPane(loader, prefs, remember(item.mediaId, settings.tvCoverButtons) { LyricsStage(side = if (settings.tvCoverButtons) 40.dp else 68.dp) }, top = 40.dp, cover = 0.dp, bottom = 40.dp, behindControls = false, modifier = Modifier.fillMaxSize())
             }
         }
     }
+}
+
+/** What time it is, the way this TV writes it. */
+@Composable
+private fun Clock(modifier: Modifier) {
+    val context = LocalContext.current
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(60_000 - now % 60_000)
+        }
+    }
+    Text(
+        android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(now)), modifier,
+        style = MaterialTheme.typography.titleLargeEmphasized, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.85f),
+    )
 }
 
 /** The same card the phone's player has: the song, how far it is, and the buttons. */
@@ -625,7 +648,7 @@ private fun Where(there: Peer?, peers: List<Peer>, onHome: () -> Unit, onDevices
 @Composable
 private fun BoxScope.OnCover(there: Peer?, peers: List<Peer>, onHome: () -> Unit, onDevices: () -> Unit, onSettings: () -> Unit, onLibrary: () -> Unit) {
     val moving = rememberMoving(there, peers)
-    Column(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.align(Alignment.TopEnd).padding(10.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         moving.move?.let { (icon, name, go) -> CoverButton(icon, name, go) }
         CoverButton(R.drawable.ms_library_music, "Library", onLibrary)
         CoverButton(R.drawable.ms_devices, "Devices", onDevices)
@@ -633,7 +656,7 @@ private fun BoxScope.OnCover(there: Peer?, peers: List<Peer>, onHome: () -> Unit
         CoverButton(R.drawable.ms_settings, "Settings", onSettings)
     }
     Row(
-        Modifier.align(Alignment.BottomStart).padding(8.dp).widthIn(max = 204.dp).background(OnArt, RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+        Modifier.align(Alignment.BottomStart).padding(10.dp).widthIn(max = 216.dp).background(OnArt, RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(if (there != null) kindIcon(there.kind) else R.drawable.ms_tv), "Playing on", Modifier.padding(end = 8.dp).size(16.dp))
@@ -654,7 +677,7 @@ private fun CoverButton(@DrawableRes icon: Int, label: String, onClick: () -> Un
     val ink by animateColorAsState(if (focused) c.onPrimary else Color.White, label = "ink")
     val shape = CircleShape
     Row(
-        Modifier.pressSquish(source).height(32.dp).background(fill, shape).picked(focused, shape).clip(shape)
+        Modifier.pressSquish(source).height(34.dp).background(fill, shape).picked(focused, shape).clip(shape)
             .clickable(source, null, onClick = onClick).padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

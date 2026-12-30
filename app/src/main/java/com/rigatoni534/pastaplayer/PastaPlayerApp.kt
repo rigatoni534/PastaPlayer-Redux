@@ -344,7 +344,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                 covered = sheet.covering,
             )
         }
-        val lyricsPrefs = LyricsPrefs(settings.lyricsOnline, settings.lyricsBlur, settings.lyricsGlow, settings.lyricsSize, settings.lyricsFolder, settings.lyricsOnCover, settings.lyricsListen)
+        val lyricsPrefs = LyricsPrefs(settings.lyricsOnline, settings.lyricsBlur, settings.lyricsGlow, settings.lyricsSize, settings.lyricsFolder, settings.lyricsOnCover, settings.lyricsListen, settings.lyricsEffects)
         NowPlayingScreen(
             sheet = sheet,
             onOpenAlbum = ::openAlbum,

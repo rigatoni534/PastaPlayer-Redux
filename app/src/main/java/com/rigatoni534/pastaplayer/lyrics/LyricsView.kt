@@ -123,6 +123,8 @@ data class LyricsPrefs(
     val onCover: Boolean = true,
     /** Listen to the song to find when its words are sung. */
     val listen: Boolean = true,
+    /** The show in full screen: posters, scenery and sparks. */
+    val effects: Boolean = true,
 )
 
 /** Whether the player shows lyrics instead of the cover. Kept while the player is closed. */

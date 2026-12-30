@@ -419,13 +419,24 @@ object Sync {
                 return@withContext true
             }
             val p = LivePlayer.now ?: return@withContext false
-            // That many songs on from this one, in the order it's playing in: picked from the queue elsewhere.
-            if (action.startsWith("jump:")) {
+            // Songs picked from the queue elsewhere, by how many on from this one they are, in the order it's playing in.
+            fun ahead(n: Int?): Int {
                 var at = p.currentMediaItemIndex
-                repeat(action.removePrefix("jump:").toIntOrNull() ?: return@withContext false) {
-                    at = p.currentTimeline.getNextWindowIndex(at, Player.REPEAT_MODE_OFF, p.shuffleModeEnabled)
-                    if (at == C.INDEX_UNSET) return@withContext false
+                repeat(n ?: return C.INDEX_UNSET) {
+                    if (at != C.INDEX_UNSET) at = p.currentTimeline.getNextWindowIndex(at, Player.REPEAT_MODE_OFF, p.shuffleModeEnabled)
                 }
+                return at
+            }
+            // "before:3:2": the third one on is to play just before the second.
+            if (action.startsWith("before:")) {
+                val (from, to) = action.removePrefix("before:").split(':').takeIf { it.size == 2 }?.map { ahead(it.toIntOrNull()) } ?: return@withContext false
+                if (from == C.INDEX_UNSET || to == C.INDEX_UNSET) return@withContext false
+                PlayerController.playBefore(from, to)
+                return@withContext true
+            }
+            if (action.startsWith("jump:")) {
+                val at = ahead(action.removePrefix("jump:").toIntOrNull())
+                if (at == C.INDEX_UNSET) return@withContext false
                 p.seekToDefaultPosition(at)
                 p.play()
                 return@withContext true

@@ -24,6 +24,10 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -66,65 +70,199 @@ import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.settings.SettingsChange
 import com.rigatoni534.pastaplayer.ui.frosted
 
-/** The TV's settings: how it looks, one switch to a row. */
+/** The pages of the settings, under the same headings as on the phone and the PC. */
+private enum class Page(val title: String, val heading: String, @param:DrawableRes val icon: Int) {
+    Look("Look & feel", "Appearance", R.drawable.ms_palette),
+    Snow("Snow", "Appearance", R.drawable.ms_ac_unit),
+    Lyrics("Lyrics", "Music", R.drawable.ms_lyrics),
+    Equalizer("Equalizer", "Music", R.drawable.ms_equalizer),
+    Sync("Sync group", "Connected", R.drawable.ms_sync),
+}
+
+/** Each page gets its own Material shape. */
+@Composable
+private fun Page.shape(): Shape = when (this) {
+    Page.Look -> MaterialShapes.Cookie9Sided
+    Page.Snow -> MaterialShapes.Clover4Leaf
+    Page.Lyrics -> MaterialShapes.Puffy
+    Page.Equalizer -> MaterialShapes.Flower
+    Page.Sync -> MaterialShapes.Clover8Leaf
+}.toShape()
+
+/**
+ * The TV's settings: the pages on the left, and the one the remote's on open beside them, as the
+ * PC does it in a wide window. Right goes into a page, and back comes out of it.
+ */
 @Composable
 internal fun TvSettings(settings: AppSettings, change: SettingsChange, shapes: Backdrop?, onBack: () -> Unit) {
-    var equalizing by remember { mutableStateOf(false) }
-    if (equalizing) return TvEqualizer(settings, change, shapes) { equalizing = false }
-    BackHandler(onBack = onBack)
-    val peers by Sync.node.peers.collectAsState()
+    // Snow's only offered in season, as on the phone.
+    val pages = Page.entries.filter { it != Page.Snow || snowSeason() }
+    var page by remember { mutableStateOf(Page.Look) }
+    var inside by remember { mutableStateOf(false) }
+    val rows = remember { Page.entries.associateWith { FocusRequester() } }
+    LaunchedEffect(Unit) { runCatching { rows.getValue(page).requestFocus() } }
+    BackHandler { if (inside) runCatching { rows.getValue(page).requestFocus() } else onBack() }
     val c = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 27.dp), contentAlignment = Alignment.Center) {
+    val card = RoundedCornerShape(38.dp)
+    val plain = if (settings.tvFrost) 0.92f else 1f
+    Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 27.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(
-            Modifier.width(600.dp).frosted(shapes, RoundedCornerShape(38.dp), c.surfaceContainer, plain = if (settings.tvFrost) 0.92f else 1f).verticalScroll(rememberScrollState()).padding(24.dp),
+            Modifier.width(250.dp).fillMaxHeight().frosted(shapes, card, c.surfaceContainer, plain = plain)
+                // Coming back from a page lands on that page's row, not on whichever is level with where you were.
+                .focusProperties { onEnter = { rows.getValue(page).requestFocus() } }.focusGroup()
+                .verticalScroll(rememberScrollState()).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text("Settings", Modifier.padding(start = 10.dp, top = 4.dp), style = MaterialTheme.typography.headlineMediumEmphasized, fontWeight = FontWeight.SemiBold)
+            pages.forEachIndexed { i, p ->
+                if (i == 0 || pages[i - 1].heading != p.heading) {
+                    Text(p.heading, Modifier.padding(start = 12.dp, top = 12.dp, bottom = 2.dp), style = MaterialTheme.typography.labelLarge, color = c.primary)
+                }
+                Category(p, p == page, rows.getValue(p)) { page = p }
+            }
+        }
+        Column(
+            Modifier.weight(1f).fillMaxHeight().frosted(shapes, card, c.surfaceContainer, plain = plain)
+                .onFocusChanged { inside = it.hasFocus }.focusGroup()
+                .verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text("Settings", Modifier.padding(start = 12.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineLargeEmphasized, fontWeight = FontWeight.SemiBold)
-            Toggle(R.drawable.ms_album, "Buttons on the cover", "Circles on the album art, with what's up next underneath", settings.tvCoverButtons, first = true) {
-                change { it.copy(tvCoverButtons = !it.tvCoverButtons) }
-            }
-            Toggle(R.drawable.ms_water_drop, "Frosted glass", "See-through, blurred cards. Off is solid, and lighter on the TV", settings.tvFrost) {
-                change { it.copy(tvFrost = !it.tvFrost) }
-            }
-            // Only offered in season, as on the phone. The next three are the same on all your devices.
-            if (snowSeason()) Toggle(R.drawable.ms_ac_unit, "Snow", "Falls over the screen. Also on your other devices", settings.snowfall) {
-                change { it.copy(snowfall = !it.snowfall) }
-            }
-            Toggle(R.drawable.ms_lyrics, "Lyrics glow", "Words light up as they're sung. Also on your other devices", settings.lyricsGlow) {
-                change { it.copy(lyricsGlow = !it.lyricsGlow) }
-            }
-            Toggle(R.drawable.ms_visibility, "Blur other lines", "Only the line being sung is sharp. Also on your other devices", settings.lyricsBlur) {
-                change { it.copy(lyricsBlur = !it.lyricsBlur) }
-            }
-            Choice(R.drawable.ms_graphic_eq, "Equalizer", if (settings.equalizer) presetName(settings) else "Off", onClick = { equalizing = true }) {
-                Icon(painterResource(R.drawable.ms_arrow_forward), null, tint = Soft)
-            }
-            Toggle(R.drawable.ms_sync, "Sync group", "One Now Playing with your other devices that have this on", Group.on) { Group.turn(!Group.on) }
-            if (Group.on) {
-                val devices = listOf(Sync.node.id to "this TV") + peers.filter { Sync.around[it.id]?.here == true }.map { it.id to it.name }
-                val all = devices.map { it.first }.toSet()
-                for ((id, name) in devices) {
-                    val picked = Group.outputs?.let { id in it } != false
-                    Toggle(R.drawable.ms_speaker, "Play on $name", "Whether the group's music comes out there", picked) {
-                        val next = (Group.outputs ?: all).let { if (picked) it - id else it + id }
-                        if (next.isNotEmpty()) Group.choose(if (next.containsAll(all)) null else next)
-                    }
-                }
-                Choice(
-                    R.drawable.ms_timer, "TV timing", "If the TV sounds behind, press right", onClick = {},
-                    modifier = Modifier.onPreviewKeyEvent { e ->
-                        val step = when (e.key) {
-                            Key.DirectionLeft -> -25
-                            Key.DirectionRight -> 25
-                            else -> return@onPreviewKeyEvent false
-                        }
-                        if (e.type == KeyEventType.KeyDown) Group.setTiming(Group.timingMs + step)
-                        true
-                    },
-                ) { Text("‹  ${if (Group.timingMs > 0) "+" else ""}${Group.timingMs} ms  ›", style = MaterialTheme.typography.titleMedium) }
+            Text(page.title, Modifier.padding(start = 12.dp, bottom = 6.dp), style = MaterialTheme.typography.headlineSmallEmphasized, fontWeight = FontWeight.SemiBold)
+            when (page) {
+                Page.Look -> LookPage(settings, change)
+                Page.Snow -> SnowPage(settings, change)
+                Page.Lyrics -> LyricsPage(settings, change)
+                Page.Equalizer -> EqualizerPage(settings, change)
+                Page.Sync -> SyncPage()
             }
         }
     }
+}
+
+/** One page's row in the list. Just being on it opens the page. */
+@Composable
+private fun Category(page: Page, open: Boolean, focus: FocusRequester, onOpen: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    LaunchedEffect(focused) { if (focused) onOpen() }
+    val fill by animateColorAsState(if (focused) c.secondaryContainer else if (open) c.surfaceContainerHighest else Color.Transparent, label = "fill")
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier.fillMaxWidth().focusRequester(focus).background(fill, shape).picked(focused, shape).clip(shape)
+            .clickable(source, null, onClick = onOpen).padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.padding(end = 12.dp).size(34.dp).background(c.primaryContainer, page.shape()), contentAlignment = Alignment.Center) {
+            Icon(painterResource(page.icon), null, Modifier.size(18.dp), tint = c.onPrimaryContainer)
+        }
+        Text(page.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun LookPage(settings: AppSettings, change: SettingsChange) {
+    Toggle(R.drawable.ms_album, "Buttons on the cover", "Circles on the art, with Up next beside it", settings.tvCoverButtons) {
+        change { it.copy(tvCoverButtons = !it.tvCoverButtons) }
+    }
+    Toggle(R.drawable.ms_water_drop, "Frosted glass", "Off is solid, and lighter on the TV", settings.tvFrost) {
+        change { it.copy(tvFrost = !it.tvFrost) }
+    }
+    Toggle(R.drawable.ms_interests, "Bouncing shapes", "Shapes drift behind Now Playing too", settings.tvPlayerShapes) {
+        change { it.copy(tvPlayerShapes = !it.tvPlayerShapes) }
+    }
+}
+
+/** The same settings as the phone's and the PC's, and shared with them. */
+@Composable
+private fun SnowPage(settings: AppSettings, change: SettingsChange) {
+    Toggle(R.drawable.ms_ac_unit, "Snow", "Falls over the screen. Also on your other devices", settings.snowfall) {
+        change { it.copy(snowfall = !it.snowfall) }
+    }
+    Toggle(R.drawable.ms_ac_unit, "Snow on the ground", "Collects along the bottom", settings.snowPile) {
+        change { it.copy(snowPile = !it.snowPile) }
+    }
+    // The TV draws no more than twice the usual, however much the others are set to.
+    Slide(R.drawable.ms_cloud, "How much falls", amount(settings.snowRate), settings.snowRate, 0.2f, 2f) { v -> change { it.copy(snowRate = v) } }
+    Slide(R.drawable.ms_timer, "How fast it falls", "${"%.1f".format(settings.snowSpeed)}×", settings.snowSpeed, 0.3f, 2.5f) { v -> change { it.copy(snowSpeed = v) } }
+}
+
+private fun amount(rate: Float) = when {
+    rate < 0.5f -> "A few flakes"
+    rate < 0.9f -> "Light"
+    rate < 1.3f -> "Normal"
+    rate < 1.7f -> "Heavy"
+    else -> "Blizzard"
+}
+
+/** A slider with a remote: left and right move it. */
+@Composable
+private fun Slide(@DrawableRes icon: Int, title: String, says: String, value: Float, from: Float, to: Float, set: (Float) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Choice(
+        icon, title, says, onClick = {},
+        modifier = Modifier.onPreviewKeyEvent { e ->
+            val by = when (e.key) {
+                Key.DirectionLeft -> -0.1f
+                Key.DirectionRight -> 0.1f
+                else -> return@onPreviewKeyEvent false
+            }
+            if (e.type == KeyEventType.KeyDown) set((((value + by) * 10).roundToInt() / 10f).coerceIn(from, to))
+            true
+        },
+    ) {
+        val at = ((value - from) / (to - from)).coerceIn(0f, 1f)
+        Box(Modifier.width(150.dp).height(18.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().height(8.dp).background(c.surfaceContainerHighest, CircleShape))
+            Box(Modifier.width(150.dp * at).height(8.dp).background(c.primary, CircleShape))
+            Box(Modifier.offset(x = 132.dp * at).size(18.dp).background(c.primary, CircleShape))
+        }
+    }
+}
+
+@Composable
+private fun LyricsPage(settings: AppSettings, change: SettingsChange) {
+    Toggle(R.drawable.ms_light_mode, "Glow", "Words light up as they're sung", settings.lyricsGlow) {
+        change { it.copy(lyricsGlow = !it.lyricsGlow) }
+    }
+    Toggle(R.drawable.ms_visibility, "Blur other lines", "Only the line being sung is sharp", settings.lyricsBlur) {
+        change { it.copy(lyricsBlur = !it.lyricsBlur) }
+    }
+    Toggle(R.drawable.ms_auto_awesome, "Full screen effects", "Posters and scenery in full screen", settings.lyricsEffects) {
+        change { it.copy(lyricsEffects = !it.lyricsEffects) }
+    }
+    Text("These are the same on all your devices.", Modifier.padding(start = 14.dp, top = 6.dp), style = MaterialTheme.typography.bodySmall, color = Soft)
+}
+
+@Composable
+private fun SyncPage() {
+    val peers by Sync.node.peers.collectAsState()
+    Toggle(R.drawable.ms_sync, "Sync group", "One Now Playing with your other devices", Group.on) { Group.turn(!Group.on) }
+    if (!Group.on) {
+        Text("Turn it on on each device that should share it.", Modifier.padding(start = 14.dp, top = 6.dp), style = MaterialTheme.typography.bodySmall, color = Soft)
+        return
+    }
+    val devices = listOf(Sync.node.id to "this TV") + peers.filter { Sync.around[it.id]?.here == true }.map { it.id to it.name }
+    val all = devices.map { it.first }.toSet()
+    for ((id, name) in devices) {
+        val picked = Group.outputs?.let { id in it } != false
+        Toggle(R.drawable.ms_speaker, "Play on $name", "Whether the music comes out there", picked) {
+            val next = (Group.outputs ?: all).let { if (picked) it - id else it + id }
+            if (next.isNotEmpty()) Group.choose(if (next.containsAll(all)) null else next)
+        }
+    }
+    Choice(
+        R.drawable.ms_timer, "TV timing", "If the TV sounds behind, press right", onClick = {},
+        modifier = Modifier.onPreviewKeyEvent { e ->
+            val step = when (e.key) {
+                Key.DirectionLeft -> -25
+                Key.DirectionRight -> 25
+                else -> return@onPreviewKeyEvent false
+            }
+            if (e.type == KeyEventType.KeyDown) Group.setTiming(Group.timingMs + step)
+            true
+        },
+    ) { Text("‹  ${if (Group.timingMs > 0) "+" else ""}${Group.timingMs} ms  ›", style = MaterialTheme.typography.titleMedium) }
 }
 
 @Composable
@@ -172,9 +310,9 @@ private fun presetName(settings: AppSettings) = Equalizer.Presets.firstOrNull { 
  * hold of it, move it up and down, and press OK or back to let go.
  */
 @Composable
-private fun TvEqualizer(settings: AppSettings, change: SettingsChange, shapes: Backdrop?, onBack: () -> Unit) {
+private fun EqualizerPage(settings: AppSettings, change: SettingsChange) {
     var held by remember { mutableStateOf(-1) }
-    BackHandler { if (held >= 0) held = -1 else onBack() }
+    BackHandler(held >= 0) { held = -1 }
     val c = MaterialTheme.colorScheme
     val gains = Equalizer.tidy(settings.eqGains)
     fun step(by: Int) {
@@ -183,67 +321,59 @@ private fun TvEqualizer(settings: AppSettings, change: SettingsChange, shapes: B
         val next = all[Math.floorMod(if (at < 0) 0 else at + by, all.size)]
         change { it.copy(equalizer = true, eqGains = next) }
     }
-    Box(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 27.dp), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.width(760.dp).frosted(shapes, RoundedCornerShape(38.dp), c.surfaceContainer, plain = if (settings.tvFrost) 0.92f else 1f).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text("Equalizer", Modifier.padding(start = 12.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineLargeEmphasized, fontWeight = FontWeight.SemiBold)
-            Toggle(R.drawable.ms_graphic_eq, "Equalizer", "Shapes the sound of what this TV plays", settings.equalizer, first = true) {
-                change { it.copy(equalizer = !it.equalizer) }
+    Toggle(R.drawable.ms_graphic_eq, "Equalizer", "Shapes the sound of what this TV plays", settings.equalizer) {
+        change { it.copy(equalizer = !it.equalizer) }
+    }
+    Choice(
+        R.drawable.ms_album, "Preset", "Left and right to step through them", onClick = { step(1) },
+        modifier = Modifier.onPreviewKeyEvent { e ->
+            val by = when (e.key) {
+                Key.DirectionLeft -> -1
+                Key.DirectionRight -> 1
+                else -> return@onPreviewKeyEvent false
             }
-            Choice(
-                R.drawable.ms_album, "Preset", "Left and right to step through them", onClick = { step(1) },
-                modifier = Modifier.onPreviewKeyEvent { e ->
+            if (e.type == KeyEventType.KeyDown) step(by)
+            true
+        },
+    ) { Text("‹  ${presetName(settings)}  ›", style = MaterialTheme.typography.titleMedium) }
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        for ((i, hz) in Equalizer.Bands.withIndex()) {
+            val source = remember { MutableInteractionSource() }
+            val focused by source.collectIsFocusedAsState()
+            val grabbed = held == i
+            val shape = RoundedCornerShape(20.dp)
+            val db = gains[i]
+            fun move(by: Float) {
+                val next = gains.toMutableList().also { it[i] = (db + by).coerceIn(-Equalizer.Most, Equalizer.Most) }
+                change { it.copy(equalizer = true, eqGains = next, eqOwn = next) }
+            }
+            Column(
+                Modifier.width(50.dp).onPreviewKeyEvent { e ->
+                    if (!grabbed) return@onPreviewKeyEvent false
                     val by = when (e.key) {
-                        Key.DirectionLeft -> -1
-                        Key.DirectionRight -> 1
+                        Key.DirectionUp -> 1f
+                        Key.DirectionDown -> -1f
+                        Key.DirectionLeft, Key.DirectionRight -> 0f
                         else -> return@onPreviewKeyEvent false
                     }
-                    if (e.type == KeyEventType.KeyDown) step(by)
+                    if (e.type == KeyEventType.KeyDown && by != 0f) move(by)
                     true
-                },
-            ) { Text("‹  ${presetName(settings)}  ›", style = MaterialTheme.typography.titleMedium) }
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                for ((i, hz) in Equalizer.Bands.withIndex()) {
-                    val source = remember { MutableInteractionSource() }
-                    val focused by source.collectIsFocusedAsState()
-                    val grabbed = held == i
-                    val shape = RoundedCornerShape(20.dp)
-                    val db = gains[i]
-                    fun move(by: Float) {
-                        val next = gains.toMutableList().also { it[i] = (db + by).coerceIn(-Equalizer.Most, Equalizer.Most) }
-                        change { it.copy(equalizer = true, eqGains = next, eqOwn = next) }
-                    }
-                    Column(
-                        Modifier.width(62.dp).onPreviewKeyEvent { e ->
-                            if (!grabbed) return@onPreviewKeyEvent false
-                            val by = when (e.key) {
-                                Key.DirectionUp -> 1f
-                                Key.DirectionDown -> -1f
-                                Key.DirectionLeft, Key.DirectionRight -> 0f
-                                else -> return@onPreviewKeyEvent false
-                            }
-                            if (e.type == KeyEventType.KeyDown && by != 0f) move(by)
-                            true
-                        }
-                            .background(if (grabbed) c.primaryContainer else if (focused) c.secondaryContainer else Color.Transparent, shape)
-                            .picked(focused, shape).clip(shape).clickable(source, null) { held = if (grabbed) -1 else i }.padding(vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text("${if (db > 0) "+" else ""}${db.roundToInt()}", style = MaterialTheme.typography.labelLarge)
-                        Box(Modifier.padding(vertical = 8.dp).width(10.dp).height(150.dp).background(c.surfaceContainerHighest, CircleShape), contentAlignment = Alignment.TopCenter) {
-                            val at = (Equalizer.Most - db) / (2 * Equalizer.Most)
-                            Box(Modifier.offset(y = 132.dp * at).size(18.dp).background(c.primary, CircleShape))
-                        }
-                        Text(if (hz >= 1_000) "${hz / 1_000}k" else "$hz", style = MaterialTheme.typography.labelMedium, color = Soft)
-                    }
                 }
+                    .background(if (grabbed) c.primaryContainer else if (focused) c.secondaryContainer else Color.Transparent, shape)
+                    .picked(focused, shape).clip(shape).clickable(source, null) { held = if (grabbed) -1 else i }.padding(vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("${if (db > 0) "+" else ""}${db.roundToInt()}", style = MaterialTheme.typography.labelLarge)
+                Box(Modifier.padding(vertical = 8.dp).width(10.dp).height(140.dp).background(c.surfaceContainerHighest, CircleShape), contentAlignment = Alignment.TopCenter) {
+                    val at = (Equalizer.Most - db) / (2 * Equalizer.Most)
+                    Box(Modifier.offset(y = 122.dp * at).size(18.dp).background(c.primary, CircleShape))
+                }
+                Text(if (hz >= 1_000) "${hz / 1_000}k" else "$hz", style = MaterialTheme.typography.labelMedium, color = Soft)
             }
-            Text(
-                if (held >= 0) "Up and down to move it, OK when done" else "Press OK on a band to move it",
-                Modifier.padding(start = 12.dp, top = 8.dp), style = MaterialTheme.typography.bodySmall, color = Soft,
-            )
         }
     }
+    Text(
+        if (held >= 0) "Up and down to move it, OK when done" else "Press OK on a band to move it",
+        Modifier.padding(start = 12.dp, top = 8.dp), style = MaterialTheme.typography.bodySmall, color = Soft,
+    )
 }

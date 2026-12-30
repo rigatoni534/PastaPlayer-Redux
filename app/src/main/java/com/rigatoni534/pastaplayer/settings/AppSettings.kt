@@ -157,6 +157,8 @@ data class AppSettings(
     val lyricsBlur: Boolean = true,
     /** The line being sung glows softly in the song's colour. */
     val lyricsGlow: Boolean = true,
+    /** Full screen lyrics put on a show: posters, scenery and sparks. Off, they look as they do on Now Playing. */
+    val lyricsEffects: Boolean = true,
     /** Lyrics text size (multiplier). */
     val lyricsSize: Float = 1f,
     /** The folder the user picked for .lrc files (a document tree URI), if any. */
@@ -199,6 +201,8 @@ data class AppSettings(
     val tvCoverButtons: Boolean = true,
     /** TV: cards are frosted glass, rather than solid. */
     val tvFrost: Boolean = true,
+    /** TV: the bouncing shapes drift behind Now Playing too. */
+    val tvPlayerShapes: Boolean = false,
 )
 
 val SeedColors = listOf(
@@ -267,6 +271,7 @@ class SettingsStore(private val data: DataStore<Preferences>) {
     private val LYRICS_ONLINE = booleanPreferencesKey("lyrics_online")
     private val LYRICS_BLUR = booleanPreferencesKey("lyrics_blur")
     private val LYRICS_GLOW = booleanPreferencesKey("lyrics_glow")
+    private val LYRICS_EFFECTS = booleanPreferencesKey("lyrics_effects")
     private val LYRICS_SIZE = floatPreferencesKey("lyrics_size")
     private val LYRICS_FOLDER = stringPreferencesKey("lyrics_folder")
     private val LYRICS_ON_COVER = booleanPreferencesKey("lyrics_on_cover")
@@ -289,6 +294,7 @@ class SettingsStore(private val data: DataStore<Preferences>) {
     private val SNOW_RATE = floatPreferencesKey("snow_rate")
     private val TV_COVER_BUTTONS = booleanPreferencesKey("tv_cover_buttons")
     private val TV_FROST = booleanPreferencesKey("tv_frost")
+    private val TV_PLAYER_SHAPES = booleanPreferencesKey("tv_player_shapes")
 
     private fun read(p: Preferences): AppSettings {
         val d = AppSettings()
@@ -333,6 +339,7 @@ class SettingsStore(private val data: DataStore<Preferences>) {
             lyricsOnline = p[LYRICS_ONLINE] ?: d.lyricsOnline,
             lyricsBlur = p[LYRICS_BLUR] ?: d.lyricsBlur,
             lyricsGlow = p[LYRICS_GLOW] ?: d.lyricsGlow,
+            lyricsEffects = p[LYRICS_EFFECTS] ?: d.lyricsEffects,
             lyricsSize = p[LYRICS_SIZE] ?: d.lyricsSize,
             lyricsFolder = p[LYRICS_FOLDER]?.takeIf { it.isNotEmpty() },
             lyricsOnCover = p[LYRICS_ON_COVER] ?: d.lyricsOnCover,
@@ -355,6 +362,7 @@ class SettingsStore(private val data: DataStore<Preferences>) {
             snowRate = p[SNOW_RATE] ?: d.snowRate,
             tvCoverButtons = p[TV_COVER_BUTTONS] ?: d.tvCoverButtons,
             tvFrost = p[TV_FROST] ?: d.tvFrost,
+            tvPlayerShapes = p[TV_PLAYER_SHAPES] ?: d.tvPlayerShapes,
         )
     }
 
@@ -415,7 +423,7 @@ class SettingsStore(private val data: DataStore<Preferences>) {
     private val Defaults = mutablePreferencesOf().also { write(it, AppSettings()) }
 
     /** What belongs to one device: a folder on it, what makes its own speakers or headphones sound right, and how the TV looks. */
-    private val Here = setOf<Preferences.Key<*>>(LYRICS_FOLDER, EQUALIZER, EQ_GAINS, EQ_OWN, TV_COVER_BUTTONS, TV_FROST)
+    private val Here = setOf<Preferences.Key<*>>(LYRICS_FOLDER, EQUALIZER, EQ_GAINS, EQ_OWN, TV_COVER_BUTTONS, TV_FROST, TV_PLAYER_SHAPES)
 
     private val Synced: List<Preferences.Key<*>> = Defaults.asMap().keys.filter { it !in Here } + FONT
 
@@ -460,6 +468,7 @@ class SettingsStore(private val data: DataStore<Preferences>) {
         p[LYRICS_ONLINE] = new.lyricsOnline
         p[LYRICS_BLUR] = new.lyricsBlur
         p[LYRICS_GLOW] = new.lyricsGlow
+        p[LYRICS_EFFECTS] = new.lyricsEffects
         p[LYRICS_SIZE] = new.lyricsSize
         if (new.lyricsFolder != null) p[LYRICS_FOLDER] = new.lyricsFolder else p.remove(LYRICS_FOLDER)
         p[LYRICS_ON_COVER] = new.lyricsOnCover
@@ -482,6 +491,7 @@ class SettingsStore(private val data: DataStore<Preferences>) {
         p[SNOW_RATE] = new.snowRate
         p[TV_COVER_BUTTONS] = new.tvCoverButtons
         p[TV_FROST] = new.tvFrost
+        p[TV_PLAYER_SHAPES] = new.tvPlayerShapes
     }
 }
 

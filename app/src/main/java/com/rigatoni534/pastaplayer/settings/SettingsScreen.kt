@@ -858,6 +858,11 @@ private fun LazyListScope.lyricsPage(settings: AppSettings, onChange: SettingsCh
             "In the lyrics, words glow in the song's colour, as strongly as the singer sings them", settings.lyricsGlow) { v -> onChange { it.copy(lyricsGlow = v) } }
     }
     item {
+        ToggleRow(GroupPosition.Middle, true, R.drawable.ms_auto_awesome, "Full screen effects",
+            "Posters, scenery and sparks in full screen lyrics. Off, they look as they do on Now Playing",
+            settings.lyricsEffects) { v -> onChange { it.copy(lyricsEffects = v) } }
+    }
+    item {
         ToggleRow(GroupPosition.Middle, true, R.drawable.ms_album, "On the cover",
             "With the lyrics closed, the line being sung shows over the album cover (for songs with synced lyrics)",
             settings.lyricsOnCover) { v -> onChange { it.copy(lyricsOnCover = v) } }

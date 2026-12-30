@@ -246,6 +246,21 @@ object PlayerController {
 
     fun remove(index: Int) = withPlayer { it.removeMediaItem(index) }
 
+    /**
+     * Has the song at [index] play just before the one at [before]. It's taken out and put back in,
+     * which moves it in the order it plays in whether or not that's shuffled.
+     */
+    fun playBefore(index: Int, before: Int) {
+        fun move(p: Player) {
+            val all = 0 until p.mediaItemCount
+            if (index == before || index == p.currentMediaItemIndex || index !in all || before !in all) return
+            val item = p.getMediaItemAt(index)
+            p.removeMediaItem(index)
+            p.addMediaItem(if (before > index) before - 1 else before, item)
+        }
+        LivePlayer.now?.let(::move) ?: withPlayer(::move)
+    }
+
     fun toggleShuffle() = withPlayer { it.shuffleModeEnabled = !it.shuffleModeEnabled }
 
     /** Off → all → one → off. */
