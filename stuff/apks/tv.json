@@ -1,9 +1,9 @@
 {
-  "version": "1.2.2",
-  "name": "PastaPlayer for TV 1.2.2",
-  "notes": "PastaPlayer 1.2.2: favorite your songs, and control the music from your home screen.\n\n**New**\n- **Favorites:** tap the heart in the player, or add a song from its menu. They're kept in Library → Playlists, and sync between your phone and PC.\n- **Better Together:** a home screen that supports it can play, pause, skip and seek, and show the line being sung. It works while \"Play together\" is on (Settings → Better Together).\n\n**Mac:** there's no download. Paste this into Terminal and it builds PastaPlayer, puts it in Applications and opens it:\n\n```sh\nd=$(mktemp -d) && curl -L https://github.com/rigatoni534/PastaPlayer-Redux/archive/refs/heads/main.tar.gz | tar xz -C \"$d\" && bash \"$d\"/PastaPlayer-Redux-main/build-mac.command\n```",
+  "version": "1.2.3",
+  "name": "PastaPlayer for TV 1.2.3",
+  "notes": "PastaPlayer 1.2.3: home screens can control the TV app too.\n\n**New**\n- **Better Widget, word by word:** the home screen widget can light each word as it's sung.\n- **A new Better Together page** (Settings → Better Together), with a working preview of the widget.\n- **Better Together on Android TV:** a home screen that supports it can play, pause, skip and seek, and show the line being sung, for music playing on the TV. Music the TV is only showing from your phone or PC can't be controlled this way yet.\n\n**Mac:** there's no download. Paste this into Terminal and it builds PastaPlayer, puts it in Applications and opens it:\n\n```sh\nd=$(mktemp -d) && curl -L https://github.com/rigatoni534/PastaPlayer-Redux/archive/refs/heads/main.tar.gz | tar xz -C \"$d\" && bash \"$d\"/PastaPlayer-Redux-main/build-mac.command\n```",
   "apk": "PastaPlayer-TV.apk",
-  "file": "PastaPlayer-TV-1.2.2.apk",
-  "sha256": "77e1a2f7ebf7e8583340b68119cfddf993dd3d810ce4c295bbfb599be8d8afea",
+  "file": "PastaPlayer-TV-1.2.3.apk",
+  "sha256": "7b085baaf32381188a2b66fa03cc2024de2eec02d5ab1adbb3abb6e1bcae072d",
   "page": "https://rigatoni534.github.io/PastaPlayer-Redux/"
 }
