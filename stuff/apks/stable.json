@@ -1,9 +1,9 @@
 {
-  "version": "1.2.3",
-  "name": "PastaPlayer 1.2.3",
-  "notes": "PastaPlayer 1.2.3: home screens can control the TV app too.\n\n**New**\n- **Better Widget, word by word:** the home screen widget can light each word as it's sung.\n- **A new Better Together page** (Settings → Better Together), with a working preview of the widget.\n- **Better Together on Android TV:** a home screen that supports it can play, pause, skip and seek, and show the line being sung, for music playing on the TV. Music the TV is only showing from your phone or PC can't be controlled this way yet.\n\n**Mac:** there's no download. Paste this into Terminal and it builds PastaPlayer, puts it in Applications and opens it:\n\n```sh\nd=$(mktemp -d) && curl -L https://github.com/rigatoni534/PastaPlayer-Redux/archive/refs/heads/main.tar.gz | tar xz -C \"$d\" && bash \"$d\"/PastaPlayer-Redux-main/build-mac.command\n```",
+  "version": "1.3.3",
+  "name": "PastaPlayer 1.3.3",
+  "notes": "PastaPlayer 1.3.3: livelier full screen lyrics, and settings on the TV.\n\n**New**\n- **Full screen lyrics with far more going on:** words drop, spin, flip, wave, shoot in from the sides or take the screen one at a time, and no two lines in a row look alike. Each part of the song gets its own backdrop, and a chorus starts with confetti.\n- **TV settings:** buttons on the cover, frosted glass, snow, lyrics glow and blur.\n- **Buttons on the cover (TV):** Play here, Devices, Home and Settings are small circles on the album art that open to say what they do. You can put them back beside it.\n- **Snow on the TV,** in season.\n\n**Mac:** there's no download. Paste this into Terminal and it builds PastaPlayer, puts it in Applications and opens it:\n\n```sh\nd=$(mktemp -d) && curl -L https://github.com/rigatoni534/PastaPlayer-Redux/archive/refs/heads/main.tar.gz | tar xz -C \"$d\" && bash \"$d\"/PastaPlayer-Redux-main/build-mac.command\n```",
   "apk": "stable.apk",
-  "file": "PastaPlayer-1.2.3.apk",
-  "sha256": "61977521238c96a375be4d2d72c9f922d29a4bd848438316364a9b85bd2ec842",
+  "file": "PastaPlayer-1.3.3.apk",
+  "sha256": "48e61f55f503507871755dbf2b82e4c3b12768add4c20f6a697f23c92629e449",
   "page": "https://rigatoni534.github.io/PastaPlayer-Redux/"
 }
