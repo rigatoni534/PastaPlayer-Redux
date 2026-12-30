@@ -1,9 +1,9 @@
 {
-  "version": "1.1.2",
-  "name": "PastaPlayer 1.1.2",
-  "notes": "PastaPlayer 1.1.2: share your songs, Discord on your phone, and an equalizer.\n\n**New**\n- **Share a song or lines of its lyrics** as a picture or a video, in the song's own colors. A lyrics video plays that part of the song with the lines lighting up as they're sung.\n- **Discord on your phone** (Settings → Discord): friends see what you're listening to. It takes a 64-bit phone with Discord on it, and there's nothing to sign in to.\n- **Equalizer** on phones and PCs (Settings → Equalizer).\n- More say over Discord, the theme and the Now Playing screen: what the friends list says, any hue you like, the cover's shape, a volume bar and a straight seek bar.\n- **PC:** a card with the cover when a new song comes on, if you turn it on (Settings → Player).\n- **PC:** the tray's mini player has a close button.\n- **Android TV:** leave Now Playing with Back or the Home button, and Home turns into a screensaver of just the shapes.\n\n**Better**\n- Frosted glass that looks like it: grain, a lit edge, and more of what's behind showing through.\n- **Android TV:** the statistics scroll smoothly.\n\n**Fixed**\n- Searching no longer freezes the phone.\n- Going back keeps the page as it was, instead of animating everything in again.\n- The glow around lyrics fades out softly instead of being cut off at the side.\n\n**Mac:** there's no download. Paste this into Terminal and it builds PastaPlayer, puts it in Applications and opens it:\n\n```sh\nd=$(mktemp -d) && curl -L https://github.com/rigatoni534/PastaPlayer-Redux/archive/refs/heads/main.tar.gz | tar xz -C \"$d\" && bash \"$d\"/PastaPlayer-Redux-main/build-mac.command\n```",
+  "version": "1.2.2",
+  "name": "PastaPlayer 1.2.2",
+  "notes": "PastaPlayer 1.2.2: favorite your songs, and control the music from your home screen.\n\n**New**\n- **Favorites:** tap the heart in the player, or add a song from its menu. They're kept in Library → Playlists, and sync between your phone and PC.\n- **Better Together:** a home screen that supports it can play, pause, skip and seek, and show the line being sung. It works while \"Play together\" is on (Settings → Better Together).\n\n**Mac:** there's no download. Paste this into Terminal and it builds PastaPlayer, puts it in Applications and opens it:\n\n```sh\nd=$(mktemp -d) && curl -L https://github.com/rigatoni534/PastaPlayer-Redux/archive/refs/heads/main.tar.gz | tar xz -C \"$d\" && bash \"$d\"/PastaPlayer-Redux-main/build-mac.command\n```",
   "apk": "stable.apk",
-  "file": "PastaPlayer-1.1.2.apk",
-  "sha256": "db7192880b206e01107d1c8efd26ada926d5300153ec3a36c8e3aa5d8a509c8f",
+  "file": "PastaPlayer-1.2.2.apk",
+  "sha256": "1faff789d1f028ec3d455f218fc9f84b3afda1648fc7b80b8d48f4c0e7b947e4",
   "page": "https://rigatoni534.github.io/PastaPlayer-Redux/"
 }
