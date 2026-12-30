@@ -4,7 +4,7 @@ plugins {
 }
 
 /** The version, e.g. "0.6.1". */
-val appVersion = "1.3.4"
+val appVersion = "1.4.3"
 /** The once-in-a-lifetime fourth number. Never reset it; it only shows when [showTiny] is on. */
 val tinyNumber = 1
 val showTiny = false

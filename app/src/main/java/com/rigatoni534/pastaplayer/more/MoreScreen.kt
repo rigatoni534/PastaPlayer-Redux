@@ -328,6 +328,7 @@ private fun AboutCard(ready: LibraryState.Ready?) {
                 Column {
                     Text("PastaPlayer", style = MaterialTheme.typography.headlineMediumEmphasized)
                     Text("Version " + AppChannel.displayVersion, style = MaterialTheme.typography.titleMedium)
+                    Text("Made by rigatoni534", style = MaterialTheme.typography.titleSmall)
                     Text("A music player that's all about expression", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
                 }
             }
