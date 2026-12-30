@@ -34,6 +34,17 @@ class NowLineTest {
     }
 
     @Test
+    fun wordsAreWhereTheyAreInTheLineBackingVocalsToo() {
+        val backed = LrcParser.parse("[00:10.00]hold on (hold on) to me\n[00:14.00]", LyricsSource.Sidecar)!!
+        // There's an intro before it.
+        val at = backed.lines.indexOfFirst { !it.isBreak }
+        val words = CarbonaraSync(backed.lines) { backed.endOf(it, 20_000) }.inLine(at)
+        val line = backed.lines[at].text
+        assertEquals(listOf("hold", "on", "hold", "on", "to", "me"), words.map { line.substring(it.from, it.to) })
+        assertTrue(words.all { it.endMs > it.startMs && it.startMs >= 10_000 })
+    }
+
+    @Test
     fun theLastLine() {
         val now = lyrics.nowLine(25_000, 30_000)
         assertEquals("three", now.line)

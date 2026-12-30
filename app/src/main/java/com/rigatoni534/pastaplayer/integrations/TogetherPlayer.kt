@@ -1,7 +1,9 @@
 package com.rigatoni534.pastaplayer.integrations
 
+import android.content.ContentUris
 import android.content.Context
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -15,12 +17,14 @@ import com.rigatoni534.pastaplayer.lyrics.LyricsRepository
 import com.rigatoni534.pastaplayer.lyrics.LyricsState
 import com.rigatoni534.pastaplayer.lyrics.NowLine
 import com.rigatoni534.pastaplayer.lyrics.Performance
+import com.rigatoni534.pastaplayer.lyrics.WordTiming
 import com.rigatoni534.pastaplayer.lyrics.nowLine
 import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -38,7 +42,14 @@ class TogetherPlayer(
     private val scope: CoroutineScope,
 ) : Player.Listener {
     /** What a subscriber is told: compared to what they were told last, so only news goes out. */
-    private data class Told(val state: String, val mediaId: String? = null, val line: NowLine? = null) {
+    private data class Told(
+        val state: String,
+        val mediaId: String? = null,
+        val line: NowLine? = null,
+        /** The line's words, by their place in it: none for a break. */
+        val words: List<WordTiming> = emptyList(),
+        val wordLead: Long = 0,
+    ) {
         fun bundle() = Bundle().also { b ->
             b.putInt(CoolIntegrations.KeyProtocol, 1)
             b.putString(KeyState, state)
@@ -51,6 +62,13 @@ class TogetherPlayer(
                 l.endMs?.let { b.putLong(KeyLineEndMs, it) }
                 l.next?.let { b.putString(KeyNextLine, it) }
                 l.nextStartMs?.let { b.putLong(KeyNextStartMs, it) }
+            }
+            if (words.isNotEmpty()) {
+                b.putIntArray(KeyWordFrom, IntArray(words.size) { words[it].from })
+                b.putIntArray(KeyWordTo, IntArray(words.size) { words[it].to })
+                b.putLongArray(KeyWordStartMs, LongArray(words.size) { words[it].startMs })
+                b.putLongArray(KeyWordEndMs, LongArray(words.size) { words[it].endMs })
+                b.putLong(KeyWordLeadMs, wordLead)
             }
         }
     }
@@ -68,6 +86,7 @@ class TogetherPlayer(
     private var found: Lyrics? = null
     private var heardFor: Lyrics? = null
     private var heard: Performance? = null
+    private var hearJob: Job? = null
     private var shown: CarbonaraLyrics? = null
     private var shownDuration = 0L
 
@@ -151,17 +170,34 @@ class TogetherPlayer(
             heardFor = lyrics
             heard = null
             shown = null
-            if (s.lyricsListen) scope.launch {
-                val before = CarbonaraEar.recall(context, id, lyrics) ?: return@launch
-                if (heardFor !== lyrics) return@launch
-                heard = before
-                shown = null
-                wake.trySend(Unit)
-            }
+            hearJob?.cancel()
+            if (s.lyricsListen) hearJob = scope.launch { hear(id, lyrics, duration) }
         }
         val timed = shown?.takeIf { shownDuration == duration }
             ?: CarbonaraLyrics(lyrics, duration, heard).also { shown = it; shownDuration = duration }
-        return Told(StateSynced, id, timed.full.nowLine(player.currentPosition + LeadMs, duration))
+        val line = timed.full.nowLine(player.currentPosition + LeadMs, duration)
+        val words = if (line.isBreak) emptyList() else timed.timing.inLine(line.index)
+        return Told(StateSynced, id, line, words, timed.wordLead)
+    }
+
+    /**
+     * What Carbonara-Sync hears in the song: kept from before, or listened to now for whoever's waiting.
+     * Words are only timed for real once it has, and the lyrics may never be opened here.
+     */
+    private suspend fun hear(id: String, lyrics: Lyrics, durationMs: Long) {
+        fun take(p: Performance) {
+            if (heardFor !== lyrics) return
+            heard = p
+            shown = null
+            wake.trySend(Unit)
+        }
+        val before = CarbonaraEar.recall(context, id, lyrics)
+        if (before != null) return take(before)
+        // Once the song's settled. Only songs that are on this device.
+        delay(1_200)
+        val song = id.toLongOrNull() ?: return
+        if (subscribers.isEmpty() || durationMs <= 0) return
+        CarbonaraEar.listen(context, id, ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, song), lyrics, durationMs)?.let(::take)
     }
 
     private fun load(item: MediaItem, s: AppSettings) {
@@ -196,6 +232,11 @@ class TogetherPlayer(
         const val KeyLineEndMs = "line_end_ms"
         const val KeyNextLine = "next_line"
         const val KeyNextStartMs = "next_start_ms"
+        const val KeyWordFrom = "word_from"
+        const val KeyWordTo = "word_to"
+        const val KeyWordStartMs = "word_start_ms"
+        const val KeyWordEndMs = "word_end_ms"
+        const val KeyWordLeadMs = "word_lead_ms"
 
         const val StateNothing = "nothing"
         const val StateLoading = "loading"

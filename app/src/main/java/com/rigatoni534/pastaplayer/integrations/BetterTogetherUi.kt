@@ -3,19 +3,24 @@
 package com.rigatoni534.pastaplayer.integrations
 
 import android.content.Context
+import android.net.Uri
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,45 +30,50 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
-import com.rigatoni534.pastaplayer.ui.keepMoving
+import androidx.media3.common.MediaItem
 import com.rigatoni534.pastaplayer.R
+import com.rigatoni534.pastaplayer.lyrics.LeadMs
+import com.rigatoni534.pastaplayer.lyrics.Lyrics
+import com.rigatoni534.pastaplayer.lyrics.LyricsLoader
+import com.rigatoni534.pastaplayer.lyrics.LyricsPrefs
+import com.rigatoni534.pastaplayer.lyrics.LyricsState
+import com.rigatoni534.pastaplayer.lyrics.rememberCarbonara
+import com.rigatoni534.pastaplayer.lyrics.rememberLyrics
+import com.rigatoni534.pastaplayer.music.AlbumArt
 import com.rigatoni534.pastaplayer.playback.PlayerController
+import com.rigatoni534.pastaplayer.player.cover
 import com.rigatoni534.pastaplayer.player.rememberCoverScheme
 import com.rigatoni534.pastaplayer.settings.Group
 import com.rigatoni534.pastaplayer.settings.GroupPosition
-import com.rigatoni534.pastaplayer.ui.glass.FilledTonalButton
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.math.PI
-import kotlin.math.sin
+import com.rigatoni534.pastaplayer.ui.WavySeekBar
+import com.rigatoni534.pastaplayer.ui.keepMoving
 
 /** How many songs PastaPlayer and an allowed Pastaboard have played together. */
 object Together {
@@ -83,245 +93,167 @@ object Together {
     }
 }
 
-/** Seconds since this showed, counting only while [running]. */
+/**
+ * The Better Widget as it sits on a home screen (Hearth's), playing what's on here: it works, and the
+ * line lights up word by word. With Play together off it has no lyrics, as on the home screen.
+ */
 @Composable
-private fun rememberClock(running: Boolean): () -> Float {
-    var time by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(running) {
+internal fun WidgetPreview(enabled: Boolean, prefs: LyricsPrefs) {
+    val item = PlayerController.current
+    val cover = item?.cover
+    MaterialTheme(colorScheme = rememberCoverScheme(cover), typography = MaterialTheme.typography, motionScheme = MaterialTheme.motionScheme, shapes = MaterialTheme.shapes) {
+        val c = MaterialTheme.colorScheme
+        Surface(shape = RoundedCornerShape(32.dp), color = c.surfaceContainerHigh, contentColor = c.onSurface, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Record(cover)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            item?.mediaMetadata?.title?.toString() ?: "Ready when you are",
+                            style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 1, modifier = Modifier.basicMarquee(),
+                        )
+                        Text(
+                            if (item == null) "Play something to try it" else item.mediaMetadata.artist?.toString().orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, modifier = Modifier.basicMarquee(),
+                        )
+                    }
+                }
+                if (item != null) {
+                    Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.CenterStart) {
+                        if (enabled) key(item.mediaId) { SungLine(item, prefs) } else Note("Play together is off")
+                    }
+                    Seek()
+                    Buttons()
+                }
+            }
+        }
+    }
+}
+
+/** The cover turns slowly in a cookie while the song plays, like a record. */
+@Composable
+private fun Record(cover: Uri?) {
+    val playing = PlayerController.isPlaying
+    var turn by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(playing) {
         var last = 0L
-        if (running) keepMoving { t ->
-            if (last != 0L) time += ((t - last) / 1e9f).coerceAtMost(0.05f)
+        if (playing) keepMoving { t ->
+            if (last != 0L) turn += ((t - last) / 1e9f).coerceAtMost(0.05f) * 18f
             last = t
         }
     }
-    return { time }
+    AlbumArt(cover, Modifier.size(72.dp).graphicsLayer { rotationZ = turn }, MaterialShapes.Cookie9Sided.toShape(), 30.dp)
 }
 
-/**
- * The two apps, joined by a noodle. While they're connected and a song plays, the noodle ripples
- * and notes ride along it from PastaPlayer to the keyboard; when they aren't, it hangs in two.
- */
+/** The line being sung, each word lighting as it's reached, with the next one waiting under it. */
 @Composable
-internal fun TogetherHero(enabled: Boolean) {
-    val context = LocalContext.current
-    LaunchedEffect(Unit) { Together.load(context) }
+private fun SungLine(item: MediaItem, prefs: LyricsPrefs) {
+    val loader = rememberLyrics(item, prefs)
+    when (val now = loader.state) {
+        is LyricsState.Loading -> {}
+        is LyricsState.Missing -> Note("No lyrics")
+        is LyricsState.Found -> if (now.lyrics.synced) Words(loader, now.lyrics) else Note("Lyrics aren't timed")
+    }
+}
+
+@Composable
+private fun Words(loader: LyricsLoader, lyrics: Lyrics) {
     val c = MaterialTheme.colorScheme
-    val linked = enabled && CoolIntegrations.hosts.any { it.allowed }
-    val waiting = CoolIntegrations.needsAllowing.takeIf { enabled }
-    val playing = PlayerController.isPlaying
-    val join by animateFloatAsState(if (linked) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 60f), label = "join")
-    val clock = rememberClock(playing || linked)
-    val note = painterResource(R.drawable.ms_music_note_fill)
-    Group(GroupPosition.Single) {
-        Box(
-            Modifier.fillMaxWidth().height(132.dp).drawBehind {
-                val t = clock()
-                val y = size.height / 2
-                val from = 62.dp.toPx()
-                val to = size.width - 62.dp.toPx()
-                val lively = if (linked && playing) 1f else 0.35f
-                val stroke = Stroke(7.dp.toPx(), cap = StrokeCap.Round)
-                // How far off the middle the noodle is, [f] of the way along: still at both ends.
-                fun sag(f: Float): Float {
-                    val wave = sin((f * 3.2f - t * 0.45f) * 2 * PI.toFloat()) * 9.dp.toPx() * lively
-                    return wave * sin(f * PI.toFloat())
-                }
-                // Apart, each half droops toward the bottom.
-                fun droop(f: Float): Float {
-                    val k = if (f < 0.5f) f * 2 else (1 - f) * 2
-                    return (1f - join) * k * k * 34.dp.toPx()
-                }
-                val gap = 0.09f * (1f - join).coerceIn(0f, 1f)
-                fun piece(a: Float, b: Float) {
-                    val path = Path()
-                    val steps = 40
-                    for (i in 0..steps) {
-                        val f = a + (b - a) * i / steps
-                        val x = from + (to - from) * f
-                        if (i == 0) path.moveTo(x, y + sag(f) + droop(f)) else path.lineTo(x, y + sag(f) + droop(f))
-                    }
-                    drawPath(path, lerp(c.outlineVariant, c.primary, join.coerceIn(0f, 1f)), style = stroke)
-                }
-                if (gap < 0.004f) piece(0f, 1f) else {
-                    piece(0f, 0.5f - gap)
-                    piece(0.5f + gap, 1f)
-                }
-                if (linked && playing) for (i in 0 until 3) {
-                    val f = (t * 0.16f + i / 3f) % 1f
-                    val s = 22.dp.toPx() * sin(f * PI.toFloat()).coerceIn(0f, 1f)
-                    if (s < 1f) continue
-                    val x = from + (to - from) * f
-                    drawContext.canvas.save()
-                    drawContext.transform.translate(x - s / 2, y + sag(f) - s - 8.dp.toPx())
-                    with(note) { draw(androidx.compose.ui.geometry.Size(s, s), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(c.tertiary)) }
-                    drawContext.canvas.restore()
-                }
-            },
-        ) {
-            Friend(R.drawable.ms_music_note_fill, "PastaPlayer", MaterialShapes.Cookie9Sided, c.primary, c.onPrimary, clock, playing, Modifier.align(Alignment.CenterStart))
-            Friend(
-                R.drawable.ms_keyboard, "Pastaboard", MaterialShapes.Clover4Leaf,
-                if (linked) c.tertiary else c.surfaceContainerHighest, if (linked) c.onTertiary else c.onSurfaceVariant,
-                clock, playing && linked, Modifier.align(Alignment.CenterEnd),
-            )
-        }
+    val position = PlayerController.rememberFramePosition()
+    val synced = rememberCarbonara(loader, lyrics, position)
+    val at by remember(synced) { derivedStateOf { synced.full.indexAt(position.value + LeadMs) } }
+    val words = remember(synced, at) { if (at in synced.full.lines.indices) synced.timing.inLine(at) else emptyList() }
+    val lit by remember(synced, words) { derivedStateOf { words.count { position.value + synced.wordLead >= it.startMs } } }
+    val line = synced.full.lines.getOrNull(at)?.text.orEmpty()
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
-            when {
-                linked -> "Better together"
-                waiting != null -> "Almost there"
-                !enabled -> "Playing solo"
-                else -> "Missing its other half"
+            if (line.isBlank()) AnnotatedString("♪") else buildAnnotatedString {
+                append(line)
+                for (w in words.take(lit)) addStyle(SpanStyle(color = c.primary), w.from, w.to)
             },
-            style = MaterialTheme.typography.headlineSmallEmphasized,
+            style = MaterialTheme.typography.titleMediumEmphasized,
+            color = if (line.isBlank()) c.primary else c.onSurface.copy(alpha = 0.4f),
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            when {
-                linked && Together.songs > 1 -> "${Together.songs} songs played with your keyboard so far."
-                linked -> "Play something, then open your keyboard anywhere."
-                waiting != null -> "Pastaboard is waiting for you to allow PastaPlayer."
-                !enabled -> "Turn on Play together and your keyboard joins in with your music."
-                CoolIntegrations.hosts.isEmpty() -> "Get Pastaboard Experimental, PastaPlayer's sister keyboard, and it joins in with your music."
-                else -> "Pastaboard isn't using PastaPlayer right now. See Connection below."
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = c.onSurfaceVariant,
-        )
-        if (waiting != null) {
-            Spacer(Modifier.height(10.dp))
-            FilledTonalButton(onClick = { CoolIntegrations.manage(context, waiting.host) }) { Text("Allow in Pastaboard") }
+        synced.full.lines.drop(at + 1).firstOrNull { !it.isBreak }?.let {
+            Text(it.text, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
-private fun Friend(@DrawableRes icon: Int, name: String, shape: RoundedPolygon, color: Color, on: Color, clock: () -> Float, dancing: Boolean, modifier: Modifier) {
-    val dance by animateFloatAsState(if (dancing) 1f else 0f, spring(stiffness = 40f), label = "dance")
-    val hop = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    val cut = shape.toShape()
-    Column(
-        modifier.pointerInput(Unit) {
-            detectTapGestures {
-                scope.launch {
-                    hop.snapTo(1f)
-                    hop.animateTo(0f, spring(dampingRatio = 0.3f, stiffness = 220f))
-                }
-            }
-        },
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier
-                .size(72.dp)
-                .graphicsLayer {
-                    val t = clock()
-                    rotationZ = sin(t * 2.4f) * 9f * dance + hop.value * 40f
-                    val s = 1f + 0.05f * dance * sin(t * 4.8f) - 0.2f * hop.value
-                    scaleX = s
-                    scaleY = s
-                }
-                .clip(cut)
-                .background(color),
-            contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(icon), null, Modifier.size(34.dp), tint = on) }
-        Text(name, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
-    }
-}
+private fun Note(text: String) =
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-private val Rows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
-
-/**
- * A little Pastaboard wearing the song's colours, as the real one does with Song colors on. It types
- * out what its Share Song button would, ripples while music plays, and its keys can be pressed.
- */
 @Composable
-internal fun KeyboardPreview(enabled: Boolean) {
-    val item = PlayerController.current
-    val playing = PlayerController.isPlaying
-    val cover = item?.mediaMetadata?.artworkUri.takeIf { enabled }
-    val song = item?.let { m ->
-        val title = m.mediaMetadata.title?.toString().orEmpty()
-        val artist = m.mediaMetadata.artist?.toString().orEmpty()
-        if (artist.isBlank()) "♪ $title" else "♪ $title by $artist"
-    }
-    // What's in the message box: the song, typed out a letter at a time, or whatever's tapped.
-    var typed by remember { mutableStateOf("") }
-    var mine by remember { mutableStateOf(false) }
-    var pressed by remember { mutableStateOf<Char?>(null) }
-    LaunchedEffect(song, enabled) {
-        mine = false
-        typed = ""
-        val text = if (!enabled) "just a keyboard" else song ?: "play something!"
-        for (ch in text) {
-            if (mine) break
-            typed += ch
-            pressed = ch.lowercaseChar()
-            delay(70)
-            pressed = null
-            delay(25)
-        }
-    }
-    val clock = rememberClock(playing && enabled)
-    val live by animateFloatAsState(if (playing && enabled) 1f else 0f, spring(stiffness = 40f), label = "keysLive")
-    MaterialTheme(colorScheme = rememberCoverScheme(cover), typography = MaterialTheme.typography, motionScheme = MaterialTheme.motionScheme, shapes = MaterialTheme.shapes) {
-        val c = MaterialTheme.colorScheme
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.primaryContainer).padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(
-                Modifier.fillMaxWidth().clip(CircleShape).background(c.surfaceContainerLowest.copy(alpha = 1f)).padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(typed, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.StartEllipsis)
-                Icon(painterResource(R.drawable.ms_music_note_fill), null, Modifier.size(18.dp), tint = c.primary)
-            }
-            Rows.forEachIndexed { r, row ->
-                Row(Modifier.padding(horizontal = (r * 12).dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    row.forEachIndexed { i, ch ->
-                        val down = pressed == ch
-                        val push by animateFloatAsState(if (down) 1f else 0f, spring(dampingRatio = 0.4f, stiffness = 700f), label = "key")
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .height(40.dp)
-                                .graphicsLayer {
-                                    // A wave runs through the keys, from one corner to the other.
-                                    val wave = sin(clock() * 3.4f - (i + r * 1.6f) * 0.6f) * live
-                                    translationY = -wave * 2.dp.toPx()
-                                    scaleX = 1f + 0.2f * push
-                                    scaleY = 1f + 0.2f * push
-                                }
-                                .clip(RoundedCornerShape(10.dp))
-                                .drawBehind {
-                                    val wave = (sin(clock() * 3.4f - (i + r * 1.6f) * 0.6f) * 0.5f + 0.5f) * live
-                                    drawRect(lerp(lerp(c.surfaceContainerLowest.copy(alpha = 1f), c.secondaryContainer, 0.35f + 0.65f * wave), c.primary, push.coerceIn(0f, 1f)))
-                                }
-                                .pointerInput(ch) {
-                                    detectTapGestures(onPress = {
-                                        if (!mine) typed = ""
-                                        mine = true
-                                        typed += ch
-                                        pressed = ch
-                                        tryAwaitRelease()
-                                        pressed = null
-                                    })
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) { Text("$ch", style = MaterialTheme.typography.titleMedium, color = if (down) c.onPrimary else c.onSurface) }
-                    }
-                }
-            }
+private fun Seek() {
+    val position by PlayerController.rememberPosition()
+    var dragged by remember(PlayerController.current?.mediaId) { mutableStateOf<Float?>(null) }
+    val duration = PlayerController.duration.coerceAtLeast(1L)
+    val fraction = dragged ?: (position.toFloat() / duration).coerceIn(0f, 1f)
+    Column {
+        WavySeekBar(
+            fraction, PlayerController.isPlaying,
+            onDrag = { dragged = it },
+            onSeek = {
+                dragged = null
+                PlayerController.seekTo((it * duration).toLong())
+            },
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            val style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+            Text(songTime((fraction * duration).toLong()), style = style, color = muted)
+            Text(songTime(duration), style = style, color = muted)
         }
     }
 }
 
-/** What the pair can do, each with whether Pastaboard has it on for PastaPlayer. */
+private fun songTime(ms: Long): String {
+    val s = ms / 1000
+    return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
+}
+
+/** Previous, play and next. The one that's held stretches and pushes the others aside. */
+@Composable
+private fun Buttons() {
+    val c = MaterialTheme.colorScheme
+    val playing = PlayerController.isPlaying
+    Row(Modifier.fillMaxWidth().height(60.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PushButton(R.drawable.ms_skip_previous_fill, "Previous song", 1f, c.secondaryContainer, c.onSecondaryContainer, 30.dp) { PlayerController.previous() }
+        // Round while it's paused, squarer while it plays.
+        PushButton(
+            if (playing) R.drawable.ms_pause_fill else R.drawable.ms_play_arrow_fill,
+            if (playing) "Pause" else "Play", 1.6f, c.primary, c.onPrimary, if (playing) 18.dp else 30.dp,
+        ) { PlayerController.toggle() }
+        PushButton(R.drawable.ms_skip_next_fill, "Next song", 1f, c.secondaryContainer, c.onSecondaryContainer, 30.dp) { PlayerController.next() }
+    }
+}
+
+@Composable
+private fun RowScope.PushButton(@DrawableRes icon: Int, label: String, share: Float, color: Color, on: Color, corner: Dp, onClick: () -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    val press = remember { MutableInteractionSource() }
+    val held by press.collectIsPressedAsState()
+    val width by animateFloatAsState(if (held) share * 1.25f else share, motion.fastSpatialSpec(), label = "push")
+    val round by animateFloatAsState(if (held) 14f else corner.value, motion.fastSpatialSpec(), label = "corner")
+    Box(
+        Modifier
+            .weight(width.coerceAtLeast(0.1f))
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(round.coerceAtLeast(0f).dp))
+            .background(color)
+            .clickable(press, ripple(), onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(painterResource(icon), label, Modifier.size(28.dp), tint = on) }
+}
+
+/** What they do together, the keyboard's ones each with whether Pastaboard has it on for PastaPlayer. */
 @Composable
 internal fun TogetherPerks(enabled: Boolean) {
     val host = CoolIntegrations.hosts.firstOrNull { it.allowed }?.takeIf { enabled }
     Column(Modifier.padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Perk(GroupPosition.Middle, R.drawable.ms_music_note_fill, MaterialShapes.Cookie9Sided, "Better Widget", "Hearth, PastaPlayer's sister home screen, plays, skips, seeks and sings along.", null)
         Perk(GroupPosition.Middle, R.drawable.ms_palette, MaterialShapes.Sunny, "Song colors", "The keys take on the colors of the song that's playing.", host?.songColors)
         Perk(GroupPosition.Middle, R.drawable.ms_chat_bubble, MaterialShapes.Pentagon, "Share Song", "One button types the song into a message, and can send the file too.", host?.shareSong)
         Perk(GroupPosition.Last, R.drawable.ms_lock, MaterialShapes.Cookie6Sided, "Just between them", "It all stays on your phone. Pause for good and the keyboard forgets the song.", null)

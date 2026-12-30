@@ -48,6 +48,10 @@
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
+            <!-- How a home screen finds PastaPlayer (Better Together). -->
+            <intent-filter>
+                <action android:name="com.rigatoni534.coolintegration.PLAYER" />
+            </intent-filter>
         </service>
     </application>
 </manifest>

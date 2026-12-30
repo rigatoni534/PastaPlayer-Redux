@@ -94,16 +94,17 @@ import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import com.rigatoni534.pastaplayer.R
+import com.rigatoni534.pastaplayer.lyrics.LyricsPrefs
 import com.rigatoni534.pastaplayer.extras.PastaSongs
 import com.rigatoni534.pastaplayer.extras.SnowBus
 import com.rigatoni534.pastaplayer.extras.SuperstormFrom
 import com.rigatoni534.pastaplayer.extras.snowSeason
 import com.rigatoni534.pastaplayer.integrations.CoolIntegrations
-import com.rigatoni534.pastaplayer.integrations.KeyboardPreview
 import com.rigatoni534.pastaplayer.integrations.PastaboardDetails
 import com.rigatoni534.pastaplayer.integrations.PastaboardStatus
-import com.rigatoni534.pastaplayer.integrations.TogetherHero
+import com.rigatoni534.pastaplayer.integrations.Together
 import com.rigatoni534.pastaplayer.integrations.TogetherPerks
+import com.rigatoni534.pastaplayer.integrations.WidgetPreview
 import com.rigatoni534.pastaplayer.lyrics.CarbonaraEar
 import com.rigatoni534.pastaplayer.lyrics.LyricsFolder
 import com.rigatoni534.pastaplayer.music.ArtistNames
@@ -142,7 +143,7 @@ private enum class SettingsPage(
     Player("Player", "The seek bar, how artists are written, and a few songs", R.drawable.ms_graphic_eq),
     Equalizer("Equalizer", "Bass, treble and presets for what you play", R.drawable.ms_equalizer),
     // Keeps its old name in code: Better Together used to be called Cool Integrations.
-    Cool("Better Together", "PastaPlayer and Pastaboard, the keyboard, as a pair", R.drawable.ms_interests),
+    Cool("Better Together", "Your home screen and keyboard, joined in", R.drawable.ms_interests),
     Sync("Sync", "Your phone, PC and TV, all the same", R.drawable.ms_devices),
     Discord("Discord", "Show friends what you're listening to", R.drawable.ms_headphones),
 }
@@ -793,14 +794,18 @@ private fun PastaSongsRow() {
 
 /** Better Together (Cool Integrations in the code and the protocol). */
 private fun LazyListScope.coolPage(settings: AppSettings, onChange: SettingsChange) {
-    item { TogetherHero(settings.coolNowPlaying) }
-    item { SectionHeader("Your keyboard with this song") }
-    item { KeyboardPreview(settings.coolNowPlaying) }
+    item { SectionHeader("On your home screen") }
+    item {
+        WidgetPreview(
+            settings.coolNowPlaying,
+            LyricsPrefs(online = settings.lyricsOnline, folder = settings.lyricsFolder, listen = settings.lyricsListen),
+        )
+    }
     item { SectionHeader("What they do together") }
     item {
         val context = LocalContext.current
         ToggleRow(GroupPosition.First, true, R.drawable.ms_interests, "Play together",
-            "PastaPlayer tells Pastaboard what's playing. Only once you allow PastaPlayer in Pastaboard.",
+            "Widgets get the lyrics, and Pastaboard hears what's playing once you allow PastaPlayer there.",
             settings.coolNowPlaying) { v ->
             onChange { it.copy(coolNowPlaying = v) }
             // On: say hello (so PastaPlayer shows up in Pastaboard). Off: the keyboard forgets the song now.
@@ -808,13 +813,17 @@ private fun LazyListScope.coolPage(settings: AppSettings, onChange: SettingsChan
         }
     }
     item { TogetherPerks(settings.coolNowPlaying) }
-    item { SectionHeader("Connection") }
+    item { SectionHeader("Your keyboard") }
     item { PastaboardStatus(settings.coolNowPlaying) }
     item { PastaboardDetails(settings.coolNowPlaying) }
     item {
+        val context = LocalContext.current
+        LaunchedEffect(Unit) { Together.load(context) }
+        val songs = Together.songs
         // "Cool Integrations" is what Pastaboard itself calls it.
         Text(
-            "Pastaboard keeps what PastaPlayer sends in memory only, and only uses it on your phone. You can turn PastaPlayer " +
+            (if (songs > 1) "$songs songs played with your keyboard so far. " else "") +
+                "Pastaboard keeps what PastaPlayer sends in memory only, and only uses it on your phone. You can turn PastaPlayer " +
                 "off there at any time (in Pastaboard: More → Experimental → Cool Integrations → Apps).",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

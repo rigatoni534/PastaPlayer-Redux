@@ -113,6 +113,13 @@ class CarbonaraSync(val lines: List<LyricLine>, val heard: Performance? = null, 
         if (behind[index] == null) behind[index] = found.second
     }
 
+    /** Every word of line [index], backing vocals too, by its place in the line as it's written. */
+    fun inLine(index: Int): List<WordTiming> {
+        val v = vocals[index]
+        fun placed(words: List<WordTiming>, back: Boolean) = words.mapNotNull { w -> v.inLine(w.from, w.to, back)?.let { w.copy(from = it.first, to = it.last + 1) } }
+        return (placed(words(index), false) + placed(backing(index), true)).sortedBy { it.from }
+    }
+
     /** When the last word of line [index] is done. */
     fun sungUntil(index: Int): Long = maxOf(words(index).lastOrNull()?.endMs ?: 0, backing(index).lastOrNull()?.endMs ?: 0).takeIf { it > 0 } ?: endOf(index)
 

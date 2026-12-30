@@ -65,6 +65,12 @@ class Vocals(val text: String) {
         return (p.first()..p.last()) to back
     }
 
+    /** Where characters [from] until [to] of [lead] (or of [backing], if [back]) are in the line itself. */
+    fun inLine(from: Int, to: Int, back: Boolean): IntRange? {
+        val at = text.indices.filter { place[it] != Gone && (place[it] < 0) == back && (if (back) -1 - place[it] else place[it]) in from until to }
+        return if (at.isEmpty()) null else at.first()..at.last()
+    }
+
     private companion object {
         const val Gone = Int.MAX_VALUE
     }
