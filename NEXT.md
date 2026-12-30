@@ -16,6 +16,9 @@ delete this file when it's empty.
 - Don't release or bump the version until asked. A push to `main` always builds and tests, and publishes
   only if `appVersion` in `app/build.gradle.kts` isn't on the website yet. A release also needs
   `release-notes/v<version>.md`.
+- A release covers only the platforms in `.github/platforms` (android, tv, windows, linux, macos): set it,
+  with the commit, to what the update changes, so nothing waits on builds it doesn't need. Running the
+  workflow by hand has checkboxes instead. Versions are shared, so a device may skip some.
 - Glow belongs in the lyrics and nowhere else.
 - Don't change the Better Together (Cool Integrations) protocol: its names, keys and actions stay.
 - The PC version compiles the phone's own source. A new file in `app/src/main/java` that talks to Android

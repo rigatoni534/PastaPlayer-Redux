@@ -1,0 +1,7 @@
+# What the release being made covers, one a line: android tv windows linux macos.
+# Only these are built and published. Set it to what the update changes.
+android
+tv
+windows
+linux
+macos

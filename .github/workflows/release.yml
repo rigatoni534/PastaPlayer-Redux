@@ -16,6 +16,12 @@
 #      "PastaPlayer-TV", and phones never do (see Updater.isOurs). It's added after the phone's, because
 #      0.9.4 and older take the first APK of a release.
 #
+# Which of those a release covers is chosen with the commit, in .github/platforms, one a line (android, tv,
+# windows, linux, macos), or with the checkboxes when it's run by hand. The others aren't built or published,
+# and keep what they had; the draft release's title says which it's for. Version numbers are the same for
+# all of them, so a device may skip some. For macos there's still no download; it's checked that the app
+# builds on a Mac.
+#
 # It runs by itself on every push to main: it always builds and tests, and it
 # publishes (website + draft release) when the version isn't on the website yet. It can also be run
 # by hand from Actions > Release > Run workflow, with the branch set to "main".
@@ -45,6 +51,26 @@ on:
         description: "Draft a GitHub release (the backup download)"
         type: boolean
         default: true
+      android:
+        description: "Covers Android phones"
+        type: boolean
+        default: true
+      tv:
+        description: "Covers Android TV"
+        type: boolean
+        default: true
+      windows:
+        description: "Covers Windows"
+        type: boolean
+        default: true
+      linux:
+        description: "Covers Linux (ARM64)"
+        type: boolean
+        default: true
+      macos:
+        description: "Covers macOS (checked that it builds)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -61,12 +87,17 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
       github: ${{ steps.version.outputs.github }}
+      windows: ${{ steps.version.outputs.windows }}
+      linux: ${{ steps.version.outputs.linux }}
+      macos: ${{ steps.version.outputs.macos }}
     steps:
       - name: Check out
         uses: actions/checkout@v4
 
       - name: Work out the version
         id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           # versionName is appVersion, plus ".tinyNumber" when showTiny is true (see app/build.gradle.kts).
           version=$(sed -n 's/^val appVersion = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
@@ -85,9 +116,26 @@ jobs:
             echo "TAG=$tag"
             echo "NAME=$name"
             echo "APK=$apk"
-            if [ -f tv/build.gradle.kts ]; then echo "TV_APK=PastaPlayer-TV-$version.apk"; fi
           } >> "$GITHUB_ENV"
-          # By hand: publish where asked. On a push: only when this version isn't on the website yet.
+          # What's covered: the boxes ticked when run by hand, or else what the commit says.
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            list=$(for p in "android=${{ inputs.android }}" "tv=${{ inputs.tv }}" "windows=${{ inputs.windows }}" "linux=${{ inputs.linux }}" "macos=${{ inputs.macos }}"; do
+              if [ "${p#*=}" = true ]; then echo "${p%=*}"; fi
+            done)
+          else
+            list=$(sed 's/#.*//' .github/platforms | tr -d ' \t\r' | tr 'A-Z' 'a-z' | grep -v '^$' || true)
+          fi
+          [ -n "$list" ] || { echo "::error::No platform is chosen"; exit 1; }
+          # A misspelt one would quietly be left out, so it stops here.
+          if unknown=$(echo "$list" | grep -vxE 'android|tv|windows|linux|macos'); then echo "::error::Not a platform in .github/platforms: $unknown"; exit 1; fi
+          echo "Covering: $(echo $list)"
+          for p in android tv windows linux macos; do
+            if echo "$list" | grep -qx "$p"; then on=true; else on=false; fi
+            echo "${p^^}=$on" >> "$GITHUB_ENV"
+            echo "$p=$on" >> "$GITHUB_OUTPUT"
+            if [ "$p" = tv ] && [ "$on" = true ]; then echo "TV_APK=PastaPlayer-TV-$version.apk" >> "$GITHUB_ENV"; fi
+          done
+          # By hand: publish where asked. On a push: only when this version isn't on the website or a release yet.
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "WEBSITE=${{ inputs.website }}" >> "$GITHUB_ENV"
             echo "GITHUB_RELEASE=${{ inputs.github }}" >> "$GITHUB_ENV"
@@ -99,8 +147,9 @@ jobs:
               live=$(git show "FETCH_HEAD:stuff/apks/stable.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')
               [ -n "$live" ] || { echo "::error::Couldn't tell which version is on the website"; exit 1; }
             fi
-            if [ "$live" = "$version" ]; then
-              echo "$version is already on the website: building and testing only."
+            # One that doesn't cover the phone leaves the website's version as it was, so its release is looked for too.
+            if [ "$live" = "$version" ] || gh release view "$tag" > /dev/null 2>&1; then
+              echo "$version is already out: building and testing only."
               echo "WEBSITE=false" >> "$GITHUB_ENV"
               echo "GITHUB_RELEASE=false" >> "$GITHUB_ENV"
             else
@@ -139,10 +188,16 @@ jobs:
       - name: Run unit tests
         run: bash ./gradlew --no-daemon :app:testDebugUnitTest
 
-      - name: Build the release APK
-        run: bash ./gradlew --no-daemon :app:assembleRelease ${TV_APK:+:tv:assembleRelease}
+      - name: Build the release APKs
+        if: env.ANDROID == 'true' || env.TV == 'true'
+        run: |
+          tasks=""
+          if [ "$ANDROID" = true ]; then tasks=":app:assembleRelease"; fi
+          if [ -n "$TV_APK" ]; then tasks="$tasks :tv:assembleRelease"; fi
+          bash ./gradlew --no-daemon $tasks
 
-      - name: Sign the APK
+      - name: Sign the APKs
+        if: env.ANDROID == 'true' || env.TV == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -161,16 +216,18 @@ jobs:
               --ks-pass "file:$RUNNER_TEMP/release.pass" --out "$2" "$RUNNER_TEMP/aligned.apk"
             "$bt/apksigner" verify --print-certs "$2" | grep "SHA-256"
           }
-          sign app/build/outputs/apk/release/app-release-unsigned.apk "$APK"
+          if [ "$ANDROID" = true ]; then sign app/build/outputs/apk/release/app-release-unsigned.apk "$APK"; fi
           if [ -n "$TV_APK" ]; then sign tv/build/outputs/apk/release/tv-release-unsigned.apk "$TV_APK"; fi
           rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/release.pass"
-          unzip -l "$APK" | grep -q "lib/arm64-v8a/libdiscord_partner_sdk.so" || { echo "::error::The APK came out without Discord"; exit 1; }
-          echo "SHA256=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          if [ "$ANDROID" = true ]; then
+            unzip -l "$APK" | grep -q "lib/arm64-v8a/libdiscord_partner_sdk.so" || { echo "::error::The APK came out without Discord"; exit 1; }
+            echo "SHA256=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          fi
           if [ -n "$TV_APK" ]; then echo "TV_SHA256=$(sha256sum "$TV_APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"; fi
 
       # For trying on a phone or a TV before a release: only a build signed here installs over a released one.
       - name: Keep the phone app of a build that isn't released
-        if: env.WEBSITE != 'true' && env.GITHUB_RELEASE != 'true'
+        if: env.WEBSITE != 'true' && env.GITHUB_RELEASE != 'true' && env.ANDROID == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: app-test
@@ -186,14 +243,14 @@ jobs:
           retention-days: 3
 
       - name: Publish on the website
-        if: env.WEBSITE == 'true'
+        if: env.WEBSITE == 'true' && (env.ANDROID == 'true' || env.TV == 'true')
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch --depth 1 origin pages
           git worktree add "$RUNNER_TEMP/site" FETCH_HEAD
           mkdir -p "$RUNNER_TEMP/site/stuff/apks"
-          cp "$APK" "$RUNNER_TEMP/site/stuff/apks/stable.apk"
+          if [ "$ANDROID" = true ]; then cp "$APK" "$RUNNER_TEMP/site/stuff/apks/stable.apk"; fi
           if [ -n "$TV_APK" ]; then cp "$TV_APK" "$RUNNER_TEMP/site/stuff/apks/PastaPlayer-TV.apk"; fi
           # The version files the apps' updaters and the website's download buttons read.
           python3 - "$RUNNER_TEMP/site/stuff/apks" <<'PY'
@@ -210,7 +267,8 @@ jobs:
                       "sha256": sha256,
                       "page": "https://rigatoni534.github.io/PastaPlayer-Redux/",
                   }, out, indent=2, ensure_ascii=False)
-          version_file("stable", "stable.apk", os.environ["NAME"], os.environ["APK"], os.environ["SHA256"])
+          if os.environ["ANDROID"] == "true":
+              version_file("stable", "stable.apk", os.environ["NAME"], os.environ["APK"], os.environ["SHA256"])
           if os.environ.get("TV_APK"):
               version_file("tv", "PastaPlayer-TV.apk", f"PastaPlayer for TV {os.environ['VERSION']}", os.environ["TV_APK"], os.environ["TV_SHA256"])
           PY
@@ -229,19 +287,33 @@ jobs:
         run: |
           notes="$RUNNER_TEMP/notes.md"
           cp "release-notes/$TAG.md" "$notes"
-          printf '\n**APK:** `%s` · SHA-256 `%s`\n\nAlso on the website: https://rigatoni534.github.io/PastaPlayer-Redux/#download\n' "$APK" "$SHA256" >> "$notes"
+          if [ "$ANDROID" = true ]; then printf '\n**APK:** `%s` · SHA-256 `%s`\n\nAlso on the website: https://rigatoni534.github.io/PastaPlayer-Redux/#download\n' "$APK" "$SHA256" >> "$notes"; fi
           if [ -n "$TV_APK" ]; then printf '\n**Android TV:** `%s` · SHA-256 `%s`\n' "$TV_APK" "$TV_SHA256" >> "$notes"; fi
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "A release for $TAG already exists; uploading the APK to it."
-            gh release upload "$TAG" "$APK" --clobber
+          # The title says which devices it's for, along with any it already said.
+          old=$(gh release view "$TAG" --json name --jq .name 2> /dev/null || true)
+          had=", $(echo "$old" | sed -n 's/.*(\(.*\))$/\1/p'), "
+          devices=""
+          count=0
+          for d in "Android=$ANDROID" "Android TV=$TV" "Windows=$WINDOWS" "Linux=$LINUX" "macOS=$MACOS"; do
+            if [ "${d#*=}" = true ] || [[ "$had" == *", ${d%=*}, "* ]] || [[ "$had" == ", all devices, " ]]; then
+              devices="${devices:+$devices, }${d%=*}"
+              count=$((count + 1))
+            fi
+          done
+          if [ "$count" = 5 ]; then devices="all devices"; fi
+          if [ -n "$old" ]; then
+            echo "A release for $TAG already exists; uploading to it."
+            gh release edit "$TAG" --title "$NAME ($devices)"
           else
-            gh release create "$TAG" "$APK" --draft --target "$(git rev-parse HEAD)" \
-              --title "$NAME" --notes-file "$notes"
+            gh release create "$TAG" --draft --target "$(git rev-parse HEAD)" --title "$NAME ($devices)" --notes-file "$notes"
           fi
+          # The phone's first: 0.9.4 and older take the first APK of a release.
+          if [ "$ANDROID" = true ]; then gh release upload "$TAG" "$APK" --clobber; fi
           if [ -n "$TV_APK" ]; then gh release upload "$TAG" "$TV_APK" --clobber; fi
 
   pc:
     needs: release
+    if: needs.release.outputs.windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 75
     defaults:
@@ -301,6 +373,7 @@ jobs:
 
   linux-arm64:
     needs: release
+    if: needs.release.outputs.linux == 'true'
     # Installers are made for the kind of computer they're made on.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
@@ -398,3 +471,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" PastaPlayer-*-linux-arm64.* --clobber
+
+  # There's no Mac download (build-mac.command builds it on the Mac itself): this checks that still works.
+  macos:
+    needs: release
+    if: needs.release.outputs.macos == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build it as build-mac.command does
+        run: bash ./gradlew -Ppastaplayer.pc --no-daemon :desktop:createDistributable
