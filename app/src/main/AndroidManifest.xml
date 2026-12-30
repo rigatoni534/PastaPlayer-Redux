@@ -15,6 +15,9 @@
 
     <!-- Staying awake while the TV plays songs from this phone. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- And staying reachable while it's browsing them (the second is what that kind of service asks for). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <!-- Sync: talking to your own devices on the same network (Android 17+ asks). Off until it's turned on. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
@@ -75,6 +78,12 @@
                 <action android:name="com.rigatoni534.coolintegration.PLAYER" />
             </intent-filter>
         </service>
+
+        <!-- Keeps the phone reachable while another device uses its music. -->
+        <service
+            android:name=".sync.LendingService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
 
         <!-- Hands a picture or video made for sharing to the app that's picked. -->
         <provider

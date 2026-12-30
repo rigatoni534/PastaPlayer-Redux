@@ -454,8 +454,14 @@ object Sync {
 
         private fun song(id: Long): Song? = (MusicLibrary.state.value as? LibraryState.Ready)?.song(id)
 
-        override suspend fun library(): List<ThereSong> = (MusicLibrary.state.value as? LibraryState.Ready)?.songs.orEmpty()
-            .map { ThereSong(it.id, SongKey(it.title, it.artist, it.album, it.durationMs), it.albumArtist, it.track + it.disc * 1_000) }
+        override suspend fun library(): List<ThereSong> {
+            // Someone's picking a song from here: stay reachable, or it can't be played once this app's left.
+            // Asked for now, while the app is most likely still on screen.
+            lent()
+            withContext(Dispatchers.Main) { LendingService.start(app) }
+            return (MusicLibrary.state.value as? LibraryState.Ready)?.songs.orEmpty()
+                .map { ThereSong(it.id, SongKey(it.title, it.artist, it.album, it.durationMs), it.albumArtist, it.track + it.disc * 1_000) }
+        }
 
         // Only songs in the library, by their number: nothing else on the device can be asked for.
         override fun file(kind: String, id: Long): SharedFile? {

@@ -33,6 +33,7 @@ val androidOnly = listOf(
     "integrations/CoolIntegrations.kt",
     "integrations/NowPlayingLink.kt",
     "integrations/TogetherPlayer.kt",
+    "sync/LendingService.kt",
     "sync/Nearby.kt",
     "sync/RemoteSongs.kt",
     "update/Updater.kt",
