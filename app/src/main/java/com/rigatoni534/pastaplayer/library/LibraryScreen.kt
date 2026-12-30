@@ -412,17 +412,25 @@ fun AlbumTile(album: Album, modifier: Modifier = Modifier, onClick: () -> Unit) 
             .clip(RoundedCornerShape(corner))
             .smartTap(MaterialTheme.colorScheme.secondaryContainer)
             .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onClick)
-            .padding(6.dp),
+            .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 12.dp),
     ) {
         AlbumArt(album.artUri, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(corner - 4.dp), iconSize = 40.dp)
         Spacer(Modifier.height(8.dp))
-        Text(album.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            album.title,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 2.dp),
+        )
+        Spacer(Modifier.height(2.dp))
         Text(
             album.artistText,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 2.dp),
         )
     }
 }

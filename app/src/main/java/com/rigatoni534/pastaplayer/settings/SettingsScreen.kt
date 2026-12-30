@@ -119,7 +119,9 @@ import com.rigatoni534.pastaplayer.ui.SmartMotion
 import com.rigatoni534.pastaplayer.ui.ThemePresetRow
 import com.rigatoni534.pastaplayer.ui.glass.FilledTonalButton
 import com.rigatoni534.pastaplayer.ui.glass.FilterChip
+import com.rigatoni534.pastaplayer.ui.glass.AlertDialog
 import com.rigatoni534.pastaplayer.ui.glass.IconButton
+import com.rigatoni534.pastaplayer.ui.smartTap
 import com.rigatoni534.pastaplayer.ui.glass.LargeFlexibleTopAppBar
 import com.rigatoni534.pastaplayer.ui.glass.Slider
 import com.rigatoni534.pastaplayer.ui.glass.Surface
@@ -136,8 +138,8 @@ private enum class SettingsPage(
     @param:DrawableRes val icon: Int,
 ) {
     Look("Look & feel", "Themes, colors, font", R.drawable.ms_palette),
-    Song("Song background", "The app follows the song that's playing", R.drawable.ms_album),
-    Glass("Liquid glass", "Glass bars, cards and popups, and where they show", R.drawable.ms_water_drop),
+    Song("Backgrounds", "Song cover backdrop, colors and live shapes", R.drawable.ms_album),
+    Glass("Glass", "Liquid glass or Material 3 frosted glass", R.drawable.ms_water_drop),
     Expressive("Expressive", "Faithful, Ultra and Smart Expressive", R.drawable.ms_auto_awesome),
     Lyrics("Lyrics", "Synced lyrics, their effects, and finding them online", R.drawable.ms_lyrics),
     Player("Player", "The seek bar, how artists are written, and a few songs", R.drawable.ms_graphic_eq),
@@ -256,22 +258,37 @@ private fun SettingsHome(shown: SettingsPage? = null, onOpen: (SettingsPage) -> 
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             // Pastaboard is a phone keyboard, so there's nothing to be together with on a PC.
-            val pages = SettingsPage.entries.filter { if (it == SettingsPage.Discord) hasDiscordPage else it != SettingsPage.Cool || !Device.isPc }
-            items(pages.size) { i ->
-                val p = pages[i]
-                CategoryRow(
-                    position = when (i) {
-                        0 -> GroupPosition.First
-                        pages.lastIndex -> GroupPosition.Last
-                        else -> GroupPosition.Middle
-                    },
-                    icon = p.icon,
-                    shape = p.shape(),
-                    title = p.title,
-                    summary = p.summary,
-                    index = i,
-                    selected = p == shown,
-                ) { onOpen(p) }
+            val groups = listOf(
+                "Appearance" to listOf(SettingsPage.Look, SettingsPage.Song, SettingsPage.Glass, SettingsPage.Expressive),
+                "Music" to listOf(SettingsPage.Player, SettingsPage.Lyrics, SettingsPage.Equalizer),
+                "Connected" to buildList {
+                    if (!Device.isPc) add(SettingsPage.Cool)
+                    add(SettingsPage.Sync)
+                    if (hasDiscordPage) add(SettingsPage.Discord)
+                },
+            )
+            var idx = 0
+            groups.forEach { (heading, pages) ->
+                item { SectionHeader(heading) }
+                pages.forEachIndexed { i, p ->
+                    val myIndex = idx++
+                    item(key = p.name) {
+                        CategoryRow(
+                            position = when {
+                                pages.size == 1 -> GroupPosition.Single
+                                i == 0 -> GroupPosition.First
+                                i == pages.lastIndex -> GroupPosition.Last
+                                else -> GroupPosition.Middle
+                            },
+                            icon = p.icon,
+                            shape = p.shape(),
+                            title = p.title,
+                            summary = p.summary,
+                            index = myIndex,
+                            selected = p == shown,
+                        ) { onOpen(p) }
+                    }
+                }
             }
         }
     }
@@ -432,6 +449,7 @@ private fun HueSlider(seed: Int, onPick: (Int) -> Unit) {
 }
 
 private fun LazyListScope.songPage(settings: AppSettings, onChange: SettingsChange) {
+    item { SectionHeader("Now playing") }
     item {
         Group(GroupPosition.First) {
             SettingTitle(R.drawable.ms_album, "Background")
@@ -449,6 +467,18 @@ private fun LazyListScope.songPage(settings: AppSettings, onChange: SettingsChan
         ToggleRow(GroupPosition.Last, true, R.drawable.ms_palette, "Song colors",
             "The whole app takes its colors from the album cover, in your palette style. Off: only the player does.",
             settings.songColors) { v -> onChange { it.copy(songColors = v) } }
+    }
+    item { SectionHeader("Everywhere") }
+    item {
+        ToggleRow(
+            GroupPosition.Single,
+            enabled = !settings.faithfulExpressive,
+            R.drawable.ms_auto_awesome,
+            "Live background everywhere",
+            if (settings.faithfulExpressive) "Unavailable while Faithful Expressive is on"
+            else "Keep the drifting Expressive shapes behind every page — they get shoved around when you switch tabs!",
+            settings.liveBackgroundEverywhere,
+        ) { v -> onChange { it.copy(liveBackgroundEverywhere = v) } }
     }
 }
 
@@ -479,71 +509,238 @@ private fun SongBackgroundButtons(selected: SongBackground, onSelect: (SongBackg
 }
 
 private fun LazyListScope.glassPage(settings: AppSettings, onChange: SettingsChange) {
-    val glass = settings.liquidGlass
-    val tunable = glass && !settings.faithfulGlass
+    val liquid = settings.liquidGlass
+    val frost = settings.frostedGlass && !liquid
+    val tunable = liquid && !settings.faithfulGlass
+    val frostAllowed = !liquid && !settings.faithfulExpressive
+
     item {
-        ToggleRow(GroupPosition.First, true, R.drawable.ms_water_drop, "Liquid glass",
+        ToggleRow(
+            GroupPosition.First,
+            enabled = !frost,
+            R.drawable.ms_water_drop,
+            "Liquid glass",
             "Cards, bars, buttons and popups turn to glass that bends and blurs what's behind it." + if (Device.isPc) "" else " Bending needs Android 13 or newer.",
-            settings.liquidGlass) { v -> onChange { it.copy(liquidGlass = v) } }
+            liquid,
+        ) { v -> onChange { it.copy(liquidGlass = v, frostedGlass = if (v) false else it.frostedGlass) } }
     }
     item {
-        ToggleRow(GroupPosition.Last, glass, R.drawable.ms_verified, "Faithful Liquid Glass",
-            "Like Apple does it: glass only for navigation and controls, songs and cards stay solid, with Apple's look instead of the sliders below",
-            settings.faithfulGlass) { v -> onChange { it.copy(faithfulGlass = v) } }
+        ToggleRow(
+            GroupPosition.Last,
+            enabled = frostAllowed,
+            R.drawable.ms_cloud,
+            "Frosted glass",
+            if (settings.faithfulExpressive) "Unavailable while Faithful Expressive is on"
+            else "Smooth Material 3 Expressive matte blur for floating bars and player controls — no bending or glossy shine",
+            frost,
+        ) { v -> onChange { it.copy(frostedGlass = v, liquidGlass = if (v) false else it.liquidGlass) } }
     }
 
-    item { SectionHeader("Where") }
-    item {
-        ToggleRow(GroupPosition.First, glass, R.drawable.ms_home, "Home",
-            "Glass cards over the bouncing shapes", settings.glassHome) { v -> onChange { it.copy(glassHome = v) } }
-    }
-    item {
-        ToggleRow(GroupPosition.Middle, glass, R.drawable.ms_library_music, "Other pages",
-            "Library, More, Settings, albums and artists. Off, they're the usual solid Material 3, without the shapes behind",
-            settings.glassPages) { v -> onChange { it.copy(glassPages = v) } }
-    }
-    item {
-        ToggleRow(GroupPosition.Middle, glass && settings.glassPages && !settings.faithfulGlass, R.drawable.ms_interests, "Shapes behind pages",
-            "Still Material shapes behind the other pages, so the glass always has something to bend",
-            settings.glassShapes) { v -> onChange { it.copy(glassShapes = v) } }
-    }
-    item {
-        ToggleRow(GroupPosition.Middle, glass, R.drawable.ms_more_horiz, "Tab bar",
-            "A floating glass capsule. Off, it's the usual navigation bar", settings.glassTabBar) { v -> onChange { it.copy(glassTabBar = v) } }
-    }
-    item {
-        ToggleRow(GroupPosition.Last, glass, R.drawable.ms_chat_bubble, "Popups",
-            "Dialogs, sheets and menus as glass", settings.glassPopups) { v -> onChange { it.copy(glassPopups = v) } }
+    if (!liquid && !frost) {
+        item {
+            Text(
+                "Pick Liquid glass or Frosted glass above to see its settings. Only one can be on at a time.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp, top = 16.dp, end = 8.dp),
+            )
+        }
+        return
     }
 
-    item { SectionHeader("Look") }
-    item {
-        SliderRow(GroupPosition.First, tunable, R.drawable.ms_visibility, "Clarity", settings.glassClarity, 0f..1f,
-            { when { it < 0.25f -> "Frosted"; it < 0.6f -> "Balanced"; it < 0.85f -> "Clear"; else -> "Crystal" } }) { v -> onChange { it.copy(glassClarity = v) } }
+    if (liquid) {
+        item { SectionHeader("Style") }
+        item {
+            ToggleRow(GroupPosition.Single, true, R.drawable.ms_verified, "Faithful Liquid Glass",
+                "Like Apple does it: glass only for navigation and controls, songs and cards stay solid, with Apple's look instead of the sliders below",
+                settings.faithfulGlass) { v -> onChange { it.copy(faithfulGlass = v) } }
+        }
+
+        item { SectionHeader("Where") }
+        item {
+            ToggleRow(GroupPosition.First, true, R.drawable.ms_home, "Home",
+                "Glass cards over the bouncing shapes", settings.glassHome) { v -> onChange { it.copy(glassHome = v) } }
+        }
+        item {
+            ToggleRow(GroupPosition.Middle, true, R.drawable.ms_library_music, "Other pages",
+                "Library, More, Settings, albums and artists. Off, they're the usual solid Material 3, without the shapes behind",
+                settings.glassPages) { v -> onChange { it.copy(glassPages = v) } }
+        }
+        item {
+            ToggleRow(GroupPosition.Middle, settings.glassPages && !settings.faithfulGlass, R.drawable.ms_interests, "Shapes behind pages",
+                "Still Material shapes behind the other pages, so the glass always has something to bend",
+                settings.glassShapes) { v -> onChange { it.copy(glassShapes = v) } }
+        }
+        item {
+            ToggleRow(GroupPosition.Middle, true, R.drawable.ms_more_horiz, "Tab bar",
+                "A floating glass capsule. Off, it's the usual navigation bar", settings.glassTabBar) { v -> onChange { it.copy(glassTabBar = v) } }
+        }
+        item {
+            ToggleRow(GroupPosition.Last, true, R.drawable.ms_chat_bubble, "Popups",
+                "Dialogs, sheets and menus as glass", settings.glassPopups) { v -> onChange { it.copy(glassPopups = v) } }
+        }
+
+        item { SectionHeader("Look") }
+        item {
+            SliderRow(GroupPosition.First, tunable, R.drawable.ms_visibility, "Clarity", settings.glassClarity, 0f..1f,
+                { when { it < 0.25f -> "Frosted"; it < 0.6f -> "Balanced"; it < 0.85f -> "Clear"; else -> "Crystal" } }) { v -> onChange { it.copy(glassClarity = v) } }
+        }
+        item {
+            SliderRow(GroupPosition.Middle, tunable, R.drawable.ms_cloud, "Blur", settings.glassBlur, 0f..3f,
+                { if (it < 0.05f) "None" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBlur = v) } }
+        }
+        item {
+            SliderRow(GroupPosition.Middle, tunable, R.drawable.ms_brightness_auto, "Refraction", settings.glassBend, 0f..2.5f,
+                { if (it < 0.05f) "Flat" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBend = v) } }
+        }
+        item {
+            ToggleRow(GroupPosition.Middle, tunable, R.drawable.ms_palette, "Rainbow edges",
+                "Colors split a little where the glass bends, like a real lens", settings.glassRainbow) { v -> onChange { it.copy(glassRainbow = v) } }
+        }
+        item {
+            ToggleRow(GroupPosition.Last, true, R.drawable.ms_light_mode, "Edge highlights",
+                "A thin shine along the edges of glass, like light catching it. Off, only the tab bar and the mini player keep theirs",
+                settings.glassHighlights) { v -> onChange { it.copy(glassHighlights = v) } }
+        }
+        item { SectionHeader("Performance") }
+        item { HqBlurRow(settings, onChange) }
+        item {
+            Spacer(Modifier.height(10.dp))
+            TextButton(
+                onClick = {
+                    val d = AppSettings()
+                    onChange {
+                        it.copy(
+                            glassClarity = d.glassClarity,
+                            glassBlur = d.glassBlur,
+                            glassBend = d.glassBend,
+                            glassRainbow = d.glassRainbow,
+                            glassHighlights = d.glassHighlights,
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().smartTap(),
+            ) {
+                Icon(painterResource(R.drawable.ms_auto_awesome), null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Reset liquid glass defaults")
+            }
+        }
+        if (!Device.isPc) item {
+            Text(
+                "Bending and blurring what's behind the glass needs Android 13 or newer. On older versions the glass is a flat tint.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp, top = 12.dp, end = 8.dp),
+            )
+        }
+    } else {
+        item { SectionHeader("Style") }
+        item {
+            ToggleRow(GroupPosition.Single, true, R.drawable.ms_verified, "Faithful Frosted Glass",
+                "Only navigation and controls are frosted; songs and cards stay solid, like Material 3 Expressive",
+                settings.faithfulFrost) { v -> onChange { it.copy(faithfulFrost = v) } }
+        }
+
+        item { SectionHeader("Where") }
+        item {
+            ToggleRow(GroupPosition.First, !settings.faithfulFrost && !settings.liveBackgroundEverywhere, R.drawable.ms_interests, "Shapes behind pages",
+                if (settings.liveBackgroundEverywhere) "Replaced by Live background everywhere"
+                else "Still Material shapes behind pages, so frosted surfaces always have soft color to diffuse",
+                settings.glassShapes) { v -> onChange { it.copy(glassShapes = v) } }
+        }
+        item {
+            ToggleRow(GroupPosition.Last, true, R.drawable.ms_chat_bubble, "Popups",
+                "Dialogs, sheets and menus as frosted glass", settings.glassPopups) { v -> onChange { it.copy(glassPopups = v) } }
+        }
+
+        item { SectionHeader("Look") }
+        item {
+            SliderRow(GroupPosition.First, true, R.drawable.ms_visibility, "Tint", settings.frostTint, 0.12f..0.72f,
+                { when { it < 0.28f -> "Airy"; it < 0.45f -> "Balanced"; it < 0.6f -> "Matte"; else -> "Heavy" } }) { v -> onChange { it.copy(frostTint = v) } }
+        }
+        item {
+            SliderRow(GroupPosition.Middle, true, R.drawable.ms_cloud, "Blur", settings.frostBlur, 0.25f..2.5f,
+                { "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(frostBlur = v) } }
+        }
+        item {
+            SliderRow(GroupPosition.Middle, true, R.drawable.ms_auto_awesome, "Matte haze", settings.frostMatte, 0f..1f,
+                { when { it < 0.05f -> "Clear"; it < 0.4f -> "Satin"; it < 0.75f -> "Milky"; else -> "Thick" } }) { v -> onChange { it.copy(frostMatte = v) } }
+        }
+        item {
+            SliderRow(GroupPosition.Middle, true, R.drawable.ms_interests, "Grain", settings.frostGrainStrength, 0f..1f,
+                { when { it < 0.05f -> "Smooth"; it < 0.35f -> "Fine"; it < 0.7f -> "Etched"; else -> "Coarse" } }) { v -> onChange { it.copy(frostGrainStrength = v, frostGrain = v > 0.02f) } }
+        }
+        item {
+            SliderRow(GroupPosition.Last, true, R.drawable.ms_light_mode, "Edge highlight", settings.frostEdgeStrength, 0f..1f,
+                { when { it < 0.05f -> "Off"; it < 0.35f -> "Soft"; it < 0.7f -> "Crisp"; else -> "Bright" } }) { v -> onChange { it.copy(frostEdgeStrength = v, frostEdge = v > 0.02f) } }
+        }
+        item { SectionHeader("Performance") }
+        item { HqBlurRow(settings, onChange) }
+        item {
+            Spacer(Modifier.height(10.dp))
+            TextButton(
+                onClick = {
+                    val d = AppSettings()
+                    onChange {
+                        it.copy(
+                            frostTint = d.frostTint,
+                            frostBlur = d.frostBlur,
+                            frostMatte = d.frostMatte,
+                            frostGrain = d.frostGrain,
+                            frostGrainStrength = d.frostGrainStrength,
+                            frostEdge = d.frostEdge,
+                            frostEdgeStrength = d.frostEdgeStrength,
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().smartTap(),
+            ) {
+                Icon(painterResource(R.drawable.ms_auto_awesome), null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Reset frosted glass defaults")
+            }
+        }
+        if (!Device.isPc) item {
+            Text(
+                "Blurring what's behind frosted surfaces needs Android 12 or newer. On older versions they fall back to a flat tint.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp, top = 12.dp, end = 8.dp),
+            )
+        }
     }
-    item {
-        SliderRow(GroupPosition.Middle, tunable, R.drawable.ms_cloud, "Blur", settings.glassBlur, 0f..3f,
-            { if (it < 0.05f) "None" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBlur = v) } }
+}
+
+@Composable
+private fun HqBlurRow(settings: AppSettings, onChange: SettingsChange) {
+    var ask by remember { mutableStateOf(false) }
+    ToggleRow(
+        GroupPosition.Single,
+        enabled = true,
+        R.drawable.ms_verified,
+        "High-quality blur",
+        "Full-resolution, uncapped blur for frosted and liquid glass. May cause lag or higher battery use.",
+        settings.hqBlur,
+    ) { turnOn ->
+        if (turnOn) ask = true else onChange { it.copy(hqBlur = false) }
     }
-    item {
-        SliderRow(GroupPosition.Middle, tunable, R.drawable.ms_brightness_auto, "Refraction", settings.glassBend, 0f..2.5f,
-            { if (it < 0.05f) "Flat" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBend = v) } }
-    }
-    item {
-        ToggleRow(GroupPosition.Middle, tunable, R.drawable.ms_palette, "Rainbow edges",
-            "Colors split a little where the glass bends, like a real lens", settings.glassRainbow) { v -> onChange { it.copy(glassRainbow = v) } }
-    }
-    item {
-        ToggleRow(GroupPosition.Last, glass, R.drawable.ms_light_mode, "Edge highlights",
-            "A thin shine along the edges of glass, like light catching it. Off, only the tab bar and the mini player keep theirs",
-            settings.glassHighlights) { v -> onChange { it.copy(glassHighlights = v) } }
-    }
-    if (!Device.isPc) item {
-        Text(
-            "Bending and blurring what's behind the glass needs Android 13 or newer. On older versions the glass is a flat tint.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 8.dp, top = 12.dp, end = 8.dp),
+    if (ask) {
+        AlertDialog(
+            onDismissRequest = { ask = false },
+            title = { Text("Enable high-quality blur?") },
+            text = {
+                Text("High-quality blur renders at a much higher resolution with no blur radius cap. It looks smoother and creamier behind frosted and liquid glass, but it uses noticeably more GPU power and may cause lag, stutter, or higher battery drain.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    ask = false
+                    onChange { it.copy(hqBlur = true) }
+                }) { Text("I understand, turn on") }
+            },
+            dismissButton = {
+                TextButton(onClick = { ask = false }) { Text("Cancel") }
+            },
         )
     }
 }

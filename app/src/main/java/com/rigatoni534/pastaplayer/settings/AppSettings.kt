@@ -99,6 +99,26 @@ data class AppSettings(
     val smartExpressive: Boolean = false,
     /** Liquid glass: the app turns to bendy, see-through glass. */
     val liquidGlass: Boolean = false,
+    /** Frosted glass: Google Material 3 Expressive matte frosted glass. */
+    val frostedGlass: Boolean = false,
+    /** Faithful frosted glass: only controls and navigation are frosted; songs and cards stay solid. */
+    val faithfulFrost: Boolean = false,
+    /** How strongly a frosted surface keeps its own tint (0 = airy, 1 = solid-ish). */
+    val frostTint: Float = 0.22f,
+    /** Blur multiplier for frosted glass. */
+    val frostBlur: Float = 1.2f,
+    /** Subtle satin micro-grain texture on frosted surfaces. */
+    val frostGrain: Boolean = true,
+    /** How heavy the milky satin matte haze feels (0 = clear, 1 = thick matte). */
+    val frostMatte: Float = 0.23f,
+    /** How strong the fine micro-grain texture is (0 = smooth, 1 = coarse sandblasted). */
+    val frostGrainStrength: Float = 0.29f,
+    /** Whisper-thin light line along frosted glass edges. */
+    val frostEdge: Boolean = true,
+    /** How crisp and bright the rim highlight is (0 = off, 1 = bright glass edge). */
+    val frostEdgeStrength: Float = 0.40f,
+    /** High-quality full-resolution blur for frosted and liquid glass (heavier on GPU/battery). */
+    val hqBlur: Boolean = false,
     /** 0 = frosted, 1 = nearly clear. */
     val glassClarity: Float = 0.5f,
     /** Glass blur multiplier. */
@@ -127,6 +147,8 @@ data class AppSettings(
     val songBackground: SongBackground = SongBackground.Cover,
     /** How strongly the song background shows through (0 = faint, 1 = bold). */
     val songBackgroundStrength: Float = 0.5f,
+    /** Keep the bouncing Expressive shapes drifting behind every page, not just Home. */
+    val liveBackgroundEverywhere: Boolean = false,
     /** The whole app takes its colours from the cover of the song that's playing. */
     val songColors: Boolean = true,
     /** Look up lyrics on LRCLIB when a song has none of its own (sends its title, artist, album and length). */
@@ -216,6 +238,16 @@ class SettingsStore(private val data: DataStore<Preferences>) {
     private val ULTRA_MAX = booleanPreferencesKey("ultra_max")
     private val SMART_EXPRESSIVE = booleanPreferencesKey("smart_expressive")
     private val LIQUID_GLASS = booleanPreferencesKey("liquid_glass")
+    private val FROSTED_GLASS = booleanPreferencesKey("frosted_glass")
+    private val FAITHFUL_FROST = booleanPreferencesKey("faithful_frost")
+    private val FROST_TINT = floatPreferencesKey("frost_tint")
+    private val FROST_BLUR = floatPreferencesKey("frost_blur")
+    private val FROST_GRAIN = booleanPreferencesKey("frost_grain")
+    private val FROST_MATTE = floatPreferencesKey("frost_matte")
+    private val FROST_GRAIN_STRENGTH = floatPreferencesKey("frost_grain_strength")
+    private val FROST_EDGE = booleanPreferencesKey("frost_edge")
+    private val FROST_EDGE_STRENGTH = floatPreferencesKey("frost_edge_strength")
+    private val HQ_BLUR = booleanPreferencesKey("hq_blur")
     private val GLASS_CLARITY = floatPreferencesKey("glass_clarity")
     private val GLASS_BLUR = floatPreferencesKey("glass_blur")
     private val GLASS_BEND = floatPreferencesKey("glass_bend")
@@ -230,6 +262,7 @@ class SettingsStore(private val data: DataStore<Preferences>) {
     private val FAITHFUL_EXPRESSIVE = booleanPreferencesKey("faithful_expressive")
     private val SONG_BACKGROUND = stringPreferencesKey("song_background")
     private val SONG_BACKGROUND_STRENGTH = floatPreferencesKey("song_background_strength")
+    private val LIVE_BACKGROUND_EVERYWHERE = booleanPreferencesKey("live_background_everywhere")
     private val SONG_COLORS = booleanPreferencesKey("song_colors")
     private val LYRICS_ONLINE = booleanPreferencesKey("lyrics_online")
     private val LYRICS_BLUR = booleanPreferencesKey("lyrics_blur")
@@ -271,6 +304,16 @@ class SettingsStore(private val data: DataStore<Preferences>) {
             ultraMax = p[ULTRA_MAX] ?: d.ultraMax,
             smartExpressive = p[SMART_EXPRESSIVE] ?: d.smartExpressive,
             liquidGlass = p[LIQUID_GLASS] ?: d.liquidGlass,
+            frostedGlass = p[FROSTED_GLASS] ?: d.frostedGlass,
+            faithfulFrost = p[FAITHFUL_FROST] ?: d.faithfulFrost,
+            frostTint = p[FROST_TINT] ?: d.frostTint,
+            frostBlur = p[FROST_BLUR] ?: d.frostBlur,
+            frostGrain = p[FROST_GRAIN] ?: d.frostGrain,
+            frostMatte = p[FROST_MATTE] ?: d.frostMatte,
+            frostGrainStrength = p[FROST_GRAIN_STRENGTH] ?: d.frostGrainStrength,
+            frostEdge = p[FROST_EDGE] ?: d.frostEdge,
+            frostEdgeStrength = p[FROST_EDGE_STRENGTH] ?: d.frostEdgeStrength,
+            hqBlur = p[HQ_BLUR] ?: d.hqBlur,
             glassClarity = p[GLASS_CLARITY] ?: d.glassClarity,
             glassBlur = p[GLASS_BLUR] ?: d.glassBlur,
             glassBend = p[GLASS_BEND] ?: d.glassBend,
@@ -285,6 +328,7 @@ class SettingsStore(private val data: DataStore<Preferences>) {
             faithfulExpressive = p[FAITHFUL_EXPRESSIVE] ?: d.faithfulExpressive,
             songBackground = p[SONG_BACKGROUND]?.let { runCatching { SongBackground.valueOf(it) }.getOrNull() } ?: d.songBackground,
             songBackgroundStrength = p[SONG_BACKGROUND_STRENGTH] ?: d.songBackgroundStrength,
+            liveBackgroundEverywhere = p[LIVE_BACKGROUND_EVERYWHERE] ?: d.liveBackgroundEverywhere,
             songColors = p[SONG_COLORS] ?: d.songColors,
             lyricsOnline = p[LYRICS_ONLINE] ?: d.lyricsOnline,
             lyricsBlur = p[LYRICS_BLUR] ?: d.lyricsBlur,
@@ -387,6 +431,16 @@ class SettingsStore(private val data: DataStore<Preferences>) {
         p[ULTRA_MAX] = new.ultraMax
         p[SMART_EXPRESSIVE] = new.smartExpressive
         p[LIQUID_GLASS] = new.liquidGlass
+        p[FROSTED_GLASS] = new.frostedGlass
+        p[FAITHFUL_FROST] = new.faithfulFrost
+        p[FROST_TINT] = new.frostTint
+        p[FROST_BLUR] = new.frostBlur
+        p[FROST_GRAIN] = new.frostGrain
+        p[FROST_MATTE] = new.frostMatte
+        p[FROST_GRAIN_STRENGTH] = new.frostGrainStrength
+        p[FROST_EDGE] = new.frostEdge
+        p[FROST_EDGE_STRENGTH] = new.frostEdgeStrength
+        p[HQ_BLUR] = new.hqBlur
         p[GLASS_CLARITY] = new.glassClarity
         p[GLASS_BLUR] = new.glassBlur
         p[GLASS_BEND] = new.glassBend
@@ -401,6 +455,7 @@ class SettingsStore(private val data: DataStore<Preferences>) {
         p[FAITHFUL_EXPRESSIVE] = new.faithfulExpressive
         p[SONG_BACKGROUND] = new.songBackground.name
         p[SONG_BACKGROUND_STRENGTH] = new.songBackgroundStrength
+        p[LIVE_BACKGROUND_EVERYWHERE] = new.liveBackgroundEverywhere
         p[SONG_COLORS] = new.songColors
         p[LYRICS_ONLINE] = new.lyricsOnline
         p[LYRICS_BLUR] = new.lyricsBlur

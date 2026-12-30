@@ -115,6 +115,7 @@ fun songBackdropLook(): (DrawScope.() -> Unit)? {
  */
 @Composable
 fun Modifier.pageFloor(): Modifier {
+    if (LocalLiveBackground.current && LocalLiquidGlass.current != null) return this
     val glassBase = LocalGlassBase.current
     val solid = LocalSolidSurface.current.takeIf { it != Color.Unspecified }
         ?: glassBase.takeIf { it != Color.Transparent } ?: MaterialTheme.colorScheme.surface
@@ -128,7 +129,7 @@ fun pageFloorLook(): DrawScope.() -> Unit {
     val solid = LocalSolidSurface.current.takeIf { it != Color.Unspecified }
         ?: glassBase.takeIf { it != Color.Transparent } ?: MaterialTheme.colorScheme.surface
     val song = songBackdropLook()
-    val spots = glassWallpaperLook()
+    val spots = if (LocalLiveBackground.current) null else glassWallpaperLook()
     return {
         drawRect(solid)
         song?.invoke(this)

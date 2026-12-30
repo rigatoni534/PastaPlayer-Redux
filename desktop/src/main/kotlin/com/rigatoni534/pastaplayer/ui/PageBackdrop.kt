@@ -47,6 +47,7 @@ import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Shader
+import org.jetbrains.skia.Surface
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -95,12 +96,20 @@ private class SoftBackdrop : Backdrop {
         if (px.width <= 0 || px.height <= 0) null else {
             // The more blur, the smaller. Cap offscreen size on high-DPI displays so CPU
             // rasterization and GPU uploads stay fast without changing the glass look.
-            val blur = 3f * density.density * GlassLook.style.blur
-            val rawScale = if (blur < 1f) 0.5f else if (blur < 9f) 0.25f else 0.125f
-            val maxSide = if (blur < 1f) 360f else 220f
+            val style = GlassLook.style
+            val hq = style.hqBlur
+            val baseBlur = if (style.frosted) 22f else 6f
+            val rawBlurPx = baseBlur * density.density * style.blur
+            val blurPx = if (hq) rawBlurPx * 1.3f else rawBlurPx.coerceAtMost(36f * density.density)
+            val rawScale = if (hq) {
+                if (blurPx < 4f) 0.75f else if (blurPx < 16f) 0.5f else 0.35f
+            } else {
+                if (blurPx < 4f) 0.5f else if (blurPx < 16f) 0.25f else 0.14f
+            }
+            val maxSide = if (hq) 720f else if (blurPx < 12f) 360f else 220f
             val capScale = maxSide / maxOf(px.width, px.height).toFloat()
             val scale = minOf(rawScale, capScale).coerceAtLeast(0.05f)
-            SmallPicture(px, scale, density, draw).also {
+            SmallPicture(px, scale, density, blurPx, draw).also {
                 last?.done()
                 last = it
             }
@@ -119,9 +128,21 @@ private class SoftBackdrop : Backdrop {
     }
 }
 
-private class SmallPicture(size: IntSize, scale: Float, density: Density, draw: DrawScope.() -> Unit) {
+private class SmallPicture(size: IntSize, scale: Float, density: Density, blurPx: Float, draw: DrawScope.() -> Unit) {
     private val bitmap = picture(density, size, scale, draw).asSkiaBitmap()
-    private val image = Image.makeFromBitmap(bitmap)
+    private val image: Image = run {
+        val raw = Image.makeFromBitmap(bitmap)
+        val filter = cachedBlur(blurPx * scale)
+        if (filter == null) raw else {
+            val surface = Surface.makeRasterN32Premul(bitmap.width, bitmap.height)
+            Paint().use { p ->
+                p.imageFilter = filter
+                surface.canvas.drawImage(raw, 0f, 0f, p)
+            }
+            raw.close()
+            surface.makeImageSnapshot().also { surface.close() }
+        }
+    }
 
     val shader: Shader = image.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR)
 
@@ -228,12 +249,14 @@ private class PaneNode(var look: PaneElement) : Modifier.Node(), DrawModifierNod
     /** From what's on the page, drawn here again. */
     private fun DrawScope.overPage() {
         val outline = outlineForCurrent()
+        val hq = GlassLook.style.hqBlur
         val blur = when {
             look.blur < 3.dp -> 0f
-            // Two strengths do for all of them, or each would need preparing.
-            look.blur < 6.dp -> 3.dp.toPx()
-            look.blur < 14.dp -> 10.dp.toPx()
-            else -> look.blur.toPx()
+            // Fast mode quantizes and caps blur so Skia reuses cached ImageFilters and stays smooth.
+            !hq && look.blur < 6.dp -> 3.dp.toPx()
+            !hq && look.blur < 14.dp -> 10.dp.toPx()
+            !hq -> (look.blur.value.coerceAtMost(28f)).dp.toPx()
+            else -> look.blur.toPx() * 1.3f
         }
         val b = effect(if (look.rainbow) RainbowPane else PlainPane, outline)
         // The same strength as Compose makes of a blur that wide, cached by quantized sigma.
@@ -242,10 +265,11 @@ private class PaneNode(var look: PaneElement) : Modifier.Node(), DrawModifierNod
             drawIntoCanvas { canvas ->
                 val c = canvas.nativeCanvas
                 val box = Rect.makeWH(size.width, size.height)
+                val layerBounds = if (blur > 0f) box.inflate(blur * 1.5f) else box
                 c.save()
                 if (outline is Outline.Generic) c.clipPath(outline.path.asSkiaPath(), true) else c.clipRect(box)
                 paint.imageFilter = filter
-                c.saveLayer(null, paint)
+                c.saveLayer(layerBounds, paint)
                 paint.imageFilter = null
                 with(look.backdrop) { drawBackdrop(this@overPage, here?.takeIf { it.isAttached }, null) }
                 c.restore()

@@ -113,10 +113,17 @@ data class GlassStyle(
     val popups: Boolean = true,
     /** The thin shine along glass edges. Off, only the tab bar and mini player keep it. */
     val highlights: Boolean = true,
+    /** Material 3 Expressive matte frosted glass instead of bendy liquid glass. */
+    val frosted: Boolean = false,
+    /** High-quality un-capped blur (heavier on GPU/battery). */
+    val hqBlur: Boolean = false,
 )
 
 /** True while a page (the full player) covers the tabs, so hidden animations can pause. */
 val LocalTabsCovered = compositionLocalOf { false }
+
+/** When true, the bouncing Expressive shapes run behind every page instead of only Home. */
+val LocalLiveBackground = compositionLocalOf { false }
 
 /**
  * Part of the app with liquid glass turned off (Liquid glass → Where): the usual solid Material 3
@@ -176,12 +183,15 @@ fun LiquidGlassRoot(enabled: Boolean, inside: @Composable () -> Unit) {
         return
     }
     val scheme = MaterialTheme.colorScheme
+    val liveBg = LocalLiveBackground.current
+    val liveShapes = remember { Look() }
+    val songShowing = LocalSongBackdrop.current?.showing == true
     val song = songBackdropLook()
-    val spots = glassWallpaperLook()
+    val spots = if (liveBg) null else glassWallpaperLook()
     val backdrop = rememberPageBackdrop {
         drawRect(scheme.surface)
         song?.invoke(this)
-        spots?.invoke(this)
+        if (liveBg) liveShapes.draw(this) else spots?.invoke(this)
     }
     // Everything on screen, for popups to bend: they float over the whole app.
     val appLayer = rememberLayerBackdrop()
@@ -190,7 +200,16 @@ fun LiquidGlassRoot(enabled: Boolean, inside: @Composable () -> Unit) {
         // Copying the whole app every frame is costly, so it's only recorded while a popup needs it.
         val recordApp = overlays.entries.isNotEmpty()
         Box(Modifier.fillMaxSize().then(if (recordApp) Modifier.layerBackdrop(appLayer) else Modifier)) {
-            Box(Modifier.fillMaxSize().pageBackdrop(backdrop).background(scheme.surface).songBackdrop().glassWallpaper())
+            Box(Modifier.fillMaxSize().pageBackdrop(backdrop).background(scheme.surface).songBackdrop().then(if (liveBg) Modifier else Modifier.glassWallpaper())) {
+                if (liveBg) {
+                    com.rigatoni534.pastaplayer.home.BouncingShapes(
+                        Modifier.fillMaxSize(),
+                        config = com.rigatoni534.pastaplayer.home.ExpressiveConfig.Home.copy(opacity = if (songShowing) 0.7f else 1.45f),
+                        running = !LocalTabsCovered.current,
+                        look = liveShapes,
+                    )
+                }
+            }
             MaterialTheme(
                 colorScheme = scheme.copy(background = Color.Transparent, surface = Color.Transparent),
                 motionScheme = MaterialTheme.motionScheme,
@@ -254,7 +273,7 @@ fun Modifier.glassWallpaper(): Modifier = glassWallpaperLook()?.let { drawBehind
 fun glassWallpaperLook(): (DrawScope.() -> Unit)? {
     // Hidden in settings: the page stays plain and the glass only bends what's on it.
     // Apple's apps keep their own plain backgrounds; and the shapes can be turned off.
-    if (GlassLook.style.faithful || !GlassLook.style.shapes) return null
+    if (LocalLiveBackground.current || GlassLook.style.faithful || !GlassLook.style.shapes) return null
     val c = MaterialTheme.colorScheme
     val palette = listOf(c.primaryContainer, c.tertiaryContainer, c.secondaryContainer, c.primary, c.tertiary)
     // Over a song's backdrop the shapes step back, so the cover shows through.
@@ -364,16 +383,21 @@ fun Modifier.glassOver(
 ): Modifier {
     val look = GlassLook.style.let { if (popup) it.copy(blur = it.blur.coerceAtLeast(0.75f)) else it }
     // The lens only knows rounded rectangles; other shapes (a cookie key, say) skip the bend.
-    val bends = shape is CornerBasedShape && look.bend > 0.01f
+    val bends = !look.frosted && shape is CornerBasedShape && look.bend > 0.01f
+    val effectiveBlur = if (look.frosted) maxOf(blur, 22.dp) else blur
+    val rawBlur = effectiveBlur.value * look.blur
+    val scaledBlur = (if (look.hqBlur) rawBlur * 1.3f else rawBlur.coerceAtMost(32f)).dp
     val alpha = (tintAlpha * (if (respectClarity) clarityScale(look.clarity) else 1f)).coerceIn(if (popup) 0.5f else 0f, 1f)
-    val shine = (highlight ?: if (sheen || look.faithful) PaneHighlight else null)?.takeIf { look.highlights || keepHighlight }
-    quickGlass(backdrop, shape, tint.copy(alpha = tint.alpha * alpha), blur, refraction, look, shine, layerBlock)?.let { return it }
-    return drawBackdrop(
+    val shine = if (look.frosted) null else (highlight ?: if (sheen || look.faithful) PaneHighlight else null)?.takeIf { look.highlights || keepHighlight }
+    quickGlass(backdrop, shape, tint.copy(alpha = tint.alpha * alpha), effectiveBlur, if (look.frosted) 0.dp else refraction, look, shine, layerBlock)?.let {
+        return if (look.frosted) it.frostFinish(shape) else it
+    }
+    val drawn = drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
             vibrancy()
-            val b = blur.toPx() * look.blur
+            val b = scaledBlur.toPx()
             if (b > 0.1f) blur(b)
             if (bends) lens(refraction.toPx() * look.bend, refraction.toPx() * 2f * look.bend, chromaticAberration = look.rainbow)
         },
@@ -384,6 +408,7 @@ fun Modifier.glassOver(
             if (alpha > 0f) drawRect(tint.copy(alpha = tint.alpha * alpha))
         },
     )
+    return if (look.frosted) drawn.frostFinish(shape) else drawn
 }
 
 /** Liquid glass in [shape] over the app's backdrop. Does nothing when it's off. */

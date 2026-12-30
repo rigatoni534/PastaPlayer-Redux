@@ -15,6 +15,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,6 +43,21 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
+
+/** A one-shot directional shove for the drifting shapes (e.g. when switching tabs). */
+object ShapesShove {
+    var dx = 0f
+    var dy = 0f
+    var spin = 0f
+    var seq by mutableIntStateOf(0)
+
+    fun push(dx: Float, dy: Float, spin: Float = 0f) {
+        this.dx = dx
+        this.dy = dy
+        this.spin = spin
+        seq++
+    }
+}
 
 /**
  * One floating shape. Positions and speeds are in pixels. It bumps into things with its real
@@ -252,6 +268,21 @@ fun BouncingShapes(
     val origin = remember { FloatArray(2) }
     var placed by remember { mutableLongStateOf(0L) }
     var frame by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(ShapesShove.seq, floaters) {
+        val seq = ShapesShove.seq
+        if (seq == 0) return@LaunchedEffect
+        val r = Random(seq)
+        for (f in floaters) {
+            val weight = if (f.fast) 1.28f else 0.78f
+            val spread = 0.75f + r.nextFloat() * 0.55f
+            val drift = (r.nextFloat() - 0.5f) * 140f
+            f.vx += (ShapesShove.dx + drift) * density * weight * spread
+            f.vy += (ShapesShove.dy + drift) * density * weight * spread
+            val turn = if (r.nextBoolean()) 1f else -1f
+            f.spin += ShapesShove.spin * turn * weight * spread
+        }
+    }
 
     LaunchedEffect(floaters, placed, running) {
         if (!running) return@LaunchedEffect

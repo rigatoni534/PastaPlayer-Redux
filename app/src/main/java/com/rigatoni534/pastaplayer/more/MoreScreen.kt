@@ -336,6 +336,7 @@ private fun AboutCard(ready: LibraryState.Ready?) {
                 Fact(Device.system)
                 if (ready != null) Fact(if (ready.songs.size == 1) "1 song" else "${ready.songs.size} songs")
                 Fact("Contributor: WeWaffles")
+                Fact("Contributor: eggdog")
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

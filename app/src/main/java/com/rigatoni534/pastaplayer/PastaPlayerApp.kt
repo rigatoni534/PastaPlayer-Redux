@@ -89,7 +89,9 @@ import com.rigatoni534.pastaplayer.settings.SettingsScreen
 import com.rigatoni534.pastaplayer.ui.GlassTabBar
 import com.rigatoni534.pastaplayer.ui.LiquidGlassRoot
 import com.rigatoni534.pastaplayer.ui.LocalBottomBarSpace
+import com.rigatoni534.pastaplayer.ui.FrostPrefs
 import com.rigatoni534.pastaplayer.ui.LocalFrost
+import com.rigatoni534.pastaplayer.ui.LocalLiveBackground
 import com.rigatoni534.pastaplayer.ui.frosted
 import com.rigatoni534.pastaplayer.ui.rememberFrost
 import com.rigatoni534.pastaplayer.ui.LocalLiquidGlass
@@ -142,19 +144,45 @@ fun PastaPlayerApp(settings: AppSettings, change: SettingsChange) {
     PastaPlayerTheme(settings, songSeed) {
         val solid = MaterialTheme.colorScheme.surface
         val backdrop = rememberSongBackdrop(settings.songBackground, settings.songBackgroundStrength, cover)
-        CompositionLocalProvider(LocalSongBackdrop provides backdrop, LocalSolidSurface provides solid, LocalFrost provides !settings.faithfulExpressive) {
-            LiquidGlassRoot(settings.liquidGlass) {
+        FrostPrefs.tint = settings.frostTint
+        FrostPrefs.blur = settings.frostBlur
+        FrostPrefs.grain = settings.frostGrain
+        FrostPrefs.matte = settings.frostMatte
+        FrostPrefs.grainStrength = settings.frostGrainStrength
+        FrostPrefs.edge = settings.frostEdge
+        FrostPrefs.edgeStrength = settings.frostEdgeStrength
+        FrostPrefs.hqBlur = settings.hqBlur
+        val frostOn = settings.frostedGlass && !settings.liquidGlass && !settings.faithfulExpressive
+        val glassActive = settings.liquidGlass || frostOn
+        val liveEverywhere = settings.liveBackgroundEverywhere && !settings.faithfulExpressive
+        CompositionLocalProvider(
+            LocalSongBackdrop provides backdrop,
+            LocalSolidSurface provides solid,
+            LocalFrost provides frostOn,
+            LocalLiveBackground provides liveEverywhere,
+        ) {
+            LiquidGlassRoot(glassActive) {
                 // Without glass, pages turn see-through over the song's backdrop.
-                SeeThroughSurfaces(!settings.liquidGlass && backdrop.showing) {
+                SeeThroughSurfaces(!glassActive && (backdrop.showing || liveEverywhere)) {
                     Surface(
-                        Modifier.fillMaxSize().then(if (settings.liquidGlass) Modifier else Modifier.pageFloor()),
+                        Modifier.fillMaxSize().then(if (glassActive) Modifier else Modifier.pageFloor()),
                         color = MaterialTheme.colorScheme.surface,
                     ) {
                         val wide = isWideWindow()
-                        CompositionLocalProvider(
-                            LocalWide provides wide,
-                            LocalPageSides provides if (wide) widePageSides() else LocalPageSides.current,
-                        ) { MainTabs(settings, change) }
+                        Box(Modifier.fillMaxSize()) {
+                            if (!glassActive && liveEverywhere) {
+                                com.rigatoni534.pastaplayer.home.BouncingShapes(
+                                    Modifier.fillMaxSize(),
+                                    fadeFrom = 0.18f,
+                                    config = com.rigatoni534.pastaplayer.home.ExpressiveConfig.Home.copy(opacity = if (backdrop.showing) 0.6f else 1f),
+                                    running = true,
+                                )
+                            }
+                            CompositionLocalProvider(
+                                LocalWide provides wide,
+                                LocalPageSides provides if (wide) widePageSides() else LocalPageSides.current,
+                            ) { MainTabs(settings, change) }
+                        }
                     }
                 }
             }
@@ -169,8 +197,40 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
     // Tapping the notification or the Now Bar opens the player.
     val openRequest = PlayerRequests.open
     LaunchedEffect(openRequest) { if (openRequest > 0 && PlayerController.current != null) sheet.open() }
+    // Give the live background shapes a gentle shove when the song changes or playback starts.
+    val songId = PlayerController.current?.mediaId
+    var seenSong by remember { mutableStateOf(false) }
+    LaunchedEffect(songId) {
+        if (!seenSong) {
+            seenSong = true
+            return@LaunchedEffect
+        }
+        if (songId != null) {
+            com.rigatoni534.pastaplayer.home.ShapesShove.push(dx = 260f, dy = -110f, spin = 75f)
+        }
+    }
+    val playing = PlayerController.isPlaying
+    var seenPlay by remember { mutableStateOf(false) }
+    LaunchedEffect(playing) {
+        if (!seenPlay) {
+            seenPlay = true
+            return@LaunchedEffect
+        }
+        if (playing) {
+            com.rigatoni534.pastaplayer.home.ShapesShove.push(dx = 0f, dy = -180f, spin = 55f)
+        }
+    }
+    val wide = LocalWide.current
     fun select(t: Tab) {
-        if (t != tab) SmartMotion.open()
+        if (t != tab) {
+            val step = (t.ordinal - tab.ordinal).toFloat().coerceIn(-3f, 3f)
+            val amount = 540f * step
+            // Wide windows have a vertical rail (shove up/down with a touch of horizontal drift);
+            // phones have a bottom bar (shove left/right).
+            if (wide) com.rigatoni534.pastaplayer.home.ShapesShove.push(dx = amount * 0.25f, dy = amount, spin = 115f * step)
+            else com.rigatoni534.pastaplayer.home.ShapesShove.push(dx = amount, dy = amount * 0.18f, spin = 115f * step)
+            SmartMotion.open()
+        }
         tab = t
     }
     fun openAlbum(id: Long) {
@@ -187,12 +247,16 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
     val context = LocalContext.current
     LifecycleEventEffect(Lifecycle.Event.ON_START) { UpdateNotice.onAppOpened(context, AppChannel.displayVersion) }
     // In glass mode the page is recorded for the floating tab bar to bend (unless the tab bar is
-    // set to the usual navigation bar).
-    val glassPage = LocalLiquidGlass.current?.takeIf { settings.glassTabBar }?.let { rememberLayerBackdrop() }
+    // set to the usual navigation bar). With live background everywhere, bars sample the live
+    // opaque background directly so there's never a transparent hole behind the sidebar/tab bar.
+    val liveEverywhere = LocalLiveBackground.current
+    val outerGlass = LocalLiquidGlass.current
+    val glassPageLayer = outerGlass?.takeIf { settings.glassTabBar && !liveEverywhere }?.let { rememberLayerBackdrop() }
+    val glassPage: Backdrop? = if (settings.glassTabBar && liveEverywhere && outerGlass != null) outerGlass else glassPageLayer
     // Without it, the bars are frosted over the page.
     val frost = rememberFrost()
-    val page = glassPage ?: frost
-    val wide = LocalWide.current
+    val pageLayer = glassPageLayer ?: frost
+    val barsFloat = glassPage != null || frost != null
     val sides = LocalPageSides.current
     Box(Modifier.fillMaxSize().smartRoot().movesWindow()) {
         Scaffold(
@@ -222,9 +286,12 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                     backTarget = Tab.Home,
                     enabled = tab != Tab.Home,
                     onBack = { tab = Tab.Home },
-                    modifier = if (page != null) {
+                    modifier = if (pageLayer != null) {
                         // The page runs under the bars, which show it through; lists leave room at the end.
-                        Modifier.fillMaxSize().layerBackdrop(page).pageFloor()
+                        Modifier.fillMaxSize().layerBackdrop(pageLayer).pageFloor()
+                    } else if (barsFloat) {
+                        // Live background everywhere: keep the page transparent so the animated shapes show through.
+                        Modifier.fillMaxSize()
                     } else {
                         Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())
                     },
@@ -237,7 +304,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                     },
                 ) { t ->
                     CompositionLocalProvider(
-                        LocalBottomBarSpace provides if (page != null) padding.calculateBottomPadding() else 0.dp,
+                        LocalBottomBarSpace provides if (barsFloat) padding.calculateBottomPadding() else 0.dp,
                         com.rigatoni534.pastaplayer.ui.LocalTabsCovered provides (sheet.covering && PlayerController.current != null),
                     ) {
                         // Liquid glass → Where: Home and the other pages can each be plain Material 3.

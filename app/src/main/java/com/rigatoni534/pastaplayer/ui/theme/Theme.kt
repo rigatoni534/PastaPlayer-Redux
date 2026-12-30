@@ -79,10 +79,25 @@ fun PastaPlayerTheme(
     val ultra = (settings.ultraExpressive || settings.ultraMax) && !byTheBook
     com.rigatoni534.pastaplayer.ui.SmartMotion.enabled = settings.smartExpressive && !byTheBook
     // Faithful Liquid Glass: Apple's "regular" glass, always the same, no rainbow fringes.
-    com.rigatoni534.pastaplayer.ui.GlassLook.style = if (settings.faithfulGlass) {
-        com.rigatoni534.pastaplayer.ui.GlassStyle(clarity = 0.45f, blur = 1.2f, bend = 1f, rainbow = false, faithful = true, shapes = settings.glassShapes, popups = settings.glassPopups, highlights = settings.glassHighlights)
-    } else {
-        com.rigatoni534.pastaplayer.ui.GlassStyle(settings.glassClarity, settings.glassBlur, settings.glassBend, settings.glassRainbow, shapes = settings.glassShapes, popups = settings.glassPopups, highlights = settings.glassHighlights)
+    // Frosted glass: Material 3 Expressive matte frosted glass everywhere by default, or only controls/nav when faithful.
+    com.rigatoni534.pastaplayer.ui.GlassLook.style = when {
+        settings.frostedGlass && !settings.liquidGlass && !settings.faithfulExpressive ->
+            com.rigatoni534.pastaplayer.ui.GlassStyle(
+                clarity = (1f - settings.frostTint).coerceIn(0f, 1f),
+                blur = settings.frostBlur.coerceIn(0.25f, 2.5f),
+                bend = 0f,
+                rainbow = false,
+                faithful = settings.faithfulFrost,
+                shapes = settings.glassShapes,
+                popups = settings.glassPopups,
+                highlights = settings.frostEdge && settings.frostEdgeStrength > 0.02f,
+                frosted = true,
+                hqBlur = settings.hqBlur,
+            )
+        settings.faithfulGlass ->
+            com.rigatoni534.pastaplayer.ui.GlassStyle(clarity = 0.45f, blur = 1.2f, bend = 1f, rainbow = false, faithful = true, shapes = settings.glassShapes, popups = settings.glassPopups, highlights = settings.glassHighlights, hqBlur = settings.hqBlur)
+        else ->
+            com.rigatoni534.pastaplayer.ui.GlassStyle(settings.glassClarity, settings.glassBlur, settings.glassBend, settings.glassRainbow, shapes = settings.glassShapes, popups = settings.glassPopups, highlights = settings.glassHighlights, hqBlur = settings.hqBlur)
     }
     CompositionLocalProvider(LocalUltraExpressive provides ultra, LocalUltraMax provides ultraMax) {
         MaterialExpressiveTheme(

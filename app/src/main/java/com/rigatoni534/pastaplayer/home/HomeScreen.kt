@@ -109,10 +109,11 @@ fun HomeScreen(onOpenAlbum: (Album) -> Unit, onOpenArtist: (Artist) -> Unit = {}
     // Like Pastaboard: Expressive shapes drift behind Home. In glass mode they get their own layer,
     // so the cards on top bend and blur them.
     val outerGlass = LocalLiquidGlass.current
+    val sharedLiveBg = com.rigatoni534.pastaplayer.ui.LocalLiveBackground.current
     val shapes = remember { Look() }
     val base = LocalGlassBase.current
     val songLook = songBackdropLook()
-    val homeLayer = outerGlass?.let {
+    val homeLayer = if (sharedLiveBg) null else outerGlass?.let {
         rememberPageBackdrop {
             drawRect(base)
             songLook?.invoke(this)
@@ -122,7 +123,9 @@ fun HomeScreen(onOpenAlbum: (Album) -> Unit, onOpenArtist: (Artist) -> Unit = {}
     val song = LocalSongBackdrop.current?.showing == true
     val running = !LocalTabsCovered.current
     Box(Modifier.fillMaxSize()) {
-        if (homeLayer != null) {
+        if (sharedLiveBg) {
+            // The app-wide live background is already drifting behind every page.
+        } else if (homeLayer != null) {
             Box(Modifier.fillMaxSize().pageBackdrop(homeLayer).background(base).songBackdrop()) {
                 // Under glass the shapes are the point: full colour, all the way down the page
                 // (quieter over a song's cover, so it still shows).
@@ -230,11 +233,10 @@ private class HeadingAction(val label: String, @param:DrawableRes val icon: Int,
 /** A section's name (as in Settings and More), with an optional button on the right, like Pastaboard's. */
 @Composable
 private fun Heading(text: String, action: HeadingAction? = null) {
-    // Bottom-aligned so the button lines up with the header text, not its top padding.
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { SectionHeader(text) }
         if (action != null) {
-            TextButton(onClick = action.onClick, modifier = Modifier.offset(y = 2.dp).smartTap()) {
+            TextButton(onClick = action.onClick, modifier = Modifier.smartTap()) {
                 Icon(painterResource(action.icon), null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(action.label)
