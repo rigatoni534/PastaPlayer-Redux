@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaplayer.sync
 
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -138,6 +140,22 @@ internal fun LazyListScope.syncPage() {
         }
         SwitchRow(position(i, Shared.entries.size), icon, what.label, about, what in Sync.wanted) { Sync.want(what, it) }
     }
+    // Only the phone has to show something to lend its music from behind other apps.
+    if (!Device.isPc && !Device.isTv && Shared.Song in Sync.wanted) item { SharingNotice() }
+}
+
+/** Whether there's a notification while another device uses this phone's music. */
+@Composable
+private fun SharingNotice() {
+    val context = LocalContext.current
+    var shown by remember { mutableStateOf(LendingService.notificationShown(context)) }
+    // It's changed on one of Android's pages, so look again on the way back.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { shown = LendingService.notificationShown(context) }
+    SwitchRow(
+        GroupPosition.Single, R.drawable.ms_info, "Sharing notification",
+        "Shown while another device is using your music. To hide it, turn it off on the page this opens: your music is still shared.",
+        shown,
+    ) { LendingService.openNotificationSettings(context) }
 }
 
 /** From Android 17 on, using the network at home has to be allowed: asked as soon as sync goes on. */

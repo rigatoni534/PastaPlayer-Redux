@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -35,8 +36,7 @@ class LendingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel(Channel, "Sharing your music", NotificationManager.IMPORTANCE_LOW))
+        makeChannel(this)
         val open = packageManager.getLaunchIntentForPackage(packageName)
         val notification = NotificationCompat.Builder(this, Channel)
             .setSmallIcon(R.drawable.ic_notification)
@@ -80,6 +80,26 @@ class LendingService : Service() {
         fun start(context: Context) {
             if (Device.isTv) return
             runCatching { ContextCompat.startForegroundService(context, Intent(context, LendingService::class.java)) }
+        }
+
+        private fun makeChannel(context: Context) = context.getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel(Channel, "Sharing your music", NotificationManager.IMPORTANCE_LOW))
+
+        /** Whether the notification is there to be seen. Hidden, the service carries on just the same. */
+        fun notificationShown(context: Context): Boolean {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            return manager.areNotificationsEnabled() && manager.getNotificationChannel(Channel)?.importance != NotificationManager.IMPORTANCE_NONE
+        }
+
+        /** Android's own page for it: an app can't hide a service's notification itself, only the person can. */
+        fun openNotificationSettings(context: Context) {
+            makeChannel(context)
+            val all = context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+            val page = Intent(if (all) Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS else Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, Channel)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(page) }
         }
     }
 }
