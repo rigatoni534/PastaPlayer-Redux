@@ -2,6 +2,7 @@ package com.rigatoni534.pastaplayer.sync
 
 import android.os.SystemClock
 import androidx.media3.common.MediaItem
+import com.rigatoni534.pastaplayer.playback.PlayerController
 import kotlin.math.abs
 
 /**
@@ -10,7 +11,8 @@ import kotlin.math.abs
  */
 fun pickElsewhere(peers: List<Peer>, around: Map<String, Around>, ownPlaying: Boolean, hasOwn: Boolean): Pair<Peer, Around>? {
     if (ownPlaying) return null
-    val candidates = peers.mapNotNull { p -> around[p.id]?.takeIf { it.here && it.playing != null }?.let { p to it } }
+    // One that's only following a sync group has a copy of someone else's.
+    val candidates = peers.mapNotNull { p -> around[p.id]?.takeIf { it.here && it.playing?.let { s -> s.holding || !s.group } == true }?.let { p to it } }
     return candidates.firstOrNull { it.second.playing!!.playing } ?: if (hasOwn) null else candidates.firstOrNull()
 }
 
@@ -36,4 +38,16 @@ class SongElsewhere(val peer: Peer, val item: MediaItem, now: Around, before: So
     }
 
     fun positionMs() = (from + if (playing) SystemClock.elapsedRealtime() - at else 0L).coerceIn(0L, durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE)
+}
+
+/** A [SongElsewhere] as the player screens take it: the buttons work on the device it's on. */
+class Followed(private val song: SongElsewhere) : PlayerController.Elsewhere {
+    override val item get() = song.item
+    override val playing get() = song.playing
+    override val durationMs get() = song.durationMs
+    override fun positionMs() = song.positionMs()
+    override fun toggle() = Sync.control(song.peer, if (playing) "pause" else "play")
+    override fun next() = Sync.control(song.peer, "next")
+    override fun previous() = Sync.control(song.peer, "previous")
+    override fun seekTo(ms: Long) = Sync.control(song.peer, "seek", ms)
 }

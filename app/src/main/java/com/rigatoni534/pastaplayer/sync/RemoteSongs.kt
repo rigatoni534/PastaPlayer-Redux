@@ -34,9 +34,9 @@ object RemoteSongs {
 
     private fun uri(peer: Peer, kind: String, id: Long): Uri = Uri.parse("$Scheme://${peer.id}/$kind/$id")
 
-    /** [song], played from [peer]; null anywhere but on the TV, or if that device doesn't have it itself. */
-    fun item(peer: Peer, song: QueuedSong): MediaItem? {
-        if (!Device.isTv || song.id < 0) return null
+    /** [song], played from [peer]; null anywhere but on the TV (unless [stream]), or if that device doesn't have it itself. */
+    fun item(peer: Peer, song: QueuedSong, stream: Boolean = false): MediaItem? {
+        if (!(Device.isTv || stream) || song.id < 0) return null
         val key = song.key
         val at = uri(peer, "song", song.id)
         return MediaItem.Builder()

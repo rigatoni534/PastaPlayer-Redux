@@ -61,6 +61,9 @@ data class Peer(
 /** A song in another device's queue: what it is, and that device's own number for it. */
 data class QueuedSong(val key: SongKey, val id: Long)
 
+/** A song in another device's library, for browsing it from here. */
+data class ThereSong(val id: Long, val key: SongKey, val albumArtist: String = "", val track: Int = 0)
+
 /** What a device is playing. */
 data class Playing(
     val song: QueuedSong,
@@ -71,6 +74,11 @@ data class Playing(
     /** What's in the queue, in the order it plays in, and where in it the song is. Only when asked for. */
     val queue: List<QueuedSong> = emptyList(),
     val at: Int = 0,
+    // For sync groups (see Group): whether it's in one, holds the music, for how long, and who sounds (null: all).
+    val group: Boolean = false,
+    val holding: Boolean = false,
+    val heldMs: Long = 0,
+    val outputs: List<String>? = null,
 )
 
 /** A file another device may have. */
@@ -91,6 +99,8 @@ interface SyncData {
     suspend fun control(from: Peer, action: String, ms: Long, playing: Playing?): Boolean
     /** A "song" or its "cover". */
     fun file(kind: String, id: Long): SharedFile?
+    /** Every song here. */
+    suspend fun library(): List<ThereSong> = emptyList()
     /** A song's lyrics, however they're written down here, or null. */
     suspend fun lyrics(id: Long): String?
     /** These came in, and are different now. */
@@ -263,6 +273,9 @@ class SyncNode(
         "playing" -> JSONObject().putOpt("playing", if (Shared.Song in data.wanted) data.playing(said.optBoolean("queue"))?.json() else null)
         "control" -> JSONObject().put("ok", Shared.Song in data.wanted && data.control(peer, said.optString("action"), said.optLong("ms"), said.optJSONObject("playing")?.let(::playingOf)))
         "lyrics" -> JSONObject().putOpt("lyrics", data.lyrics(said.optLong("id")))
+        "library" -> JSONObject().put("songs", JSONArray().also { a ->
+            if (Shared.Song in data.wanted) data.library().forEach { a.put(it.key.into(JSONObject().put("id", it.id).put("by", it.albumArtist).put("track", it.track))) }
+        })
         "unpair" -> JSONObject().also { drop(peer.id) }
         else -> JSONObject()
     }
@@ -470,6 +483,10 @@ class SyncNode(
 
     suspend fun lyrics(peer: Peer, song: Long): String? = ask(peer, "lyrics", JSONObject().put("id", song)).optString("lyrics").ifEmpty { null }
 
+    /** The songs on [peer]; none if it's an older version, or keeps what's playing to itself. */
+    suspend fun library(peer: Peer): List<ThereSong> =
+        ask(peer, "library").optJSONArray("songs").objects().map { ThereSong(it.getLong("id"), keyOf(it), it.optString("by"), it.optInt("track")) }
+
     /** Part of a [peer]'s file, from byte [from] on. Close it when done. Blocks. */
     internal fun file(peer: Peer, kind: String, number: Long, from: Long = 0): HttpAnswer {
         val route = routes[peer.id] ?: runBlocking { find(peer) }
@@ -595,8 +612,10 @@ private fun queuedOf(o: JSONObject) = QueuedSong(keyOf(o), o.optLong("id", -1L))
 
 private fun Playing.json() = JSONObject().put("song", song.json()).put("position", positionMs).put("playing", playing).put("shuffle", shuffle).put("repeat", repeat)
     .put("queue", JSONArray().also { a -> queue.forEach { a.put(it.json()) } }).put("at", at)
+    .put("group", group).put("holding", holding).put("held", heldMs).putOpt("outputs", outputs?.let { ids -> JSONArray().also { a -> ids.forEach { a.put(it) } } })
 
 private fun playingOf(o: JSONObject) = Playing(
     queuedOf(o.getJSONObject("song")), o.getLong("position"), o.getBoolean("playing"), o.optBoolean("shuffle"), o.optInt("repeat"),
     o.optJSONArray("queue").objects().map(::queuedOf), o.optInt("at"),
+    o.optBoolean("group"), o.optBoolean("holding"), o.optLong("held"), o.optJSONArray("outputs")?.strings(),
 )

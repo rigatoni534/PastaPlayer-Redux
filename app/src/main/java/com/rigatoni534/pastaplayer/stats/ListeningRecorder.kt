@@ -7,6 +7,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.rigatoni534.pastaplayer.playback.PlayerController
+import com.rigatoni534.pastaplayer.sync.Group
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -24,6 +25,8 @@ class ListeningRecorder(context: Context, private val player: Player, private va
     private val app = context.applicationContext
 
     private inner class Session(val item: MediaItem) {
+        /** A sync group plays the same song on several devices: only the one holding it counts it. */
+        val copy = Group.isCopy(item.mediaId)
         val startedAt = System.currentTimeMillis()
         var listened = 0L
         var since: Long? = null
@@ -68,6 +71,7 @@ class ListeningRecorder(context: Context, private val player: Player, private va
     }
 
     private fun save(s: Session, skipped: Boolean) {
+        if (s.copy) return
         // On the TV songs come from another device, and have no number here.
         val id = s.item.mediaId.toLongOrNull() ?: -1L
         val listened = s.total()

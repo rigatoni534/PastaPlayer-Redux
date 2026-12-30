@@ -22,6 +22,8 @@ import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.settings.SettingsChange
 import com.rigatoni534.pastaplayer.settings.SettingsRepository
 import com.rigatoni534.pastaplayer.sync.Sync
+import com.rigatoni534.pastaplayer.sync.RemoteSongs
+import coil3.SingletonImageLoader
 import com.rigatoni534.pastaplayer.update.Updater
 import kotlinx.coroutines.launch
 
@@ -33,6 +35,8 @@ open class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Covers of songs played from another device (a sync group).
+        SingletonImageLoader.setSafe { RemoteSongs.images(it) }
         enableEdgeToEdge()
         discordContext = applicationContext
         handleIntent(intent)

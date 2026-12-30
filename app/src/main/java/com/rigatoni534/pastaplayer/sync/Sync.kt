@@ -104,6 +104,7 @@ object Sync {
         app = context.applicationContext
         on = prefs.getBoolean("on", false)
         prefs.getString("wanted", null)?.let { w -> wanted = w.split(',').mapNotNull { n -> Shared.entries.firstOrNull { it.name == n } }.toSet() }
+        Group.prepare(prefs)
         ready = true
     }
 
@@ -167,6 +168,7 @@ object Sync {
             if (trouble != null) return@launch
             announce()
             launch { watchPeers() }
+            launch { Group.run() }
             // Things often change several at a time.
             while (true) {
                 nudges.receive()
@@ -207,7 +209,7 @@ object Sync {
                     while (true) {
                         // Only while someone's looking.
                         if (lookers > 0 && Shared.Song in wanted && around[id]?.here == true) listen(id)
-                        delay(if (Device.isTv) 1_000 else 4_000)
+                        delay(if (Device.isTv || Group.on) 1_000 else 4_000)
                     }
                 }
             }
@@ -250,8 +252,10 @@ object Sync {
         val peer = node.peer(id) ?: return
         if (around[id]?.here != true) return
         try {
+            val asked = SystemClock.elapsedRealtime()
             val playing = node.playing(peer)
-            around[id] = Around(here = true, playing = playing, heardAt = SystemClock.elapsedRealtime())
+            // It was so about halfway between asking and hearing.
+            around[id] = Around(here = true, playing = playing, heardAt = (asked + SystemClock.elapsedRealtime()) / 2)
         } catch (e: java.io.IOException) {
             around[id] = Around(problem = e.message)
         }
@@ -326,14 +330,23 @@ object Sync {
 
     /** Puts on what [peer] had on, as far as it's on this device too. False if the song itself isn't. */
     private suspend fun play(peer: Peer, p: Playing): Boolean {
+        val (items, at) = itemsOf(peer, p) ?: return false
+        // The queue comes in the order it was playing in, so shuffling it again would only mix it up.
+        PlayerController.playItems(items, at, p.positionMs, p.repeat, p.playing)
+        return true
+    }
+
+    /**
+     * [p]'s queue as songs this device can play, and where in it the current one is; null if that one
+     * can't be. With [stream], songs that aren't here are played from [peer].
+     */
+    internal suspend fun itemsOf(peer: Peer, p: Playing, stream: Boolean = false): Pair<List<MediaItem>, Int>? {
         val library = MusicLibrary.state.value as? LibraryState.Ready
         val all = p.queue.ifEmpty { listOf(p.song) }
         val at = if (p.queue.isEmpty()) 0 else p.at.coerceIn(all.indices)
-        val items = withContext(Dispatchers.Default) { all.map { q -> library?.song(q.key)?.let(PlayerController::itemOf) ?: RemoteSongs.item(peer, q) } }
-        if (items[at] == null) return false
-        // The queue comes in the order it was playing in, so shuffling it again would only mix it up.
-        PlayerController.playItems(items.filterNotNull(), items.take(at).count { it != null }, p.positionMs, p.repeat, p.playing)
-        return true
+        val items = withContext(Dispatchers.Default) { all.map { q -> library?.song(q.key)?.let(PlayerController::itemOf) ?: RemoteSongs.item(peer, q, stream) } }
+        if (items[at] == null) return null
+        return items.filterNotNull() to items.take(at).count { it != null }
     }
 
     // ---- Playing somewhere else from here ----
@@ -380,6 +393,7 @@ object Sync {
             Playing(
                 queued(item, p.duration.takeIf { it != C.TIME_UNSET && it > 0 }), p.currentPosition, p.isPlaying, p.shuffleModeEnabled, p.repeatMode,
                 order.map { queued(p.getMediaItemAt(it)) }, order.indexOf(p.currentMediaItemIndex).coerceAtLeast(0),
+                Group.on, Group.holding, Group.heldMs(), Group.outputs?.toList(),
             )
         }
 
@@ -400,7 +414,22 @@ object Sync {
 
         override suspend fun control(from: Peer, action: String, ms: Long, playing: Playing?): Boolean = withContext(Dispatchers.Main) {
             if (action == "take") return@withContext playing != null && play(from, playing)
+            if (action.startsWith("outputs:")) {
+                Group.chosen(action.removePrefix("outputs:"))
+                return@withContext true
+            }
             val p = LivePlayer.now ?: return@withContext false
+            // That many songs on from this one, in the order it's playing in: picked from the queue elsewhere.
+            if (action.startsWith("jump:")) {
+                var at = p.currentMediaItemIndex
+                repeat(action.removePrefix("jump:").toIntOrNull() ?: return@withContext false) {
+                    at = p.currentTimeline.getNextWindowIndex(at, Player.REPEAT_MODE_OFF, p.shuffleModeEnabled)
+                    if (at == C.INDEX_UNSET) return@withContext false
+                }
+                p.seekToDefaultPosition(at)
+                p.play()
+                return@withContext true
+            }
             when (action) {
                 "pause" -> p.pause()
                 "play" -> p.play()
@@ -413,6 +442,9 @@ object Sync {
         }
 
         private fun song(id: Long): Song? = (MusicLibrary.state.value as? LibraryState.Ready)?.song(id)
+
+        override suspend fun library(): List<ThereSong> = (MusicLibrary.state.value as? LibraryState.Ready)?.songs.orEmpty()
+            .map { ThereSong(it.id, SongKey(it.title, it.artist, it.album, it.durationMs), it.albumArtist, it.track + it.disc * 1_000) }
 
         // Only songs in the library, by their number: nothing else on the device can be asked for.
         override fun file(kind: String, id: Long): SharedFile? {

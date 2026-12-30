@@ -115,6 +115,9 @@ interface Player {
     var repeatMode: Int
     var volume: Float
 
+    /** The PC's sound plays at one speed: a sync group lines it up by seeking. */
+    fun setPlaybackSpeed(speed: Float) = Unit
+
     fun getMediaItemAt(index: Int): MediaItem
     fun setMediaItem(item: MediaItem) = setMediaItems(listOf(item), 0, 0L)
     fun setMediaItems(items: List<MediaItem>, startIndex: Int, startMs: Long)

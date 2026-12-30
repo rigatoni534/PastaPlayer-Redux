@@ -27,7 +27,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -106,6 +108,13 @@ internal fun LazyListScope.syncPage() {
     }
     if (!Sync.on) return
     item { Trouble() }
+    item {
+        SwitchRow(
+            GroupPosition.Single, R.drawable.ms_speaker, "Sync group",
+            "One Now Playing on every device that has this on: see and control the same song, and pick which of them play it, from the player's output button.",
+            Group.on, Group::turn,
+        )
+    }
     if (Device.isPc) item {
         Group(GroupPosition.Single) {
             SettingTitle(R.drawable.ms_info, "If Windows asks")
@@ -363,7 +372,8 @@ private fun rememberElsewhere(): List<Pair<Peer, Around>> {
     if (!Sync.running || Shared.Song !in Sync.wanted) return emptyList()
     Sync.Look()
     val peers by Sync.node.peers.collectAsState()
-    return peers.mapNotNull { p -> Sync.around[p.id]?.takeIf { it.here && it.playing != null }?.let { p to it } }
+    // A sync group's copies aren't listed, nor, in one, is the song that's already this device's Now Playing.
+    return peers.mapNotNull { p -> Sync.around[p.id]?.takeIf { a -> a.here && a.playing?.let { !it.group || (it.holding && !Group.on) } == true }?.let { p to it } }
 }
 
 /** What's playing on another device, on Home: carry on with it here. */
@@ -446,8 +456,9 @@ internal fun PlayOnSheet(onDismiss: () -> Unit) {
                 val elsewhere = rememberElsewhere()
                 val peers by Sync.node.peers.collectAsState()
                 val here = peers.filter { Sync.around[it.id]?.here == true }
-                if (here.isNotEmpty()) Text("Your other devices", Modifier.padding(top = 18.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary)
-                if (PlayerController.current != null) for (p in here) Place(kindIcon(p.kind), "Carry on on ${p.name}", "It goes on there, and pauses here", null) {
+                GroupChoices(here)
+                if (here.isNotEmpty() && !Group.on) Text("Your other devices", Modifier.padding(top = 18.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary)
+                if (PlayerController.current != null && !Group.on) for (p in here) Place(kindIcon(p.kind), "Carry on on ${p.name}", "It goes on there, and pauses here", null) {
                     scope.launch {
                         val problem = Sync.carryOnThere(p)
                         if (problem != null) Toast.makeText(context, problem, Toast.LENGTH_SHORT).show() else onDismiss()
@@ -456,6 +467,52 @@ internal fun PlayOnSheet(onDismiss: () -> Unit) {
                 for ((peer, now) in elsewhere) OnAnother(peer, now, Modifier.padding(top = 14.dp))
             }
         }
+    }
+}
+
+/** The sync group: the switch to be in it, and which of its devices sound. */
+@Composable
+private fun GroupChoices(here: List<Peer>) {
+    Text("Sync group", Modifier.padding(top = 18.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(role = Role.Switch) { Group.turn(!Group.on) }.padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ms_sync), null, Modifier.size(24.dp), tint = if (Group.on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text("One Now Playing", style = MaterialTheme.typography.titleMedium)
+            Text("Turn this on on each device that should share it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(Group.on, onCheckedChange = null)
+    }
+    if (!Group.on) return
+    val devices = listOf(Sync.node.id to "This ${Device.name}") + here.map { it.id to it.name }
+    val all = devices.map { it.first }.toSet()
+    fun choose(ids: Set<String>) {
+        if (ids.isNotEmpty()) Group.choose(if (ids.containsAll(all)) null else ids)
+    }
+    Text("Play on", Modifier.padding(start = 8.dp, top = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Place(R.drawable.ms_speaker, "All of them", null, Group.outputs == null) { Group.choose(null) }
+    for ((id, name) in devices) {
+        val picked = Group.outputs?.let { id in it } != false
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(role = Role.Checkbox) { val now = Group.outputs ?: all; choose(if (picked) now - id else now + id) }
+                .padding(start = 8.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(picked, onCheckedChange = null)
+            Text(name, Modifier.weight(1f).padding(horizontal = 14.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TextButton(onClick = { choose(setOf(id)) }) { Text("Only") }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("This ${Device.name}'s timing", style = MaterialTheme.typography.titleMedium)
+            Text("If it sounds behind the others, go up", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        TextButton(onClick = { Group.setTiming(Group.timingMs - 25) }) { Text("−") }
+        Text("${if (Group.timingMs > 0) "+" else ""}${Group.timingMs} ms", style = MaterialTheme.typography.labelLarge)
+        TextButton(onClick = { Group.setTiming(Group.timingMs + 25) }) { Text("+") }
     }
 }
 

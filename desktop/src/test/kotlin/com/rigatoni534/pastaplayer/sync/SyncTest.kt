@@ -42,11 +42,13 @@ class SyncTest {
         val news = CopyOnWriteArrayList<Set<Shared>>()
         val song = ByteArray(200_000) { (it * 7).toByte() }
 
-        override suspend fun playing(queue: Boolean) = Playing(QueuedSong(song(1), 11), 5_000, playing = true, shuffle = false, repeat = 2, queue = if (queue) listOf(QueuedSong(song(1), 11), QueuedSong(song(2), 12)) else emptyList())
+        var now: Playing? = null
+        override suspend fun playing(queue: Boolean) = now ?: Playing(QueuedSong(song(1), 11), 5_000, playing = true, shuffle = false, repeat = 2, queue = if (queue) listOf(QueuedSong(song(1), 11), QueuedSong(song(2), 12)) else emptyList())
         override suspend fun control(from: Peer, action: String, ms: Long, playing: Playing?): Boolean { controls += "${from.name}:$action:$ms"; return true }
         override fun file(kind: String, id: Long) = if (kind == "song" && id == 11L) SharedFile(song.size.toLong()) { song.inputStream() } else null
         override suspend fun lyrics(id: Long) = "[00:01.00]La".takeIf { id == 11L }
         override suspend fun changed(what: Set<Shared>) { news += what }
+        override suspend fun library() = listOf(ThereSong(11, song(1), "Someone else", 3), ThereSong(12, song(2)))
 
         fun entry(title: String, at: Long, listened: Long = 40_000) = ListeningStats.Entry(7, title, "Someone", 3, at, listened, played = true, skipped = false)
         fun titles() = plays.since(0).plays.map { it.title }.sorted()
@@ -268,6 +270,19 @@ class SyncTest {
         }
         a.node.file(peer, "song", 12).use { assertEquals(404, it.status) }
         a.node.file(peer, "song", 11, from = 999_999).use { assertEquals(416, it.status) }
+    }
+
+    @Test fun aLibraryAndASyncGroupComeOver() = runBlocking {
+        val a = Device("TV")
+        val b = Device("Phone")
+        val peer = paired(a, b)
+        assertEquals(b.data.library(), a.node.library(peer))
+        b.data.wanted = b.data.wanted - Shared.Song
+        assertTrue(a.node.library(peer).isEmpty())
+        b.data.wanted = b.data.wanted + Shared.Song
+        val said = b.data.playing(false).copy(group = true, holding = true, heldMs = 1_234, outputs = listOf("one", "two"))
+        b.data.now = said
+        assertEquals(said, a.node.playing(peer))
     }
 
     @Test fun unpairs() = runBlocking {
