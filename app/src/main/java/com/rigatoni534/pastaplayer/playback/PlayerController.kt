@@ -142,6 +142,12 @@ object PlayerController {
     }
 
     private fun sync(p: Player, queueToo: Boolean = true) {
+        // The session is showing a home screen another device's song (the TV): that isn't on here. See [show].
+        if (p.currentMediaItem?.mediaMetadata?.extras?.getString(MirrorKey) != null) {
+            own = null
+            ownPlaying = false
+            return
+        }
         own = p.currentMediaItem
         ownPlaying = p.isPlaying
         if (elsewhere != null) return
@@ -301,6 +307,8 @@ object PlayerController {
         .build()
 
     const val AlbumIdKey = "pastaplayer.albumId"
+    /** On a song that's another device's, shown through the session (see MirrorPlayer). */
+    const val MirrorKey = "pastaplayer.elsewhere"
     internal const val ArtistTagKey = "pastaplayer.artistTag"
 
     /** A queue item's artist exactly as its file says, before it's written out for people. */

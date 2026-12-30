@@ -168,6 +168,15 @@ jobs:
           echo "SHA256=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"
           if [ -n "$TV_APK" ]; then echo "TV_SHA256=$(sha256sum "$TV_APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"; fi
 
+      # For trying on a TV before a release: only a build signed here installs over a released one.
+      - name: Keep the TV app of a build that isn't released
+        if: env.WEBSITE != 'true' && env.GITHUB_RELEASE != 'true' && env.TV_APK != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: tv-test
+          path: ${{ env.TV_APK }}
+          retention-days: 3
+
       - name: Publish on the website
         if: env.WEBSITE == 'true'
         run: |

@@ -38,7 +38,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class TogetherPlayer(
     private val context: Context,
-    private val player: Player,
+    private var player: Player,
     private val scope: CoroutineScope,
 ) : Player.Listener {
     /** What a subscriber is told: compared to what they were told last, so only news goes out. */
@@ -99,6 +99,15 @@ class TogetherPlayer(
                 wake.trySend(Unit)
             }
         }
+    }
+
+    /** The session's player is another one now. */
+    fun follow(other: Player) {
+        if (other === player) return
+        player.removeListener(this)
+        player = other
+        player.addListener(this)
+        wake.trySend(Unit)
     }
 
     fun stop() {

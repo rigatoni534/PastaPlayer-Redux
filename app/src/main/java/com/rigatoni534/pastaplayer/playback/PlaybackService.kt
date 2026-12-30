@@ -34,6 +34,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.rigatoni534.pastaplayer.Device
 import com.rigatoni534.pastaplayer.MainActivity
 import com.rigatoni534.pastaplayer.integrations.Discord
 import com.rigatoni534.pastaplayer.integrations.NowPlayingLink
@@ -50,6 +51,9 @@ import kotlinx.coroutines.launch
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.rigatoni534.pastaplayer.sync.RemoteSongs
 import com.rigatoni534.pastaplayer.sync.Sync
+import com.rigatoni534.pastaplayer.sync.pickElsewhere
+import androidx.media3.datasource.DataSourceBitmapLoader
+import androidx.media3.session.CacheBitmapLoader
 
 /**
  * Plays music in the background. Media3 gives it the playback notification, lock-screen and
@@ -68,6 +72,12 @@ class PlaybackService : MediaSessionService() {
     private var pastaboard: NowPlayingLink? = null
     /** Gives a home screen the lyrics (Better Together). */
     private var home: TogetherPlayer? = null
+    /** The TV's own player. The session has [mirror] instead while a home screen is shown another device's song. */
+    private var local: ExoPlayer? = null
+    private var mirror: MirrorPlayer? = null
+    /** Other apps connected to the session. */
+    private val others = HashSet<MediaSession.ControllerInfo>()
+    private var watching: Job? = null
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -84,6 +94,7 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
         player.playInOrder()
+        local = player
         // Tapping the notification or the Now Bar opens the full player.
         val open = PendingIntent.getActivity(
             this, 0,
@@ -101,6 +112,8 @@ class PlaybackService : MediaSessionService() {
         val together = TogetherPlayer(this, player, scope).also { home = it }
         val built = MediaSession.Builder(this, player)
             .setSessionActivity(open)
+            // Covers on other devices too (the TV's), for the notification and whoever reads the session.
+            .setBitmapLoader(CacheBitmapLoader(DataSourceBitmapLoader.Builder(this).setDataSourceFactory(RemoteSongs.sources(this)).build()))
             .setCallback(Callback())
             .setMediaButtonPreferences(buttons(player))
             .build()
@@ -108,8 +121,12 @@ class PlaybackService : MediaSessionService() {
         together.start(built)
         // Keep the shuffle and repeat buttons showing what's on.
         player.addListener(object : Player.Listener {
-            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = built.setMediaButtonPreferences(buttons(player))
-            override fun onRepeatModeChanged(repeatMode: Int) = built.setMediaButtonPreferences(buttons(player))
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                if (built.player === player) built.setMediaButtonPreferences(buttons(player))
+            }
+            override fun onRepeatModeChanged(repeatMode: Int) {
+                if (built.player === player) built.setMediaButtonPreferences(buttons(player))
+            }
             // The player reads each song's tags as it opens it; lyrics among them go to the lyrics view.
             override fun onTracksChanged(tracks: Tracks) {
                 LyricsRepository.fromPlayer(player.currentMediaItem?.mediaId, tracks)
@@ -158,19 +175,65 @@ class PlaybackService : MediaSessionService() {
 
     /** In the foreground while music plays, as usual, and while another device plays songs from here. */
     @OptIn(UnstableApi::class)
-    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) =
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        // Another device's song: nothing plays here, so there's nothing to stay in the foreground for.
+        if (session.player === mirror) return
         super.onUpdateNotification(session, startInForegroundRequired || Sync.lending.value)
+    }
+
+    /**
+     * The TV, with another app connected (a home screen): while its own music isn't on, the session
+     * shows what a paired device is playing, as the TV app's screen does.
+     */
+    private fun watch() {
+        if (watching != null) return
+        Sync.hold(this, "home")
+        Sync.startLooking()
+        val shown = mirror ?: MirrorPlayer(scope).also { mirror = it }
+        watching = scope.launch {
+            while (true) {
+                val own = local ?: break
+                // Its own music comes first, from the moment it's asked to play.
+                val playing = own.playWhenReady && own.playbackState != Player.STATE_IDLE && own.playbackState != Player.STATE_ENDED
+                val pick = pickElsewhere(Sync.node.peers.value, Sync.around, playing, own.currentMediaItem != null)
+                show(if (pick != null && shown.show(pick.first, pick.second)) shown else own)
+                delay(500)
+            }
+        }
+    }
+
+    private fun unwatch() {
+        if (watching == null) return
+        watching?.cancel()
+        watching = null
+        local?.let(::show)
+        Sync.stopLooking()
+        Sync.release("home")
+    }
+
+    /** Puts [player] in the session, for everyone connected to it. */
+    @OptIn(UnstableApi::class)
+    private fun show(player: Player) {
+        val session = session ?: return
+        if (session.player === player) return
+        session.player = player
+        home?.follow(player)
+        session.setMediaButtonPreferences(if (player === local) buttons(player) else ImmutableList.of())
+        if (player === local) triggerNotificationUpdate()
+    }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     /** Swiped away from recents: keep playing if music is on, otherwise stop. */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val player = session?.player
+        val player = local
         if (Sync.lending.value) return
         if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
     }
 
     override fun onDestroy() {
+        others.clear()
+        unwatch()
         LivePlayer.now = null
         Sync.release("music")
         SleepTimer.detach()
@@ -189,6 +252,9 @@ class PlaybackService : MediaSessionService() {
             release()
         }
         session = null
+        local = null
+        mirror?.release()
+        mirror = null
         super.onDestroy()
     }
 
@@ -256,8 +322,17 @@ class PlaybackService : MediaSessionService() {
                     MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                         .add(ShuffleCommand).add(RepeatCommand).add(TogetherPlayer.LyricsCommand).build(),
                 )
-                .setMediaButtonPreferences(buttons(session.player))
+                .setMediaButtonPreferences(if (session.player === mirror) ImmutableList.of() else buttons(session.player))
                 .build()
+
+        @OptIn(UnstableApi::class)
+        override fun onPostConnect(session: MediaSession, controller: MediaSession.ControllerInfo) {
+            // Not the app's own screen and notification, nor the system's remote buttons.
+            if (!Device.isTv || controller.packageName == packageName) return
+            if (controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) return
+            others += controller
+            watch()
+        }
 
         override fun onCustomCommand(
             session: MediaSession,
@@ -284,6 +359,7 @@ class PlaybackService : MediaSessionService() {
 
         override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
             home?.gone(controller)
+            if (others.remove(controller) && others.isEmpty()) unwatch()
         }
 
         /**

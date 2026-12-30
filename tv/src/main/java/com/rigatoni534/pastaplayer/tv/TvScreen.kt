@@ -2,7 +2,6 @@
 
 package com.rigatoni534.pastaplayer.tv
 
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
@@ -131,8 +130,9 @@ import com.rigatoni534.pastaplayer.stats.SongStat
 import com.rigatoni534.pastaplayer.stats.StatsRange
 import com.rigatoni534.pastaplayer.stats.firstDay
 import com.rigatoni534.pastaplayer.stats.listeningTime
-import com.rigatoni534.pastaplayer.sync.Around
 import com.rigatoni534.pastaplayer.sync.Nearby
+import com.rigatoni534.pastaplayer.sync.SongElsewhere
+import com.rigatoni534.pastaplayer.sync.pickElsewhere
 import com.rigatoni534.pastaplayer.sync.Peer
 import com.rigatoni534.pastaplayer.sync.QueuedSong
 import com.rigatoni534.pastaplayer.sync.RemoteSongs
@@ -151,7 +151,6 @@ import com.rigatoni534.pastaplayer.ui.pressSquish
 import com.rigatoni534.pastaplayer.ui.theme.PastaPlayerTheme
 import com.rigatoni534.pastaplayer.update.UpdatePopup
 import java.time.LocalDateTime
-import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -410,27 +409,12 @@ private fun waitingFor(peers: List<Peer>): String {
 }
 
 /** What another device plays, for [PlayerController] to show. */
-private class There(val peer: Peer, override val item: MediaItem, now: Around, before: There?) : PlayerController.Elsewhere {
-    override val playing = now.playing!!.playing
-    override val durationMs = now.playing!!.song.key.durationMs
-    val song = now.playing!!.song
-    private val from: Long
-    private val at: Long
-
-    init {
-        val heard = now.positionMs()
-        val same = before?.takeIf { it.item.mediaId == item.mediaId && it.playing == playing }
-        // News takes a moment to arrive, and never quite the same moment: only a real jump moves it.
-        if (same != null && abs(same.positionMs() - heard) < 350) {
-            from = same.from
-            at = same.at
-        } else {
-            from = heard
-            at = SystemClock.elapsedRealtime()
-        }
-    }
-
-    override fun positionMs() = (from + if (playing) SystemClock.elapsedRealtime() - at else 0L).coerceIn(0L, durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE)
+private class There(val song: SongElsewhere) : PlayerController.Elsewhere {
+    val peer get() = song.peer
+    override val item get() = song.item
+    override val playing get() = song.playing
+    override val durationMs get() = song.durationMs
+    override fun positionMs() = song.positionMs()
     override fun toggle() = Sync.control(peer, if (playing) "pause" else "play")
     override fun next() = Sync.control(peer, "next")
     override fun previous() = Sync.control(peer, "previous")
@@ -440,21 +424,16 @@ private class There(val peer: Peer, override val item: MediaItem, now: Around, b
 /** Shows another device's song while this one has none playing. Returns that device, or null for the TV's own. */
 @Composable
 private fun showElsewhere(peers: List<Peer>, itemOf: (Peer, QueuedSong) -> MediaItem?): Peer? {
-    val own = PlayerController.own
-    val candidates = peers.mapNotNull { p -> Sync.around[p.id]?.takeIf { it.here && it.playing != null }?.let { p to it } }
     // Whoever's playing; this TV first. Then whoever has something on.
-    val pick = when {
-        PlayerController.ownPlaying -> null
-        else -> candidates.firstOrNull { it.second.playing!!.playing } ?: if (own != null) null else candidates.firstOrNull()
-    }
-    val last = remember { arrayOfNulls<There>(1) }
+    val pick = pickElsewhere(peers, Sync.around, PlayerController.ownPlaying, PlayerController.own != null)
+    val last = remember { arrayOfNulls<SongElsewhere>(1) }
     LaunchedEffect(pick?.first?.id, pick?.second) {
         val before = last[0]
         val song = pick?.second?.playing?.song
         val item = song?.let { s -> before?.item?.takeIf { before.peer.id == pick.first.id && before.song == s } ?: itemOf(pick.first, s) }
-        val now = if (item != null) There(pick.first, item, pick.second, before) else null
+        val now = if (item != null) SongElsewhere(pick.first, item, pick.second, before) else null
         last[0] = now
-        PlayerController.show(now)
+        PlayerController.show(now?.let(::There))
     }
     return pick?.first
 }

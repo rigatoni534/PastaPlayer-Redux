@@ -264,20 +264,31 @@ object Sync {
     /** While this is on screen, [around] knows what's playing. */
     @Composable
     fun Look() = DisposableEffect(Unit) {
+        startLooking()
+        onDispose { stopLooking() }
+    }
+
+    /** The same without a screen, until [stopLooking]. */
+    fun startLooking() {
         lookers++
         if (lookers == 1) for (id in around.keys.toList()) scope.launch { listen(id) }
-        onDispose { lookers-- }
+    }
+
+    fun stopLooking() {
+        lookers--
     }
 
     /** Asks for something on another device, and shows what came of it. */
     fun control(peer: Peer, action: String, ms: Long = 0) {
-        scope.launch {
-            try {
-                node.control(peer, action, ms)
-                listen(peer.id)
-            } catch (e: java.io.IOException) {
-                around[peer.id] = Around(problem = e.message)
-            }
+        scope.launch { controlNow(peer, action, ms) }
+    }
+
+    suspend fun controlNow(peer: Peer, action: String, ms: Long = 0) {
+        try {
+            node.control(peer, action, ms)
+            listen(peer.id)
+        } catch (e: java.io.IOException) {
+            around[peer.id] = Around(problem = e.message)
         }
     }
 

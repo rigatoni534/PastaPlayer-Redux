@@ -25,6 +25,7 @@ val androidOnly = listOf(
     "ui/WholeScreen.kt",
     "ui/theme/GoogleFonts.kt",
     "playback/PlaybackService.kt",
+    "playback/MirrorPlayer.kt",
     "playback/SongDecoder.kt",
     "playback/Outputs.kt",
     "lyrics/LyricsFolder.kt",
