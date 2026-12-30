@@ -80,7 +80,7 @@ internal fun TvSettings(settings: AppSettings, change: SettingsChange, shapes: B
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text("Settings", Modifier.padding(start = 12.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineLargeEmphasized, fontWeight = FontWeight.SemiBold)
-            Toggle(R.drawable.ms_album, "Buttons on the cover", "Play here, Devices and Home as circles on the album art", settings.tvCoverButtons, first = true) {
+            Toggle(R.drawable.ms_album, "Buttons on the cover", "Circles on the album art, with what's up next underneath", settings.tvCoverButtons, first = true) {
                 change { it.copy(tvCoverButtons = !it.tvCoverButtons) }
             }
             Toggle(R.drawable.ms_water_drop, "Frosted glass", "See-through, blurred cards. Off is solid, and lighter on the TV", settings.tvFrost) {

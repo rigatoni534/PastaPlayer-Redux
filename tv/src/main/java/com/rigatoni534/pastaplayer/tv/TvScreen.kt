@@ -625,7 +625,7 @@ private fun Where(there: Peer?, peers: List<Peer>, onHome: () -> Unit, onDevices
 @Composable
 private fun BoxScope.OnCover(there: Peer?, peers: List<Peer>, onHome: () -> Unit, onDevices: () -> Unit, onSettings: () -> Unit, onLibrary: () -> Unit) {
     val moving = rememberMoving(there, peers)
-    Column(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         moving.move?.let { (icon, name, go) -> CoverButton(icon, name, go) }
         CoverButton(R.drawable.ms_library_music, "Library", onLibrary)
         CoverButton(R.drawable.ms_devices, "Devices", onDevices)
@@ -633,7 +633,7 @@ private fun BoxScope.OnCover(there: Peer?, peers: List<Peer>, onHome: () -> Unit
         CoverButton(R.drawable.ms_settings, "Settings", onSettings)
     }
     Row(
-        Modifier.align(Alignment.BottomStart).padding(8.dp).widthIn(max = 164.dp).background(OnArt, RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 7.dp),
+        Modifier.align(Alignment.BottomStart).padding(8.dp).widthIn(max = 204.dp).background(OnArt, RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(if (there != null) kindIcon(there.kind) else R.drawable.ms_tv), "Playing on", Modifier.padding(end = 8.dp).size(16.dp))
@@ -654,7 +654,7 @@ private fun CoverButton(@DrawableRes icon: Int, label: String, onClick: () -> Un
     val ink by animateColorAsState(if (focused) c.onPrimary else Color.White, label = "ink")
     val shape = CircleShape
     Row(
-        Modifier.pressSquish(source).height(34.dp).background(fill, shape).picked(focused, shape).clip(shape)
+        Modifier.pressSquish(source).height(32.dp).background(fill, shape).picked(focused, shape).clip(shape)
             .clickable(source, null, onClick = onClick).padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
