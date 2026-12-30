@@ -602,7 +602,10 @@ private fun rememberMoving(there: Peer?, peers: List<Peer>): Moving {
         delay(5_000)
         problem = null
     }
-    val lost = if (there == null && !PlayerController.isPlaying) peers.firstNotNullOfOrNull { Sync.around[it.id]?.problem } else null
+    // Only the device this TV's song comes from (its songs are "device/number"): a laptop that's asleep
+    // is no concern of a song that isn't on it.
+    val source = PlayerController.current?.mediaId?.substringBefore('/', "")
+    val lost = if (there == null && !PlayerController.isPlaying) source?.let { Sync.around[it]?.problem } else null
     // One button, whichever way the music can go: the remote's still on it after it's moved.
     val other = there ?: peers.firstOrNull { Sync.around[it.id]?.here == true && it.kind != "tv" }
     return Moving(
