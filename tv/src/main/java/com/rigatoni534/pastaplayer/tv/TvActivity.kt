@@ -26,11 +26,14 @@ private val MusicKeys = setOf(
 /** The TV app: the phone app's activity, with the TV's one screen in it. */
 class TvActivity : MainActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        RemoteSongs.keep(this)
         SingletonImageLoader.setSafe { RemoteSongs.images(it) }
         // It's no use without, so there's nothing to turn on.
         Sync.prepare(this)
         if (!Sync.on) Sync.turn(true)
         super.onCreate(savedInstanceState)
+        // Goes on with anything still to be saved.
+        TvSaving.start(this)
     }
 
     override fun onStart() {

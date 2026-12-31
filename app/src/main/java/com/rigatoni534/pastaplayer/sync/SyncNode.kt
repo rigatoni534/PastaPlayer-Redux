@@ -82,6 +82,8 @@ data class Playing(
     val outputs: List<String>? = null,
     /** It's putting this song on Discord itself, so the others in the group needn't. */
     val discord: Boolean = false,
+    /** It can be told to shuffle and repeat (older versions can't). */
+    val modes: Boolean = false,
 )
 
 /** A file another device may have. */
@@ -100,7 +102,7 @@ interface SyncData {
 
     /** What's on here, with the queue or without. */
     suspend fun playing(queue: Boolean): Playing?
-    /** Another device's asked for something: "pause", "play", "next", "previous", "seek" or "take". False if it can't be done. */
+    /** Another device's asked for something: "pause", "play", "next", "previous", "seek", "shuffle", "repeat" or "take". False if it can't be done. */
     suspend fun control(from: Peer, action: String, ms: Long, playing: Playing?): Boolean
     /** A "song" or its "cover". */
     fun file(kind: String, id: Long): SharedFile?
@@ -659,10 +661,13 @@ private fun queuedOf(o: JSONObject) = QueuedSong(keyOf(o), o.optLong("id", -1L))
 private fun Playing.json() = JSONObject().put("song", song.json()).put("position", positionMs).put("playing", playing).put("shuffle", shuffle).put("repeat", repeat)
     .put("queue", JSONArray().also { a -> queue.forEach { a.put(it.json()) } }).put("at", at)
     .put("group", group).put("holding", holding).put("held", heldMs).putOpt("outputs", outputs?.let { ids -> JSONArray().also { a -> ids.forEach { a.put(it) } } })
-    .apply { if (discord) put("discord", true) }
+    .apply {
+        if (discord) put("discord", true)
+        if (modes) put("modes", true)
+    }
 
 private fun playingOf(o: JSONObject) = Playing(
     queuedOf(o.getJSONObject("song")), o.getLong("position"), o.getBoolean("playing"), o.optBoolean("shuffle"), o.optInt("repeat"),
     o.optJSONArray("queue").objects().map(::queuedOf), o.optInt("at"),
-    o.optBoolean("group"), o.optBoolean("holding"), o.optLong("held"), o.optJSONArray("outputs")?.strings(), o.optBoolean("discord"),
+    o.optBoolean("group"), o.optBoolean("holding"), o.optLong("held"), o.optJSONArray("outputs")?.strings(), o.optBoolean("discord"), o.optBoolean("modes"),
 )
