@@ -184,7 +184,7 @@ fun PastaPlayerApp(settings: AppSettings, change: SettingsChange) {
                             CompositionLocalProvider(
                                 LocalWide provides wide,
                                 LocalPageSides provides if (wide) widePageSides() else LocalPageSides.current,
-                            ) { MainTabs(settings, change) }
+                            ) { com.rigatoni534.pastaplayer.setup.SetupGate(settings, change) { MainTabs(settings, change) } }
                         }
                     }
                 }

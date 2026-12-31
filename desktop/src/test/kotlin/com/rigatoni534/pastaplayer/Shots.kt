@@ -91,6 +91,15 @@ object Shots {
             frame(600)
         }
 
+        /** A key pressed and let go. */
+        @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+        fun press(key: androidx.compose.ui.input.key.Key) {
+            ui {
+                scene.sendKeyEvent(androidx.compose.ui.input.key.KeyEvent(key, androidx.compose.ui.input.key.KeyEventType.KeyDown))
+                scene.sendKeyEvent(androidx.compose.ui.input.key.KeyEvent(key, androidx.compose.ui.input.key.KeyEventType.KeyUp))
+            }
+        }
+
         override fun close() = ui { scene.close() }
     }
 
