@@ -70,7 +70,7 @@ internal fun HeroBlock(block: Block, recent: List<Song>, onShuffle: () -> Unit, 
     val art = item.mediaMetadata.artworkUri
     val title = item.mediaMetadata.title?.toString() ?: "Untitled"
     val artist = item.mediaMetadata.artist?.toString().orEmpty()
-    val open = {
+    val open: () -> Unit = {
         haptics.tap()
         PlayerRequests.open++
     }
