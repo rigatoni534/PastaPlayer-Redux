@@ -2,9 +2,21 @@
 
 package com.rigatoni534.pastaplayer.playlists
 
+import android.content.Context
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.rigatoni534.pastaplayer.ui.LocalMotion
+import com.rigatoni534.pastaplayer.ui.rememberHaptics
+import com.rigatoni534.pastaplayer.ui.springAt
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -20,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,35 +58,78 @@ private val MediaItem.key: SongKey
         mediaMetadata.albumTitle?.toString().orEmpty(), mediaMetadata.durationMs ?: 0L,
     )
 
-/** The player's heart: it jumps as it fills. */
+/** Puts the song that's on among the favorites, or takes it out. True if it's one now. */
+internal fun toggleFavorite(context: Context, item: MediaItem): Boolean {
+    val on = item.key !in Favorites
+    Favorites.set(context, item.key, on)
+    return on
+}
+
+/** The player's heart: it jumps as it fills, and throws a ring and a few sparks. */
 @Composable
-fun FavoriteButton(item: MediaItem, tint: Color, modifier: Modifier = Modifier) {
+fun FavoriteButton(
+    item: MediaItem,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 18.dp,
+    width: Dp = 48.dp,
+    height: Dp = 40.dp,
+    shape: Shape = CircleShape,
+    background: Color = Color.Transparent,
+) {
     val context = LocalContext.current
+    val haptics = rememberHaptics()
+    val motion = LocalMotion.current
     val songs = Favorites.songs
     val on = remember(item.mediaId, songs) { item.key in Favorites }
     val jump = remember { Animatable(1f) }
-    val scope = rememberCoroutineScope()
+    val burst = remember { Animatable(1f) }
+    // Only a change to this song's heart moves it, not the song changing.
+    val was = remember(item.mediaId) { booleanArrayOf(on) }
+    LaunchedEffect(item.mediaId, on) {
+        if (was[0] == on) {
+            jump.snapTo(1f)
+            burst.snapTo(1f)
+            return@LaunchedEffect
+        }
+        was[0] = on
+        jump.snapTo(if (on) 0.3f else 0.7f)
+        if (on) launch {
+            burst.snapTo(0f)
+            burst.animateTo(1f, tween(520, easing = LinearOutSlowInEasing))
+        }
+        jump.animateTo(1f, springAt(motion, 0.32f, 420f))
+    }
+    val accent = MaterialTheme.colorScheme.primary
     Box(
         modifier
-            .clip(CircleShape)
-            .clickable(onClickLabel = if (on) "Remove from favorites" else "Add to favorites") {
-                Favorites.set(context, item.key, !on)
-                if (!on) scope.launch {
-                    jump.snapTo(0.6f)
-                    jump.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 500f))
+            .size(width, height)
+            .drawBehind {
+                val t = burst.value
+                if (t >= 1f) return@drawBehind
+                val r = iconSize.toPx()
+                drawCircle(accent.copy(alpha = 1f - t), r * (0.3f + 0.9f * t), style = Stroke(3.dp.toPx() * (1f - t)))
+                for (i in 0 until 6) {
+                    val a = i * (PI / 3) - PI / 2
+                    drawCircle(accent.copy(alpha = 1f - t), 2.dp.toPx() * (1f - t), center + Offset(cos(a).toFloat(), sin(a).toFloat()) * (r * (0.6f + 0.9f * t)))
                 }
             }
-            .size(48.dp, 40.dp),
+            .clip(shape)
+            .background(background)
+            .clickable(onClickLabel = if (on) "Remove from favorites" else "Add to favorites") {
+                haptics.tap()
+                toggleFavorite(context, item)
+            },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painterResource(if (on) R.drawable.ms_favorite_fill else R.drawable.ms_favorite),
             if (on) "A favorite" else "Not a favorite",
-            Modifier.size(18.dp).graphicsLayer {
+            Modifier.size(iconSize).graphicsLayer {
                 scaleX = jump.value
                 scaleY = jump.value
             },
-            tint = if (on) MaterialTheme.colorScheme.primary else tint,
+            tint = if (on) accent else tint,
         )
     }
 }

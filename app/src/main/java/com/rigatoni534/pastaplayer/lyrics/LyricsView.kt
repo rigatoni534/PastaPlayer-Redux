@@ -29,7 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -102,6 +102,15 @@ import androidx.media3.common.MediaItem
 import com.rigatoni534.pastaplayer.Device
 import com.rigatoni534.pastaplayer.R
 import com.rigatoni534.pastaplayer.playback.PlayerController
+import com.rigatoni534.pastaplayer.settings.LyricsAlign
+import com.rigatoni534.pastaplayer.settings.LyricsWordStyle
+import com.rigatoni534.pastaplayer.ui.HapticPrefs
+import com.rigatoni534.pastaplayer.ui.rememberHaptics
+import com.rigatoni534.pastaplayer.ui.theme.SystemFontFamily
+import com.rigatoni534.pastaplayer.ui.theme.SystemFontName
+import com.rigatoni534.pastaplayer.ui.theme.rememberGoogleFont
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import com.rigatoni534.pastaplayer.ui.glass.FilledTonalButton
 import com.rigatoni534.pastaplayer.ui.glass.TextButton
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -125,6 +134,19 @@ data class LyricsPrefs(
     val listen: Boolean = true,
     /** The show in full screen: posters, scenery and sparks. */
     val effects: Boolean = true,
+    /** Where lines sit; [LyricsAlign.Start] keeps a second singer's on the right. */
+    val align: LyricsAlign = LyricsAlign.Start,
+    /** Space between lines (multiplier). */
+    val spacing: Float = 1f,
+    /** A Google Fonts family or "System font"; null for the app's. */
+    val font: String? = null,
+    /** 100 to 900; null for bold. */
+    val weight: Int? = null,
+    val wordStyle: LyricsWordStyle = LyricsWordStyle.Fill,
+    /** Colours (ARGB) of sung words, words to come and backing vocals; null for the usual. */
+    val sungColor: Int? = null,
+    val upcomingColor: Int? = null,
+    val backingColor: Int? = null,
 )
 
 /** Whether the player shows lyrics instead of the cover. Kept while the player is closed. */
@@ -388,6 +410,8 @@ fun LyricsPane(
     behindControls: Boolean,
     modifier: Modifier = Modifier,
     onPickFolder: (String) -> Unit = {},
+    /** Offer to find synced lyrics, above words that aren't. */
+    findSynced: Boolean = true,
 ) {
     val context = LocalContext.current
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -443,7 +467,7 @@ fun LyricsPane(
                 if (s.lyrics.synced) {
                     val position = PlayerController.rememberFramePosition()
                     SyncedLyrics(rememberCarbonara(from, s.lyrics, position), prefs, position, here, top, cover, bottom, behindControls, Modifier.fillMaxSize())
-                } else PlainLyrics(from, s.lyrics, prefs, here, top, cover, bottom, behindControls, Modifier.fillMaxSize())
+                } else PlainLyrics(from, s.lyrics, prefs, here, top, cover, bottom, behindControls, findSynced, Modifier.fillMaxSize())
         }
     }
 }
@@ -518,11 +542,21 @@ private fun Modifier.edgeFade(top: Dp, bottom: Dp, behindControls: Boolean, side
         drawRect(Brush.horizontalGradient(*stops.toTypedArray()), blendMode = BlendMode.DstIn)
     }
 
-private fun lyricStyle(base: TextStyle, size: Float) = base.copy(
+private fun lyricStyle(base: TextStyle, size: Float, prefs: LyricsPrefs, family: FontFamily?) = base.copy(
     fontSize = base.fontSize * size,
-    lineHeight = base.lineHeight * size,
-    fontWeight = FontWeight.Bold,
+    // Lines that wrap open up a little with the space between lines.
+    lineHeight = base.lineHeight * (size * (1f + (prefs.spacing - 1f) * 0.2f)),
+    fontWeight = FontWeight(prefs.weight?.coerceIn(100, 900) ?: 700),
+    fontFamily = family ?: base.fontFamily,
 )
+
+/** The lyrics' own font, or null for the app's. */
+@Composable
+private fun lyricsFamily(prefs: LyricsPrefs): FontFamily? = when (val name = prefs.font) {
+    null -> null
+    SystemFontName -> SystemFontFamily ?: FontFamily.Default
+    else -> rememberGoogleFont(name)
+}
 
 /**
  * Carbonara-Sync. The line being sung is big and bright and fills in word by word, each for as
@@ -548,6 +582,17 @@ fun SyncedLyrics(
     val lines = lyrics.lines
     val active by remember(lyrics) { derivedStateOf { lyrics.indexAt(position.value + LeadMs) } }
     val list = stage.list
+    // A little buzz on every word, if that's been asked for.
+    if (sourced && HapticPrefs.lyrics && PlayerController.isPlaying) {
+        val haptics = rememberHaptics()
+        val word by remember(synced) {
+            derivedStateOf {
+                val i = active
+                i to (if (i < 0 || lines[i].isBreak) 0 else synced.timing.words(i).count { it.startMs <= position.value + synced.wordLead })
+            }
+        }
+        LaunchedEffect(word) { if (word.second > 0) haptics.beat() }
+    }
     val dragged by list.interactionSource.collectIsDraggedAsState()
     // Browsing: the person is scrolling, or did a moment ago. Auto-scroll waits for them.
     var browsing by remember { mutableStateOf(false) }
@@ -611,7 +656,7 @@ fun SyncedLyrics(
                             index = i,
                             synced = synced,
                             chorus = synced.chorus[i],
-                            right = synced.duet && line.second,
+                            second = synced.duet && line.second,
                             distance = i - active,
                             position = position,
                             prefs = prefs,
@@ -644,7 +689,8 @@ private fun LyricLineText(
     index: Int,
     synced: CarbonaraLyrics,
     chorus: Boolean,
-    right: Boolean,
+    /** The second of two singers. */
+    second: Boolean,
     distance: Int,
     position: State<Long>,
     prefs: LyricsPrefs,
@@ -678,18 +724,29 @@ private fun LyricLineText(
     val blurOn = prefs.blur && !sharp && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     // Blurring a line again for every frame of the way is a lot for a TV; once does, while it fades.
     val blur = animateFloatAsState(if (blurOn && !isActive) min(far, 5) * 1.1f else 0f, if (Device.isTv) snap() else soft, label = "lineBlur")
-    val style = lyricStyle(MaterialTheme.typography.headlineSmall, prefs.size * 1.08f)
+    val family = lyricsFamily(prefs)
+    val style = lyricStyle(MaterialTheme.typography.headlineSmall, prefs.size * 1.08f, prefs, family)
+    val backStyle = lyricStyle(MaterialTheme.typography.titleMedium, prefs.size * 1.08f, prefs, family)
+    // As designed, the second singer is across from the first.
+    val align = when (prefs.align) {
+        LyricsAlign.Start -> if (second) TextAlign.End else null
+        LyricsAlign.Center -> TextAlign.Center
+        LyricsAlign.End -> if (second) null else TextAlign.End
+    }
+    val sung = prefs.sungColor?.let { Color(it) }
+    val upcoming = prefs.upcomingColor?.let { Color(it) }
+    val backing = prefs.backingColor?.let { Color(it) }
     val press = remember { MutableInteractionSource() }
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp)
+            .padding(vertical = 2.dp * prefs.spacing)
             .clickable(press, indication = null, onClick = onClick)
             // Only a change of size: anything more would cut the glow off at the line's edges.
             .graphicsLayer {
                 scaleX = scale.value
                 scaleY = scale.value
-                transformOrigin = TransformOrigin(if (right) 1f else 0f, 0.5f)
+                transformOrigin = TransformOrigin(if (align == TextAlign.End) 1f else if (align == TextAlign.Center) 0.5f else 0f, 0.5f)
             },
     ) {
         // The ripple keeps to the line; the glow doesn't.
@@ -706,15 +763,21 @@ private fun LyricLineText(
         @Composable
         fun Part(back: Boolean) {
             val on = if (back) backLit else lit
+            val done = (if (back) backing ?: sung else sung) ?: content
             CarbonaraLine(
                 if (back) vocals.backing else vocals.lead,
                 if (back) behind else synced.timing.words(index),
                 now = { position.value + synced.wordLead },
                 lit = { on.value },
-                style = if (back) lyricStyle(MaterialTheme.typography.titleMedium, prefs.size * 1.08f) else style,
-                color = content,
+                style = if (back) backStyle else style,
+                // Lines still to come can have a colour of their own.
+                color = if (distance > 0 && !back && upcoming != null) upcoming else done,
+                sung = done,
+                upcoming = upcoming,
+                wordStyle = prefs.wordStyle,
                 glow = glow,
-                textAlign = if (right) TextAlign.End else null,
+                textAlign = align,
+                fill = align != null,
                 // Everyone knows the chorus.
                 power = {
                     val p = (synced.power(position.value) * (if (chorus) 1.25f else 1f) + (if (chorus) 0.12f else 0f)).coerceAtMost(1.15f)
@@ -728,7 +791,7 @@ private fun LyricLineText(
                     val r = blur.value.dp.toPx() * (1f - up)
                     renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Decal) else null
                 },
-                padding = PaddingValues(horizontal = 12.dp, vertical = if (back) 4.dp else 10.dp),
+                padding = PaddingValues(horizontal = 12.dp, vertical = (if (back) 4.dp else 10.dp) * prefs.spacing),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -781,13 +844,15 @@ fun CoverLyric(loader: LyricsLoader, prefs: LyricsPrefs, modifier: Modifier = Mo
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
+                    val family = lyricsFamily(prefs)
                     for (back in if (v.after.firstOrNull() == 0) listOf(true, false) else listOf(false, true)) {
                         val text = if (back) v.backing else v.lead
                         if (text.isNotEmpty()) CarbonaraLine(
                             text, if (back) from.timing.backing(i) else from.timing.words(i),
                             now = { position.value + from.wordLead },
                             lit = { 1f },
-                            style = lyricStyle(if (back) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge, prefs.size.coerceAtMost(1.2f)),
+                            style = lyricStyle(if (back) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge, prefs.size.coerceAtMost(1.2f), prefs, family),
+                            wordStyle = prefs.wordStyle,
                             color = if (back) Color.White.copy(alpha = 0.85f) else Color.White,
                             glow = null, // Glow is only for the lyrics view itself.
                             maxLines = if (back) 1 else 3,
@@ -800,8 +865,42 @@ fun CoverLyric(loader: LyricsLoader, prefs: LyricsPrefs, modifier: Modifier = Mo
     }
 }
 
+/** The line being sung, on its own: for a player that shows it away from the cover. Empty between lines. */
+@Composable
+internal fun LineBlock(loader: LyricsLoader, prefs: LyricsPrefs, modifier: Modifier = Modifier) {
+    val found = (loader.state as? LyricsState.Found)?.lyrics?.takeIf { it.synced }
+    val family = lyricsFamily(prefs)
+    val style = lyricStyle(MaterialTheme.typography.titleMedium, 1f, prefs, family)
+    var text = ""
+    if (found != null) {
+        val position = PlayerController.rememberPosition()
+        val active by remember(found) { derivedStateOf { found.indexAt(position.value + LeadMs) } }
+        text = found.lines.getOrNull(active)?.text.orEmpty()
+    }
+    val motion = MaterialTheme.motionScheme
+    AnimatedContent(
+        text,
+        transitionSpec = {
+            (slideInVertically(motion.defaultSpatialSpec()) { it / 2 } + fadeIn(motion.defaultEffectsSpec()))
+                .togetherWith(slideOutVertically(motion.defaultSpatialSpec()) { -it / 2 } + fadeOut(motion.fastEffectsSpec()))
+        },
+        modifier = modifier.fillMaxWidth(),
+        label = "lineBlock",
+    ) { line ->
+        // Always as tall as two lines, so the controls don't move with the words.
+        Text(line, style = style, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/** The "Find synced lyrics" button, for a player that shows it with its controls. Nothing when the lyrics need none. */
+@Composable
+internal fun FindSyncedBlock(loader: LyricsLoader, modifier: Modifier = Modifier) {
+    val found = (loader.state as? LyricsState.Found)?.lyrics ?: return
+    if (!found.synced) FindSynced(loader, MaterialTheme.colorScheme.onSurfaceVariant, modifier)
+}
+
 /**
- * Three music notes for an instrumental gap. A wave sweeps back and forth across them: the note it
+ * Three music notes for an instrumental gap. A wave sweeps across them, round and round: the note it
  * reaches grows, sharpens and glows in the song's colour, while the other two stay smaller and
  * blurred. Just before the singing starts again, they all shrink back.
  */
@@ -813,9 +912,9 @@ private fun BreakNotes(active: Boolean, end: Long, position: State<Long>) {
     // and faint, and grow when the singing stops.
     val live = animateFloatAsState(if (active) 1f else 0f, spring(dampingRatio = 0.85f, stiffness = 90f), label = "notesLive")
     Box {
-        // 0 → 2 → 0: where the wave's crest is, easing as it turns at each end. Slow and calm.
+        // 0 → 2 → 0: where the wave's crest is, at an even pace so that every note lasts the same (see noteNear). Slow and calm.
         val crest = if (active) rememberInfiniteTransition(label = "noteWave").animateFloat(
-            0f, 2f, infiniteRepeatable(tween(4_200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "crest",
+            0f, 2f, infiniteRepeatable(tween(NoteWaveMs, easing = LinearEasing), RepeatMode.Reverse), label = "crest",
         ) else remember { mutableFloatStateOf(0f) }
         val density = LocalDensity.current
         val maxBlur = with(density) { 3.dp.toPx() }
@@ -826,7 +925,7 @@ private fun BreakNotes(active: Boolean, end: Long, position: State<Long>) {
         ) {
             repeat(3) { n ->
                 // How close the crest is to this note: 1 right on it, 0 a note or more away.
-                fun near() = (1f - abs(crest.value - n)).coerceIn(0f, 1f)
+                fun near() = noteNear(crest.value, n)
                 fun leaving(): Float {
                     val now = position.value + LeadMs
                     val away = if (active) ((end - now) / 700f).coerceIn(0f, 1f) else 0f
@@ -922,8 +1021,13 @@ private fun FindSynced(loader: LyricsLoader, muted: Color, modifier: Modifier = 
 
 /** Lyrics without timings: just the words, to scroll through. */
 @Composable
-private fun PlainLyrics(loader: LyricsLoader, lyrics: Lyrics, prefs: LyricsPrefs, stage: LyricsStage, top: Dp, cover: Dp, bottom: Dp, behindControls: Boolean, modifier: Modifier = Modifier) {
-    val style = lyricStyle(MaterialTheme.typography.titleLarge, prefs.size)
+private fun PlainLyrics(loader: LyricsLoader, lyrics: Lyrics, prefs: LyricsPrefs, stage: LyricsStage, top: Dp, cover: Dp, bottom: Dp, behindControls: Boolean, findSynced: Boolean, modifier: Modifier = Modifier) {
+    val style = lyricStyle(MaterialTheme.typography.titleLarge, prefs.size, prefs, lyricsFamily(prefs))
+    val align = when (prefs.align) {
+        LyricsAlign.Start -> TextAlign.Start
+        LyricsAlign.Center -> TextAlign.Center
+        LyricsAlign.End -> TextAlign.End
+    }
     val muted = LocalContentColor.current.copy(alpha = 0.6f)
     LazyColumn(
         state = stage.list,
@@ -937,11 +1041,12 @@ private fun PlainLyrics(loader: LyricsLoader, lyrics: Lyrics, prefs: LyricsPrefs
                 style = MaterialTheme.typography.labelMedium,
                 color = muted,
             )
-            FindSynced(loader, muted, Modifier.padding(top = 8.dp, bottom = 20.dp))
+            if (findSynced) FindSynced(loader, muted, Modifier.padding(top = 8.dp, bottom = 20.dp))
+            else Spacer(Modifier.height(20.dp))
         }
         itemsIndexed(lyrics.lines) { _, line ->
             if (line.isBreak) Spacer(Modifier.height(20.dp))
-            else Text(line.text, style = style, modifier = Modifier.padding(vertical = 3.dp))
+            else Text(line.text, style = style, textAlign = align, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp * prefs.spacing))
         }
     }
 }

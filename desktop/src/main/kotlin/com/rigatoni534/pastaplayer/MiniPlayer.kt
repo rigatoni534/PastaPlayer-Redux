@@ -68,6 +68,8 @@ import com.rigatoni534.pastaplayer.player.cover
 import com.rigatoni534.pastaplayer.player.title
 import com.rigatoni534.pastaplayer.player.PlaybackControls
 import com.rigatoni534.pastaplayer.player.PlayerBackground
+import com.rigatoni534.pastaplayer.player.PlayerLook
+import com.rigatoni534.pastaplayer.playlists.FavoriteButton
 import com.rigatoni534.pastaplayer.player.rememberCoverSeed
 import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.ui.FrostTint
@@ -257,11 +259,13 @@ private fun MiniSeekBar() {
             PlayerController.seekTo((it * duration).toLong())
             dragging = null
         }, modifier = Modifier.height(34.dp))
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val style = MaterialTheme.typography.labelMedium
             val muted = MaterialTheme.colorScheme.onSurfaceVariant
             Text(formatDuration((fraction * duration).toLong()), Modifier.weight(1f), style = style, color = muted)
-            Text(formatDuration(PlayerController.duration), style = style, color = muted)
+            val song = PlayerController.current
+            if (song != null && PlayerLook.favorite) FavoriteButton(song, muted, iconSize = 22.dp, height = 28.dp)
+            Text(formatDuration(PlayerController.duration), Modifier.weight(1f), style = style, color = muted, textAlign = TextAlign.End)
         }
     }
 }

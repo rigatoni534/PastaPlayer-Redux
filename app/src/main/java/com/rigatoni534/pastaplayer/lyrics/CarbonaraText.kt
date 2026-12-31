@@ -11,6 +11,9 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.Dp
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.sin
+import androidx.compose.ui.graphics.lerp
+import com.rigatoni534.pastaplayer.settings.LyricsWordStyle
 import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
@@ -121,6 +124,13 @@ fun CarbonaraLine(
     power: () -> Float = { 0.6f },
     textLayer: (GraphicsLayerScope.() -> Unit)? = null,
     padding: PaddingValues = PaddingValues(),
+    wordStyle: LyricsWordStyle = LyricsWordStyle.Fill,
+    /** Sung words, when they're not [color] (which is what the line is before it's lit). */
+    sung: Color = color,
+    /** Words still to come; null for [color], fainter. */
+    upcoming: Color? = null,
+    /** As wide as there is, for [textAlign] to have something to align in. */
+    fill: Boolean = textAlign == TextAlign.End,
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val placed = remember(layout, words) { layout?.let { boxes(it, words) }.orEmpty() }
@@ -159,11 +169,11 @@ fun CarbonaraLine(
                     val t = now()
                     val loud = power()
                     for (b in placed) {
-                        val p = b.word.progress(t)
+                        val p = wordStyle.shown(b.word.progress(t))
                         // Only around the word being sung, and for a moment after.
                         val after = ((t - b.word.endMs) / 700f).coerceIn(0f, 1f)
                         val s = (0.45f + 0.55f * loud) * (1f - after) * (if (b.word.held) 1f else 0.75f)
-                        if (p > 0f && s > 0.01f) sweep(l, b, p, glow.copy(alpha = s), glow.copy(alpha = 0f), rise(b, p, t))
+                        if (p > 0f && s > 0.01f) glowWord(wordStyle, l, b, p, t, glow, s)
                     }
                 }
                 Glow(8.dp, padding, { lit() }) {
@@ -171,12 +181,12 @@ fun CarbonaraLine(
                     val t = now()
                     val loud = power()
                     for (b in placed) {
-                        val p = b.word.progress(t)
+                        val p = wordStyle.shown(b.word.progress(t))
                         if (p <= 0f) continue
                         // Brightest while it's sung, then it dies down.
                         val after = ((t - b.word.endMs) / 1_100f).coerceIn(0f, 1f)
                         val s = (0.6f + 0.4f * loud) * (1f - 0.68f * after)
-                        sweep(l, b, p, glow.copy(alpha = s), glow.copy(alpha = 0f), rise(b, p, t))
+                        glowWord(wordStyle, l, b, p, t, glow, s)
                     }
                 }
             }
@@ -189,7 +199,7 @@ fun CarbonaraLine(
             overflow = TextOverflow.Ellipsis,
             textAlign = textAlign,
             onTextLayout = { layout = it },
-            modifier = (if (textAlign == TextAlign.End) Modifier.fillMaxWidth() else Modifier)
+            modifier = (if (fill) Modifier.fillMaxWidth() else Modifier)
                 .then(if (textLayer != null) Modifier.graphicsLayer(textLayer) else Modifier)
                 .padding(padding)
                 .drawWithContent {
@@ -200,11 +210,18 @@ fun CarbonaraLine(
                     return@drawWithContent
                 }
                 val t = now()
-                val waiting = color.copy(alpha = color.alpha * (1f - 0.68f * on))
+                val waiting = if (upcoming == null) color.copy(alpha = color.alpha * (1f - 0.68f * on)) else lerp(color, upcoming, on)
+                val done = if (sung == color) color else lerp(color, sung, on)
                 for (b in placed) {
                     val p = b.word.progress(t)
-                    if (b.letters != null && p > 0f && t < b.word.endMs + Settle) swell(l, b, p, t, color, waiting, on)
-                    else sweep(l, b, p, color, waiting, rise(b, p, t) * on)
+                    when (wordStyle) {
+                        LyricsWordStyle.Fill ->
+                            if (b.letters != null && p > 0f && t < b.word.endMs + Settle) swell(l, b, p, t, done, waiting, on)
+                            else sweep(l, b, p, done, waiting, rise(b, p, t) * on)
+                        LyricsWordStyle.Bounce -> bounce(b, p, t, on) { sweep(l, b, if (p > 0f) 1f else 0f, done, waiting, 0f) }
+                        LyricsWordStyle.Fade -> lerp(waiting, done, p).let { sweep(l, b, 1f, it, it, 0f) }
+                        LyricsWordStyle.Plain -> sweep(l, b, 1f, done, done, 0f)
+                    }
                 }
             },
         )
@@ -247,6 +264,37 @@ private fun BoxScope.Glow(radius: Dp, padding: PaddingValues, strength: () -> Fl
         .padding(padding)
         .drawBehind(draw),
 )
+
+/** How much of a word is lit: only filling goes letter by letter. */
+private fun LyricsWordStyle.shown(p: Float): Float = when (this) {
+    LyricsWordStyle.Fill -> p
+    LyricsWordStyle.Bounce, LyricsWordStyle.Fade -> if (p > 0f) 1f else 0f
+    LyricsWordStyle.Plain -> 1f
+}
+
+/** A word's light, moving as the word does. [p] is from [shown]. */
+private fun DrawScope.glowWord(style: LyricsWordStyle, l: TextLayoutResult, b: WordBox, p: Float, t: Long, glow: Color, strength: Float) {
+    val off = glow.copy(alpha = 0f)
+    when (style) {
+        LyricsWordStyle.Fill -> sweep(l, b, p, glow.copy(alpha = strength), off, rise(b, p, t))
+        LyricsWordStyle.Bounce -> bounce(b, b.word.progress(t), t, 1f) { sweep(l, b, p, glow.copy(alpha = strength), off, 0f) }
+        LyricsWordStyle.Fade -> sweep(l, b, p, glow.copy(alpha = strength * b.word.progress(t)), off, 0f)
+        LyricsWordStyle.Plain -> sweep(l, b, p, glow.copy(alpha = strength), off, 0f)
+    }
+}
+
+/** The word hops and swells as it starts, and lands a touch above the others. */
+private inline fun DrawScope.bounce(b: WordBox, p: Float, t: Long, on: Float, crossinline draw: DrawScope.() -> Unit) {
+    if (p <= 0f) return draw()
+    val s = ((t - b.word.startMs) / 1000f).coerceAtLeast(0f)
+    val hop = exp(-7f * s) * sin(14f * s)
+    val up = -(2.dp.toPx() * (1f - exp(-9f * s)) + 8.dp.toPx() * hop) * on
+    val grow = 1f + 0.14f * hop * on
+    withTransform({
+        translate(top = up)
+        scale(grow, grow, Offset(b.rect.center.x, b.rect.bottom))
+    }) { draw() }
+}
 
 /** How long a held word takes to settle after it's sung. */
 private const val Settle = 420L
