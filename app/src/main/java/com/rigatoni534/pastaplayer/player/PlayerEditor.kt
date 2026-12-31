@@ -292,8 +292,8 @@ private fun Colors(label: String, picked: Int?, onPick: (Int?) -> Unit) {
             Box(
                 Modifier.size(36.dp).clip(CircleShape).background(argb?.let { Color(it) } ?: c.surfaceContainerHighest)
                     .border(if (on) 3.dp else 1.dp, if (on) c.primary else c.outlineVariant, CircleShape)
-                    .clickable(onClickLabel = if (argb == null) "Usual colour" else "Pick colour") { onPick(argb) }
-                    .semantics { contentDescription = if (argb == null) "Usual" else "Colour ${Swatches.indexOf(argb)}" },
+                    .clickable(onClickLabel = if (argb == null) "Usual color" else "Pick color") { onPick(argb) }
+                    .semantics { contentDescription = if (argb == null) "Usual" else "Color ${Swatches.indexOf(argb)}" },
                 contentAlignment = Alignment.Center,
             ) {
                 if (argb == null) Icon(painterResource(R.drawable.ms_close), null, Modifier.size(16.dp), tint = c.onSurfaceVariant)

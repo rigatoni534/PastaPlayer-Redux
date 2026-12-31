@@ -150,10 +150,11 @@ internal fun BigName(modifier: Modifier = Modifier, largest: Dp = 150.dp) {
         },
         contentAlignment = Alignment.Center,
     ) {
-        val size = min(min(maxWidth / 4.3f, maxHeight / 2.2f), largest)
+        val size = min(min(maxWidth / 4.3f, maxHeight / 2.45f), largest)
         // Art, not text to read: it goes by the room there is, not by the font size.
         val style = with(LocalDensity.current) { TextStyle(fontSize = size.toSp(), lineHeight = (size * 0.98f).toSp()) }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // The lines come out taller than their letters: closer together they read as one name, and the "y" has room.
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(size * -0.2f)) {
             Word("Pasta", 0, style, MaterialTheme.colorScheme.onSurface, calm) { time }
             Word("Player", 5, style, MaterialTheme.colorScheme.primary, calm) { time }
         }

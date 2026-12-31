@@ -451,7 +451,7 @@ private fun lyrics() = listOf(
             says = { _, here -> "Lines further from the one being sung go out of focus" + if (here.where == Where.Phone) ". Needs Android 12 or later" else "" }),
         item("lyrics.glow", "Glow", R.drawable.ms_light_mode,
             toggle({ it.lyricsGlow }) { s, v -> s.copy(lyricsGlow = v) },
-            "In the lyrics, words glow in the song's colour, as strongly as the singer sings them", keys = listOf("lyricsGlow")),
+            "In the lyrics, words glow in the song's color, as strongly as the singer sings them", keys = listOf("lyricsGlow")),
         item("lyrics.effects", "Full screen effects", R.drawable.ms_auto_awesome,
             toggle({ it.lyricsEffects }) { s, v -> s.copy(lyricsEffects = v) },
             "Posters, scenery and sparks in full screen lyrics. Off, they look as they do on Now Playing", keys = listOf("lyricsEffects")),

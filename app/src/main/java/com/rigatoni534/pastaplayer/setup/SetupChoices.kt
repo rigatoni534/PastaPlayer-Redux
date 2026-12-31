@@ -167,7 +167,7 @@ private fun Swatches(wide: Boolean, settings: AppSettings, change: SettingsChang
             settings.hasSetupColors(null) -> if (Device.isPc) "from the song" else "from the song and wallpaper"
             else -> picked?.name ?: "your own"
         }
-        Text("Colours: $name", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Colors: $name", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // A mouse can't drag a row along, so a wide window shows them all.
         if (wide) FlowRow(Modifier.fillMaxWidth().selectableGroup()) { all.forEach { one(it) } }
         else LazyRow(Modifier.fillMaxWidth().selectableGroup()) { items(all.size) { one(all[it]) } }
@@ -228,7 +228,7 @@ private fun LookPreview(settings: AppSettings, modifier: Modifier = Modifier) {
             )
             Box(
                 Modifier.align(Alignment.BottomEnd).size(h * 0.75f).graphicsLayer { rotationZ = -spin.value; translationX = size.width * 0.2f; translationY = size.height * 0.2f }
-                    .clip(MaterialShapes.Flower.toShape()).background(c.tertiary),
+                    .clip(MaterialShapes.Cookie7Sided.toShape()).background(c.tertiary),
             )
         }
         val shape = rounded(32.dp)
@@ -245,7 +245,7 @@ private fun LookPreview(settings: AppSettings, modifier: Modifier = Modifier) {
             Box(Modifier.size(cover).clip(rounded(28.dp)).background(Brush.linearGradient(listOf(c.primaryContainer, c.tertiaryContainer))), contentAlignment = Alignment.Center) {
                 Icon(painterResource(R.drawable.ms_music_note), null, Modifier.size(cover * 0.4f), tint = c.onPrimaryContainer)
             }
-            Text("Your favourite song", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1)
+            Text("Your favorite song", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1)
             Box(Modifier.padding(vertical = 10.dp).fillMaxWidth().height(8.dp).clip(CircleShape).background(c.surfaceContainerHighest)) {
                 Box(Modifier.fillMaxWidth(0.55f).height(8.dp).clip(CircleShape).background(c.primary))
             }
@@ -295,7 +295,7 @@ private fun StylePicker(title: String, screen: ScreenId, settings: AppSettings, 
             StartingStyles[screen].orEmpty().forEach { style ->
                 val on = style == picked
                 val lift by animateFloatAsState(if (on) 1f else 0.93f, motion.defaultSpatialSpec(), label = "styleLift")
-                Column(Modifier.weight(1f).widthIn(max = 150.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.weight(1f).widthIn(max = 116.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Surface(
                         shape = rounded(if (on) 32.dp else 20.dp),
                         color = if (on) c.surfaceContainerHighest else c.surfaceContainer,
@@ -323,7 +323,7 @@ private fun StylePicker(title: String, screen: ScreenId, settings: AppSettings, 
 @Composable
 internal fun LayoutStep(wide: Boolean, settings: AppSettings, change: SettingsChange) {
     val pickers: @Composable () -> Unit = {
-        Column(Modifier.widthIn(max = 500.dp)) {
+        Column(Modifier.widthIn(max = 380.dp)) {
             StylePicker("Home", ScreenId.Home, settings, change)
             StylePicker("Now Playing", ScreenId.NowPlaying, settings, change)
         }
