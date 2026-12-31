@@ -2,6 +2,12 @@
 
 package com.rigatoni534.pastaplayer.ui.glass
 
+import com.rigatoni534.pastaplayer.ui.standsTall
+import com.rigatoni534.pastaplayer.ui.drawsIn
+import com.rigatoni534.pastaplayer.ui.popWhen
+import com.rigatoni534.pastaplayer.ui.springsFromTouch
+import com.rigatoni534.pastaplayer.ui.MenuArrival
+import com.rigatoni534.pastaplayer.ui.SheetArrival
 import com.rigatoni534.pastaplayer.ui.bouncy
 import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.compose.foundation.layout.WindowInsets
@@ -344,9 +350,10 @@ fun FilledIconButton(
 }
 
 @Composable
-fun FilledTonalIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
+fun FilledTonalIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, shape: Shape? = null, content: @Composable () -> Unit) {
     if (!glassActive()) {
-        M3FilledTonalIconButton(onClick = onClick, shapes = IconButtonDefaults.shapes(), modifier = modifier, enabled = enabled, content = content)
+        val shapes = if (shape == null) IconButtonDefaults.shapes() else IconButtonDefaults.shapes(shape = shape)
+        M3FilledTonalIconButton(onClick = onClick, shapes = shapes, modifier = modifier, enabled = enabled, content = content)
         return
     }
     val c = MaterialTheme.colorScheme
@@ -390,19 +397,23 @@ fun FilterChip(
     enabled: Boolean = true,
     leadingIcon: (@Composable () -> Unit)? = null,
 ) {
+    // A chip that's picked gives a little, and its tick draws itself in.
+    val picked = modifier.popWhen(selected, from = 0.92f)
+    val drawn = Modifier.drawsIn(selected)
+    val tick: (@Composable () -> Unit)? = leadingIcon?.let { icon -> { Box(drawn) { icon() } } }
     if (!glassActive()) {
-        M3FilterChip(selected = selected, onClick = onClick, label = label, modifier = modifier, enabled = enabled, leadingIcon = leadingIcon)
+        M3FilterChip(selected = selected, onClick = onClick, label = label, modifier = picked, enabled = enabled, leadingIcon = tick)
         return
     }
     val c = MaterialTheme.colorScheme
     GlassButtonBase(
-        onClick, modifier, enabled,
+        onClick, picked, enabled,
         if (selected) c.secondaryContainer else c.onSurface, if (selected) 0.75f else 0.08f,
         if (selected) c.onSecondaryContainer else c.onSurfaceVariant,
         PaddingValues(horizontal = 14.dp), minWidth = 0.dp, minHeight = 34.dp, role = Role.Checkbox,
     ) {
-        if (leadingIcon != null) {
-            Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) { leadingIcon() }
+        if (tick != null) {
+            Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) { tick() }
             Spacer(Modifier.width(6.dp))
         }
         label()
@@ -419,11 +430,12 @@ fun Switch(
     thumbContent: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
 ) {
+    val flicked = modifier.popWhen(checked, from = 0.9f)
     if (!glassActive()) {
         // The default disabled "on" knob is the surface colour, which is see-through over a song's backdrop.
         val solid = MaterialTheme.colorScheme.surfaceContainerLowest
         M3Switch(
-            checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, thumbContent = thumbContent, enabled = enabled,
+            checked = checked, onCheckedChange = onCheckedChange, modifier = flicked, thumbContent = thumbContent, enabled = enabled,
             colors = SwitchDefaults.colors(disabledCheckedThumbColor = solid, disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f).compositeOver(solid)),
         )
         return
@@ -437,7 +449,7 @@ fun Switch(
     val knobW = 26.dp + 12.dp * lift
     val travel = 58.dp - 6.dp - knobW
     Box(
-        modifier
+        flicked
             .size(58.dp, 32.dp)
             .then(
                 if (onCheckedChange != null) Modifier.toggleable(checked, source, null, enabled, Role.Switch) { onCheckedChange(it) }
@@ -534,13 +546,14 @@ fun Slider(
     enabled: Boolean = true,
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
+    val source = remember { MutableInteractionSource() }
+    val held = modifier.standsTall(source)
     if (!glassActive()) {
-        M3Slider(state = state, onValueChange = onValueChange, modifier = modifier, enabled = enabled, onValueChangeFinished = onValueChangeFinished)
+        M3Slider(state = state, onValueChange = onValueChange, modifier = held, enabled = enabled, onValueChangeFinished = onValueChangeFinished, interactionSource = source)
         return
     }
-    val source = remember { MutableInteractionSource() }
     M3Slider(
-        state = state, onValueChange = onValueChange, modifier = modifier, enabled = enabled,
+        state = state, onValueChange = onValueChange, modifier = held, enabled = enabled,
         onValueChangeFinished = onValueChangeFinished, interactionSource = source,
         thumb = { GlassThumb(source, enabled) },
         track = { GlassTrack(it, enabled) },
@@ -558,7 +571,8 @@ fun Slider(
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
     if (!glassActive()) {
-        M3Slider(value = value, onValueChange = onValueChange, modifier = modifier, enabled = enabled, valueRange = valueRange, steps = steps, onValueChangeFinished = onValueChangeFinished)
+        val source = remember { MutableInteractionSource() }
+        M3Slider(value = value, onValueChange = onValueChange, modifier = modifier.standsTall(source), enabled = enabled, valueRange = valueRange, steps = steps, onValueChangeFinished = onValueChangeFinished, interactionSource = source)
         return
     }
     val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
@@ -789,7 +803,7 @@ fun AlertDialog(
 ) {
     if (!glassActive() || !GlassLook.style.popups) {
         M3AlertDialog(
-            onDismissRequest = onDismissRequest, confirmButton = confirmButton, modifier = modifier,
+            onDismissRequest = onDismissRequest, confirmButton = confirmButton, modifier = modifier.springsFromTouch(),
             dismissButton = dismissButton, icon = icon, title = title, text = text,
         )
         return
@@ -834,6 +848,8 @@ private fun GlassAlert(
 ) {
     val app = com.rigatoni534.pastaplayer.ui.LocalAppBackdrop.current ?: return
     val appear = remember { androidx.compose.animation.core.Animatable(0f) }
+    // Out of the place that was pressed to bring it.
+    val from = remember { com.rigatoni534.pastaplayer.ui.TouchOrigin.at }
     val motion = com.rigatoni534.pastaplayer.ui.LocalMotion.current
     LaunchedEffect(Unit) { appear.animateTo(1f, com.rigatoni534.pastaplayer.ui.springAt(motion, 0.72f, 420f)) }
     androidx.activity.compose.BackHandler(onBack = onDismissRequest)
@@ -856,6 +872,7 @@ private fun GlassAlert(
                     blur = PopupBlur, refraction = 26.dp, highlight = com.rigatoni534.pastaplayer.ui.PaneHighlight, popup = true,
                     layerBlock = {
                         val a = appear.value
+                        transformOrigin = from
                         val sc = 0.86f + 0.14f * a
                         scaleX = sc
                         scaleY = sc
@@ -905,7 +922,7 @@ fun ModalBottomSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!glassActive() || !GlassLook.style.popups) {
-        M3ModalBottomSheet(onDismissRequest = onDismissRequest, modifier = modifier, sheetState = sheetState, content = content)
+        M3ModalBottomSheet(onDismissRequest = onDismissRequest, modifier = modifier, sheetState = sheetState) { SheetArrival(content) }
         return
     }
     // A real pane of glass over the whole app (it bends and blurs the page behind it), keeping
@@ -916,7 +933,7 @@ fun ModalBottomSheet(
     val motion = MaterialTheme.motionScheme
     val floated = com.rigatoni534.pastaplayer.ui.glassOverlay {
         MaterialTheme(colorScheme = scheme, typography = typography, motionScheme = motion) {
-            GlassSheet({ dismiss() }, modifier, content)
+            GlassSheet({ dismiss() }, modifier) { SheetArrival(content) }
         }
     }
     if (floated) return
@@ -1057,7 +1074,7 @@ private fun GlassSheet(onDismissRequest: () -> Unit, modifier: Modifier, content
 @Composable
 fun DropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     if (!glassActive() || !GlassLook.style.popups) {
-        M3DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, modifier = modifier, content = content)
+        M3DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, modifier = modifier) { MenuArrival(content) }
         return
     }
     M3DropdownMenu(
@@ -1066,8 +1083,7 @@ fun DropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modi
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
         tonalElevation = 0.dp,
     ) {
-        val scope = this
-        InDialog { scope.content() }
+        InDialog { MenuArrival(content) }
     }
 }
 

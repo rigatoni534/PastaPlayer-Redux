@@ -1,5 +1,7 @@
 package com.rigatoni534.pastaplayer.library
 
+import com.rigatoni534.pastaplayer.ui.LocalMotion
+import com.rigatoni534.pastaplayer.ui.travelAt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -238,6 +240,7 @@ internal fun SwipeSong(song: Song, modifier: Modifier, content: @Composable (Mod
             }
             val favorite = action == SwipeAction.Favorite && remember(song.id, Favorites.songs) { song.key in Favorites }
             val pop by animateFloatAsState(if (armed) 1.25f else 0.85f, bouncy(0.45f, 600f), label = "swipeIcon")
+            val motion = LocalMotion.current
             // Only as wide as what's uncovered, so a see-through row stays see-through.
             Box(
                 Modifier.matchParentSize().layout { measurable, constraints ->
@@ -256,6 +259,8 @@ internal fun SwipeSong(song: Song, modifier: Modifier, content: @Composable (Mod
                         modifier = Modifier.size(24.dp).graphicsLayer {
                             scaleX = pop
                             scaleY = pop
+                            // It tips into place as the swipe gets far enough.
+                            rotationZ = (pop - 1.25f) * 50f * side * travelAt(motion)
                         },
                     )
                 }

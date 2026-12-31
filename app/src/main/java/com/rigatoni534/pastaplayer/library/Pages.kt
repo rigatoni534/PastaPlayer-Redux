@@ -2,7 +2,7 @@
 
 package com.rigatoni534.pastaplayer.library
 
-import com.rigatoni534.pastaplayer.ui.coverFlies
+import com.rigatoni534.pastaplayer.ui.coverHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -202,7 +202,10 @@ internal fun AlbumPage(album: Album, ready: LibraryState.Ready, onBack: () -> Un
         ScreenId.Album, AlbumSpecs, AlbumDefault, setOf("songs", "more"), album.title, line, onBack,
         head = { block ->
             when (block.kind) {
-                "header" -> AlbumArt(album.artUri, Modifier.fillMaxWidth(artWidth(block.size)).aspectRatio(1f).coverFlies("album:${album.id}"), rounded(28.dp), iconSize = 64.dp)
+                "header" -> {
+                    val cover: @Composable (Modifier) -> Unit = { AlbumArt(album.artUri, it, rounded(28.dp), iconSize = 64.dp) }
+                    cover(Modifier.fillMaxWidth(artWidth(block.size)).aspectRatio(1f).coverHeader("album:${album.id}", cover))
+                }
                 // The artists, each a link to their page.
                 "artist" -> Text(
                     artistLinks(ArtistNames.parse(album.artist), onArtist),
@@ -297,7 +300,9 @@ internal fun ArtistPage(artist: Artist, onBack: () -> Unit, onAlbum: (Album) -> 
                         BlockSize.Large -> if (wide) 340.dp else 280.dp
                     }
                     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                        AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(size).coverFlies("artist:${artist.name}"), shapeFor(artist.name), iconSize = 64.dp)
+                        val shape = shapeFor(artist.name)
+                        val cover: @Composable (Modifier) -> Unit = { AlbumArt(artist.albums.firstOrNull()?.artUri, it, shape, iconSize = 64.dp) }
+                        cover(Modifier.size(size).coverHeader("artist:${artist.name}", cover))
                     }
                 }
                 "buttons" -> PlayButtons(

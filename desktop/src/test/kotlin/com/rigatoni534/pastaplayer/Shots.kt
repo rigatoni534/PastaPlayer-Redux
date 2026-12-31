@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaplayer
 
+import androidx.compose.ui.semantics.getOrNull
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -100,6 +101,29 @@ object Shots {
             }
             frame(32)
             ui { scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release, at, button = androidx.compose.ui.input.pointer.PointerButton.Primary) }
+        }
+
+        /**
+         * The middle of the lowest (or [highest]) thing on screen that says one of [names] (its words or its
+         * description), in pixels, or null if nothing does.
+         */
+        @OptIn(androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+        fun find(vararg names: String, highest: Boolean = false): androidx.compose.ui.geometry.Offset? = ui {
+            fun all(node: androidx.compose.ui.semantics.SemanticsNode): Sequence<androidx.compose.ui.semantics.SemanticsNode> =
+                sequenceOf(node) + node.children.asSequence().flatMap { all(it) }
+            scene.semanticsOwners.asSequence().flatMap { all(it.unmergedRootSemanticsNode) }.filter { node ->
+                val described = node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty()
+                val written = node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { it.text }
+                (described + written).any { it in names }
+            }.map { it.boundsInRoot }
+                .filter { it.width > 0f && it.height > 0f && it.center.x in 0f..width.toFloat() && it.center.y in 0f..height.toFloat() }
+                .sortedBy { it.center.y }.toList().let { if (highest) it.firstOrNull() else it.lastOrNull() }?.center
+        }
+
+        /** A [click] on what [find] finds, failing if there's nothing by that name. */
+        fun clickOn(vararg names: String, highest: Boolean = false) {
+            val at = checkNotNull(find(*names, highest = highest)) { "Nothing on screen says ${names.joinToString()}" }
+            click(at.x, at.y)
         }
 
         /** A key pressed and let go. */

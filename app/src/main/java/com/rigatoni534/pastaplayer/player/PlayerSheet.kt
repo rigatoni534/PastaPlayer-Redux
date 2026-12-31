@@ -1,5 +1,9 @@
 package com.rigatoni534.pastaplayer.player
 
+import com.rigatoni534.pastaplayer.ui.travelAt
+import com.rigatoni534.pastaplayer.ui.isCalm
+import com.rigatoni534.pastaplayer.ui.LocalMotion
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.spring
@@ -52,6 +56,15 @@ class PlayerSheet internal constructor(open: Boolean, private val scope: Corouti
 
     internal var spec: AnimationSpec<Float> = spring(0.85f, 300f)
 
+    /** How curved the way between the two is (see [travelsFrom]). */
+    internal var bend = 0f
+
+    /** Calm: opened and closed by fading, without travelling. */
+    internal var calm = false
+
+    /** 1 but while a calm open or close is fading. */
+    val shade = Animatable(1f)
+
     // Where the mini player and what's on it are, relative to the app's window.
     internal var mini by mutableStateOf(Rect.Zero)
     internal var miniCover by mutableStateOf(Rect.Zero)
@@ -75,7 +88,24 @@ class PlayerSheet internal constructor(open: Boolean, private val scope: Corouti
 
     fun settle(open: Boolean, velocity: Float = 0f) {
         this.open = open
-        scope.launch { progress.animateTo(if (open) 1f else 0f, spec, velocity) }
+        scope.launch {
+            val to = if (open) 1f else 0f
+            // Tapped rather than dragged there: calm, it fades instead of growing.
+            if (calm && progress.value == 1f - to) {
+                if (open) {
+                    shade.snapTo(0f)
+                    progress.snapTo(1f)
+                    shade.animateTo(1f, tween(160))
+                } else {
+                    shade.animateTo(0f, tween(120))
+                    progress.snapTo(0f)
+                    shade.snapTo(1f)
+                }
+            } else {
+                shade.snapTo(1f)
+                progress.animateTo(to, spec, velocity)
+            }
+        }
     }
 
     fun open() = settle(true)
@@ -122,10 +152,13 @@ internal fun lerp(a: Rect, b: Rect, t: Float) =
 @Composable
 fun rememberPlayerSheet(spec: AnimationSpec<Float>): PlayerSheet {
     val scope = rememberCoroutineScope()
+    val motion = LocalMotion.current
     var saved by rememberSaveable { mutableStateOf(false) }
     val sheet = remember { PlayerSheet(saved, scope) }
     SideEffect {
         sheet.spec = spec
+        sheet.calm = isCalm(motion)
+        sheet.bend = 0.6f * travelAt(motion)
         saved = sheet.open
     }
     return sheet
@@ -141,13 +174,15 @@ internal fun Modifier.miniPart(report: (Rect) -> Unit): Modifier = onGloballyPos
 
 /** Travels here from [from] (a part of the mini player) as the sheet opens, growing on the way. */
 internal fun Modifier.travelsFrom(sheet: PlayerSheet, from: () -> Rect): Modifier {
+    // A curve rather than a straight line, [bend] of the way it goes (0 when calm).
+    val bend = { sheet.bend }
     var rest = Rect.Zero
     return onPlaced { c -> sheet.root?.takeIf { it.isAttached }?.let { rest = it.localBoundingBoxOf(c, clipBounds = false) } }
         .graphicsLayer {
             val t = 1f - sheet.p
             val start = from()
             if (t <= 0f || start.height <= 0f || rest.height <= 0f) return@graphicsLayer
-            translationX = (start.center.x - rest.center.x) * t
+            translationX = (start.center.x - rest.center.x) * (t + (t * t - t) * bend())
             translationY = (start.center.y - rest.center.y) * t
             val s = lerp(1f, (start.height / rest.height).coerceIn(0.3f, 1f), t)
             scaleX = s

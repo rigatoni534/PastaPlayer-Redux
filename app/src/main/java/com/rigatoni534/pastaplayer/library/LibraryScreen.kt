@@ -2,6 +2,10 @@
 
 package com.rigatoni534.pastaplayer.library
 
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.hoverable
 import androidx.compose.animation.core.animateFloatAsState
@@ -185,6 +189,7 @@ fun LibraryScreen() {
         },
         modifier = Modifier.fillMaxSize(),
         label = "libraryPage",
+        flightKey = { it.key().ifEmpty { null } },
         transitionSpec = {
             val deeper = targetState != Page.Lists && (initialState == Page.Lists || targetState is Page.OfAlbum)
             screenSlide(deeper, motion, level)
@@ -408,21 +413,31 @@ private fun LibraryLists(library: LibraryState, onAlbum: (Long) -> Unit, onArtis
                                         onSearch = ::used,
                                         focus = focus,
                                     )
-                                    if (searching && query.isBlank() && recent.isNotEmpty()) RecentChips(
-                                        recent,
-                                        onPick = {
-                                            query = it
-                                            focusManager.clearFocus()
-                                        },
-                                        onClear = { Recents.clear(context) },
-                                    )
+                                    // Opening the search unfolds what was searched for lately, and closing folds it away.
+                                    val unfold = MaterialTheme.motionScheme
+                                    androidx.compose.animation.AnimatedVisibility(
+                                        searching && query.isBlank() && recent.isNotEmpty(),
+                                        enter = expandVertically(unfold.defaultSpatialSpec()) + fadeIn(unfold.defaultEffectsSpec()),
+                                        exit = shrinkVertically(unfold.fastSpatialSpec()) + fadeOut(unfold.fastEffectsSpec()),
+                                    ) {
+                                        RecentChips(
+                                            recent,
+                                            onPick = {
+                                                query = it
+                                                focusManager.clearFocus()
+                                            },
+                                            onClear = { Recents.clear(context) },
+                                        )
+                                    }
                                 }
                             }
                             "sections" -> item(key = "sections") {
-                                SectionPills(section) {
-                                    section = it
-                                    searching = false
-                                    focusManager.clearFocus()
+                                Box(expressiveItem()) {
+                                    SectionPills(section) {
+                                        section = it
+                                        searching = false
+                                        focusManager.clearFocus()
+                                    }
                                 }
                             }
                             "recent" -> if (newest.isNotEmpty()) item(key = "recent") {
@@ -472,8 +487,8 @@ private fun LibraryLists(library: LibraryState, onAlbum: (Long) -> Unit, onArtis
                                     if (grid) tileRows(albumRows, columns, gap, "albums", { it.id }) { album, m -> AlbumTile(album, m) { onAlbum(album.id) } }
                                     else items(all.size, key = { "album:${all[it].id}" }, contentType = { "album" }) { i ->
                                         val album = all[i]
-                                        val cover = rememberCoverSource()
-                                        ListRow(onClick = { cover.go("album:${album.id}"); onAlbum(album.id) }, modifier = expressiveItem(), index = i, count = all.size, padding = padding) {
+                                        val cover = rememberCoverSource("album:${album.id}")
+                                        ListRow(onClick = { cover.go(); onAlbum(album.id) }, modifier = expressiveItem(), index = i, count = all.size, padding = padding) {
                                             AlbumArt(album.artUri, Modifier.size(54.dp).coverSource(cover), rounded(14.dp))
                                             Spacer(Modifier.width(14.dp))
                                             RowText(album.title, album.artistText + " · " + countText(album.songs.size, "song"), Modifier.weight(1f))
@@ -481,8 +496,8 @@ private fun LibraryLists(library: LibraryState, onAlbum: (Long) -> Unit, onArtis
                                     }
                                 }
                                 Section.Artists -> if (grid) tileRows(artistRows, columns, gap, "artists", { it.name }) { artist, m ->
-                                    val cover = rememberCoverSource()
-                                    Tile(artist.name, countText(artist.songs.size, "song"), m, { cover.go("artist:${artist.name}"); onArtist(artist.name) }) { art, _ ->
+                                    val cover = rememberCoverSource("artist:${artist.name}")
+                                    Tile(artist.name, countText(artist.songs.size, "song"), m, { cover.go(); onArtist(artist.name) }) { art, _ ->
                                         AlbumArt(artist.albums.firstOrNull()?.artUri, art.coverSource(cover), shapeFor(artist.name), iconSize = 40.dp)
                                     }
                                 } else artistList(artistRows, columns, padding) { onArtist(it.name) }
@@ -490,8 +505,8 @@ private fun LibraryLists(library: LibraryState, onAlbum: (Long) -> Unit, onArtis
                                     item(key = "newPlaylist") { NewPlaylistButton() }
                                     if (favorites.isNotEmpty()) item(key = "favorites") { FavoritesCard { section = Section.Favorites } }
                                     tileRows(playlistRows, columns, gap, "playlists", { it.id }) { playlist, m ->
-                                        val cover = rememberCoverSource()
-                                        Tile(playlist.name, countText(playlist.songs.size, "song"), m, { cover.go("playlist:${playlist.id}"); onPlaylist(playlist.id) }) { art, corner ->
+                                        val cover = rememberCoverSource("playlist:${playlist.id}")
+                                        Tile(playlist.name, countText(playlist.songs.size, "song"), m, { cover.go(); onPlaylist(playlist.id) }) { art, corner ->
                                             val mine = remember(playlist, library) { playlist.songs.mapNotNull(library::song) }
                                             PlaylistArt(mine, art.coverSource(cover), rounded(corner.coerceAtLeast(0.dp)), iconSize = 40.dp)
                                         }
@@ -545,14 +560,14 @@ private fun LibraryLists(library: LibraryState, onAlbum: (Long) -> Unit, onArtis
 }
 
 private fun LazyListScope.artistList(rows: List<List<Artist>>, columns: Int, padding: Dp, open: (Artist) -> Unit) {
-    items(rows.size, key = { "artists:${rows[it].first().name}" }, contentType = { "artist" }) { i ->
+    items(rows.size, key = { "artists:$columns:${rows[it].first().name}" }, contentType = { "artist" }) { i ->
         // Side by side, each column a group of its own.
         Row(expressiveItem(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             repeat(columns) { col ->
                 val artist = rows[i].getOrNull(col)
-                val cover = rememberCoverSource()
+                val cover = rememberCoverSource("artist:${artist?.name}")
                 if (artist == null) Spacer(Modifier.weight(1f))
-                else ListRow(onClick = { cover.go("artist:${artist.name}"); open(artist) }, modifier = Modifier.weight(1f), index = i, count = if (rows.last().size > col) rows.size else rows.size - 1, padding = padding) {
+                else ListRow(onClick = { cover.go(); open(artist) }, modifier = Modifier.weight(1f), index = i, count = if (rows.last().size > col) rows.size else rows.size - 1, padding = padding) {
                     // The artist's newest cover, in a shape of its own.
                     AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(54.dp).coverSource(cover), shapeFor(artist.name))
                     Spacer(Modifier.width(14.dp))
@@ -570,7 +585,7 @@ internal fun countText(n: Int, word: String) = "$n $word" + if (n == 1) "" else 
 fun AlbumTile(album: Album, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val press = remember { MutableInteractionSource() }
     val corner = pressedCorner(press, 20.dp, 32.dp)
-    val cover = rememberCoverSource()
+    val cover = rememberCoverSource("album:${album.id}")
     Column(
         modifier
             .pressSquish(press, 0.95f)
@@ -578,7 +593,7 @@ fun AlbumTile(album: Album, modifier: Modifier = Modifier, onClick: () -> Unit) 
             .clip(rounded(corner))
             .smartTap(MaterialTheme.colorScheme.secondaryContainer)
             .clickable(interactionSource = press, indication = LocalIndication.current) {
-                cover.go("album:${album.id}")
+                cover.go()
                 onClick()
             }
             .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 12.dp),

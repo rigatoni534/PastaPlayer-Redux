@@ -209,7 +209,7 @@ internal fun ButtonOptions(settings: AppSettings, change: SettingsChange) {
         LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), state = list) {
             items(shown, key = { it.button }) { choice ->
                 Row(
-                    (if (reorder.dragging == choice.button) Modifier.reordered(reorder) else Modifier).fillMaxWidth(),
+                    (if (reorder.holds(choice.button)) Modifier.reordered(reorder) else Modifier).fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.reorderHandle(reorder, choice.button).size(48.dp), contentAlignment = Alignment.Center) {

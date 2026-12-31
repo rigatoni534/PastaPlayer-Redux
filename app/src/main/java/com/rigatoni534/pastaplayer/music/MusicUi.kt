@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.music
 
+import androidx.compose.animation.core.animateDpAsState
 import com.rigatoni534.pastaplayer.ui.popWhen
 import com.rigatoni534.pastaplayer.ui.rounded
 import com.rigatoni534.pastaplayer.ui.LocalWide
@@ -277,6 +278,7 @@ fun ListRow(
 ) {
     val glass = glassActive()
     val press = remember { MutableInteractionSource() }
+    val room by animateDpAsState(padding, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "rowRoom")
     // Expressive: a pressed row squishes a little and its corners round off.
     // Grouped like Settings (and Pastaboard): big corners at the ends of a list, small where rows meet.
     val shape = groupedShape(index, count, small = pressedCorner(press, 6.dp, 20.dp))
@@ -289,7 +291,7 @@ fun ListRow(
             .clip(shape)
             .smartTap(MaterialTheme.colorScheme.secondaryContainer)
             .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = padding),
+            .padding(horizontal = 12.dp, vertical = room.coerceAtLeast(0.dp)),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )

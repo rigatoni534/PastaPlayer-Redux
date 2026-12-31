@@ -1,5 +1,7 @@
 package com.rigatoni534.pastaplayer.library
 
+import androidx.compose.animation.core.animateDpAsState
+import com.rigatoni534.pastaplayer.ui.popWhen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -127,7 +129,8 @@ internal fun FastScroller(
                     },
                 contentAlignment = Alignment.CenterEnd,
             ) {
-                Box(Modifier.width(if (dragging) 10.dp else 6.dp).height(ThumbHeight).clip(CircleShape).background(c.primary))
+                val thick by animateDpAsState(if (dragging) 10.dp else 6.dp, motion.fastSpatialSpec(), label = "thumb")
+                Box(Modifier.width(thick.coerceAtLeast(2.dp)).height(ThumbHeight).clip(CircleShape).background(c.primary))
             }
         }
         // The letter, big, beside the finger.
@@ -142,6 +145,8 @@ internal fun FastScroller(
             Box(
                 Modifier
                     .offset { IntOffset(0, (held * track).roundToInt()) }
+                    // Each new letter lands with a little bounce.
+                    .popWhen(text, from = 0.85f)
                     .height(ThumbHeight)
                     .widthIn(min = ThumbHeight)
                     .clip(CircleShape)

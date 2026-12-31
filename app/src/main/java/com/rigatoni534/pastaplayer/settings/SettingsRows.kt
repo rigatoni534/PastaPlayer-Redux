@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.settings
 
+import com.rigatoni534.pastaplayer.ui.popWhen
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -123,7 +124,10 @@ internal fun SliderRow(
         Column(Modifier.alpha(if (enabled) 1f else 0.5f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { SettingTitle(icon, title) }
-                Text(control.says(live), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    control.says(live), Modifier.popWhen(control.says(live), from = 0.9f),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                )
             }
             About(about)
             preview?.let { Box(Modifier.padding(start = 34.dp, top = 10.dp)) { it(live) } }

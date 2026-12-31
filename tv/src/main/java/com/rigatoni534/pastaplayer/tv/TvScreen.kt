@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import com.rigatoni534.pastaplayer.ui.focusPop
+import com.rigatoni534.pastaplayer.ui.grows
 import com.rigatoni534.pastaplayer.ui.travelAt
 import com.rigatoni534.pastaplayer.ui.appears
 import com.rigatoni534.pastaplayer.ui.bouncy
@@ -269,7 +271,14 @@ fun TvScreen(settings: AppSettings, change: SettingsChange = {}, onAllow: () -> 
                     // Not drawn behind the statistics, which have to scroll smoothly: they'd be all but covered anyway.
                     if (floating) BouncingShapes(Modifier.fillMaxSize().graphicsLayer { alpha = if (reading) 0f else 1f }, config = ExpressiveConfig.Home, running = !reading)
                 }
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = visible }) { when {
+                val motion = LocalMotion.current
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    alpha = visible
+                    // For the screensaver the page draws back as it fades, and comes forward again after.
+                    val s = 1f - 0.04f * (1f - visible) * travelAt(motion)
+                    scaleX = s
+                    scaleY = s
+                }) { when {
                     !allowed -> Page { Message("Allow it to use your Wi-Fi", "PastaPlayer needs it to find your phone and your PC.") {
                         TvButton(R.drawable.ms_check, "Allow", first = true, onClick = onAllow)
                     } }
@@ -382,10 +391,10 @@ private fun ReadyStats(shapes: Backdrop?, first: Boolean, onOpen: () -> Unit, mo
     val parts = remember(heights.toList()) { stacked(heights.filter { it > 0 }) }
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    val grow by animateFloatAsState(if (focused) 1.03f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "stats")
+    val grow by animateFloatAsState(if (focused) 1.03f else 1f, grows(), label = "stats")
     val focus = remember { FocusRequester() }
     if (first) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    Box(modifier.springIn(entrance, 1).scale(grow).focusRequester(focus).picked(focused, parts).clickable(source, null, onClickLabel = "Open the statistics", onClick = onOpen)) {
+    Box(modifier.springIn(entrance, 1).graphicsLayer { scaleX = grow; scaleY = grow }.focusRequester(focus).picked(focused, parts).clickable(source, null, onClickLabel = "Open the statistics", onClick = onOpen)) {
         // Only once it's known how tall they are: glass sticks to the outline it starts with.
         if (heights[0] > 0) key(parts, shapes) { Spacer(Modifier.matchParentSize().frosted(shapes, parts, c.surfaceContainer, plain = if (shapes != null) 0.92f else 1f)) }
         Column(verticalArrangement = Arrangement.spacedBy(PartGap)) {
@@ -720,12 +729,12 @@ private fun ModeButton(@DrawableRes icon: Int, label: String, on: Boolean, can: 
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val pressed by source.collectIsPressedAsState()
-    val corner by animateDpAsState(if (pressed) 10.dp.rounded() else if (on) 14.dp.rounded() else ModeSize / 2, label = "corner")
+    val corner by animateDpAsState(if (pressed) 10.dp.rounded() else if (on) 14.dp.rounded() else ModeSize / 2, grows(), label = "corner")
     val fill by animateColorAsState(if (on) c.primary else c.surfaceContainerHighest, label = "fill")
     val ink by animateColorAsState(if (on) c.onPrimary else c.onSurface, label = "ink")
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(corner.coerceAtLeast(0.dp))
     Box(
-        Modifier.size(ModeSize).graphicsLayer { alpha = if (can) 1f else 0.5f }.background(fill, shape).picked(focused, shape).clip(shape)
+        Modifier.size(ModeSize).focusPop(focused).graphicsLayer { alpha = if (can) 1f else 0.5f }.background(fill, shape).picked(focused, shape).clip(shape)
             .then(if (can) Modifier.clickable(source, null, onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) { Icon(painterResource(icon), "$label ${if (on) "on" else "off"}", Modifier.size(20.dp), tint = ink) }
@@ -759,9 +768,9 @@ private fun Progress(below: FocusRequester) {
     val duration = PlayerController.duration.coerceAtLeast(1L)
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    val grow by animateFloatAsState(if (focused) 1.03f else 1f, label = "progress")
+    val grow by animateFloatAsState(if (focused) 1.03f else 1f, label = "progress", animationSpec = grows())
     Column(
-        Modifier.fillMaxWidth().scale(grow).clip(rounded(16.dp)).background(Color.White.copy(alpha = if (focused) 0.14f else 0f))
+        Modifier.fillMaxWidth().graphicsLayer { scaleX = grow; scaleY = grow }.clip(rounded(16.dp)).background(Color.White.copy(alpha = if (focused) 0.14f else 0f))
             .onKeyEvent { e ->
                 val by = when (e.key) {
                     Key.DirectionLeft -> -10_000L
@@ -902,7 +911,7 @@ private fun CoverButton(@DrawableRes icon: Int, label: String, height: Dp = 34.d
     val ink by animateColorAsState(if (focused) c.onPrimary else if (on) c.onPrimaryContainer else Color.White, label = "ink")
     val shape = CircleShape
     Row(
-        Modifier.pressSquish(source).height(height).background(fill, shape).picked(focused, shape).clip(shape)
+        Modifier.focusPop(focused).pressSquish(source).height(height).background(fill, shape).picked(focused, shape).clip(shape)
             .clickable(source, null, onClick = onClick).padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -980,13 +989,13 @@ internal fun TvButton(@DrawableRes icon: Int, label: String, modifier: Modifier 
     val pressed by source.collectIsPressedAsState()
     val focus = remember { FocusRequester() }
     // Round until it's picked, squarer then, tighter still when it's pressed: like every button in the app.
-    val round by animateFloatAsState(if (pressed) 0.18f * Corners.round else if (focused) 0.32f * Corners.round else 0.5f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "round")
+    val round by animateFloatAsState(if (pressed) 0.18f * Corners.round else if (focused) 0.32f * Corners.round else 0.5f, grows(), label = "round")
     val fill by animateColorAsState(if (focused) c.primary else c.secondaryContainer, label = "fill")
     val ink by animateColorAsState(if (focused) c.onPrimary else c.onSecondaryContainer, label = "ink")
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(height * round.coerceIn(0f, 0.5f))
     if (first) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Row(
-        modifier.pressSquish(source).focusRequester(focus).height(height).background(fill, shape).picked(focused, shape).clip(shape)
+        modifier.focusPop(focused, 0.96f).pressSquish(source).focusRequester(focus).height(height).background(fill, shape).picked(focused, shape).clip(shape)
             .clickable(source, null, onClick = onClick).padding(horizontal = height * 0.36f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1096,6 +1105,6 @@ private fun PairPage(peers: List<Peer>, shapes: Backdrop?, onBack: () -> Unit) {
     }
 }
 
-/** A page of the TV, fading and rising in as it arrives. */
+/** A page of the TV, fading in as it arrives. */
 @Composable
-private fun Page(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize().appears(rise = 12.dp)) { content() }
+private fun Page(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize().appears(rise = 0.dp)) { content() }

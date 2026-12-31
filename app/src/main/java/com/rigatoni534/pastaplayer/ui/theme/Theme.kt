@@ -84,7 +84,8 @@ fun PastaPlayerTheme(
 
     val ultra = (settings.ultraExpressive || settings.ultraMax) && !byTheBook
     com.rigatoni534.pastaplayer.ui.SmartMotion.enabled = settings.smartExpressive && !byTheBook && !com.rigatoni534.pastaplayer.ui.isCalm(settings.motion)
-    Corners.round = settings.roundness
+    val roundness = flowInto(settings.roundness)
+    Corners.round = roundness
     HapticPrefs.strength = settings.vibration
     HapticPrefs.buttons = settings.vibrateButtons
     HapticPrefs.longPress = settings.vibrateLongPress
@@ -97,7 +98,7 @@ fun PastaPlayerTheme(
     }
     val motionScheme = remember(baseMotion, settings.motion) { baseMotion.at(settings.motion) }
     // As designed, the theme's own shapes are left alone.
-    val shapes = remember(settings.roundness) { if (settings.roundness == 1f) null else Shapes().scaled(settings.roundness) }
+    val shapes = remember(roundness) { if (roundness == 1f) null else Shapes().scaled(roundness) }
     // Faithful Liquid Glass: Apple's "regular" glass, always the same, no rainbow fringes.
     // Frosted glass: Material 3 Expressive matte frosted glass everywhere by default, or only controls/nav when faithful.
     com.rigatoni534.pastaplayer.ui.GlassLook.style = when {

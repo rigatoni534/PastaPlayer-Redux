@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import com.rigatoni534.pastaplayer.ui.focusPop
 import com.rigatoni534.pastaplayer.ui.bouncy
 import com.rigatoni534.pastaplayer.ui.rounded
 import android.content.Context
@@ -158,7 +159,7 @@ private fun ListeningTime(modifier: Modifier) {
                     if (e.type == KeyEventType.KeyDown) picked = to.coerceAtLeast(0)
                     true
                 }
-                .picked(focused, shape).focusable(interactionSource = source).padding(12.dp),
+                .focusPop(focused, 0.98f).picked(focused, shape).focusable(interactionSource = source).padding(12.dp),
         ) { BarChart(range, bars, at, height = 150.dp) {} }
     }
 }
@@ -218,7 +219,7 @@ private fun Leaderboards(modifier: Modifier) {
                 val shape = rounded(18.dp)
                 Box(
                     Modifier.fillMaxWidth().then(if (i == Few) Modifier.focusRequester(more[b]) else Modifier)
-                        .background(Color.White.copy(alpha = if (focused) 0.1f else 0f), shape).picked(focused, shape).focusable(interactionSource = source).padding(horizontal = 8.dp),
+                        .background(Color.White.copy(alpha = if (focused) 0.1f else 0f), shape).focusPop(focused, 0.97f).picked(focused, shape).focusable(interactionSource = source).padding(horizontal = 8.dp),
                 ) { RankRow(i, s, Boards[b].number(s), null) }
             }
             if (list.size > Few && !all) item(key = "more $b") {

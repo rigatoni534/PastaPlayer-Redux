@@ -122,7 +122,7 @@ internal fun TabOptions(settings: AppSettings, change: SettingsChange) {
         LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), state = list) {
             items(shown, key = { it.tab }) { choice ->
                 Row(
-                    (if (reorder.dragging == choice.tab) Modifier.reordered(reorder) else Modifier).fillMaxWidth().padding(vertical = 2.dp),
+                    (if (reorder.holds(choice.tab)) Modifier.reordered(reorder) else Modifier).fillMaxWidth().padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.reorderHandle(reorder, choice.tab).size(48.dp), contentAlignment = Alignment.Center) {

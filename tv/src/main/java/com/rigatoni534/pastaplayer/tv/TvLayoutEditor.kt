@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import com.rigatoni534.pastaplayer.ui.slidesToPlace
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -110,7 +111,7 @@ internal fun TvLayoutEditor(screen: ScreenId, settings: AppSettings, change: Set
         ) {
             Text(if (player) "Now Playing" else "Ready screen", Modifier.padding(start = 10.dp, top = 4.dp), style = MaterialTheme.typography.headlineSmallEmphasized, fontWeight = FontWeight.SemiBold)
             Text(if (held != null) "Arrows move it, OK drops it" else "OK picks one up to move it", Modifier.padding(start = 10.dp, bottom = 6.dp), style = MaterialTheme.typography.bodySmall, color = Soft)
-            for (block in layout.blocks) key(block.kind) {
+            for (block in layout.blocks) key(block.kind) { Column(Modifier.slidesToPlace(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val spec = specs.first { it.kind == block.kind }
                 val sided = spec.choices.any { it.key == SideOption }
                 val movable = sided || block.kind in group
@@ -134,7 +135,7 @@ internal fun TvLayoutEditor(screen: ScreenId, settings: AppSettings, change: Set
                     val next = spec.sizes[(spec.sizes.indexOf(block.size) + by).coerceIn(spec.sizes.indices)]
                     set(layout.change(block.kind) { it.copy(size = next) })
                 }
-            }
+            } }
             Row(Modifier.padding(top = 10.dp, start = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TvButton(R.drawable.ms_history, "Reset", height = 36.dp) {
                     held = null

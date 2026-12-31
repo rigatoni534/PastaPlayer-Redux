@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaplayer.player
 
+import com.rigatoni534.pastaplayer.ui.turningShape
+import com.rigatoni534.pastaplayer.ui.PlayPauseGlyph
 import com.rigatoni534.pastaplayer.ui.leans
 import com.rigatoni534.pastaplayer.ui.LocalMotion
 import com.rigatoni534.pastaplayer.ui.rounded
@@ -17,11 +19,9 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
 import com.rigatoni534.pastaplayer.ui.PlayingBars
 import com.rigatoni534.pastaplayer.ui.expressiveItem
-import com.rigatoni534.pastaplayer.ui.expressiveSwap
 import com.rigatoni534.pastaplayer.ui.pressSquish
 import com.rigatoni534.pastaplayer.ui.pressedCorner
 import com.rigatoni534.pastaplayer.ui.rememberSpin
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -196,7 +196,10 @@ fun MiniPlayer(backdrop: Backdrop?, frost: Backdrop?, sheet: PlayerSheet, onOpen
             ) {
                 if (LocalWide.current) VolumeBar(Modifier.padding(end = 6.dp), small = true)
                 if (PlayerLook.favorite) FavoriteButton(item, c.onSurfaceVariant, iconSize = 22.dp, width = 40.dp, height = 44.dp)
-                FilledTonalIconButton(onClick = { haptics.tap(); PlayerController.toggle() }, modifier = Modifier.size(44.dp)) {
+                FilledTonalIconButton(
+                    onClick = { haptics.tap(); PlayerController.toggle() }, modifier = Modifier.size(44.dp),
+                    shape = turningShape(PlayerController.isPlaying, 44.dp),
+                ) {
                     PlayPauseIcon(PlayerController.isPlaying, 24.dp)
                 }
                 IconButton(onClick = { haptics.tap(); PlayerController.next() }, modifier = Modifier.leans(1).size(44.dp)) {
@@ -220,21 +223,7 @@ private fun MiniProgress(modifier: Modifier) {
 }
 
 @Composable
-internal fun PlayPauseIcon(playing: Boolean, size: Dp) {
-    val motion = MaterialTheme.motionScheme
-    val level = LocalMotion.current
-    AnimatedContent(
-        playing,
-        transitionSpec = { expressiveSwap(motion, 0.5f, level) },
-        label = "playPause",
-    ) { on ->
-        Icon(
-            painterResource(if (on) R.drawable.ms_pause_fill else R.drawable.ms_play_arrow_fill),
-            contentDescription = if (on) "Pause" else "Play",
-            modifier = Modifier.size(size),
-        )
-    }
-}
+internal fun PlayPauseIcon(playing: Boolean, size: Dp) = PlayPauseGlyph(playing, size)
 
 /** Up next: the whole queue in play order. Tap a song to jump to it, or take it out. */
 @Composable

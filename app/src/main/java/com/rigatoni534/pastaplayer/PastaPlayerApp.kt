@@ -1,5 +1,7 @@
 package com.rigatoni534.pastaplayer
 
+import com.rigatoni534.pastaplayer.ui.notesTouches
+import com.rigatoni534.pastaplayer.ui.CoverFlightOverlay
 import com.rigatoni534.pastaplayer.ui.springAt
 import com.rigatoni534.pastaplayer.ui.isCalm
 import com.rigatoni534.pastaplayer.ui.LocalMotion
@@ -323,7 +325,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
     val pageLayer = glassPageLayer ?: frost
     val barsFloat = glassPage != null || frost != null
     val sides = LocalPageSides.current
-    Box(Modifier.fillMaxSize().smartRoot().movesWindow()) {
+    Box(Modifier.fillMaxSize().smartRoot().notesTouches().movesWindow()) {
         Scaffold(
             bottomBar = {
               Column {
@@ -438,6 +440,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
         SwipeNoticeHost(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = if (wide) 108.dp else 168.dp))
         WindowButtons(Modifier.align(Alignment.TopCenter))
         SmartBurstOverlay()
+        CoverFlightOverlay()
         UpdatePopup()
     }
 }

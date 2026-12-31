@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaplayer.ui
 
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.scrollBy
@@ -29,6 +30,14 @@ class Reorder(private val list: LazyListState) {
     /** The row being dragged. */
     var dragging by mutableStateOf<Any?>(null)
         private set
+    /** The row just let go of, on its way into its place. */
+    internal var settling by mutableStateOf<Any?>(null)
+    /** How far from its place that row still is. */
+    internal var left by mutableFloatStateOf(0f)
+
+    /** Row [key] is being dragged, or hasn't landed yet: draw it with [reordered]. */
+    fun holds(key: Any?): Boolean = key != null && (dragging == key || settling == key)
+
     /** Where its top is, whatever slot it's in and however the list scrolls. */
     private var top by mutableFloatStateOf(0f)
 
@@ -38,6 +47,7 @@ class Reorder(private val list: LazyListState) {
 
     internal fun start(key: Any) {
         top = (row(key) ?: return).offset.toFloat()
+        settling = null
         dragging = key
     }
 
@@ -62,6 +72,8 @@ class Reorder(private val list: LazyListState) {
 
     internal fun end() {
         if (dragging == null) return
+        left = shift()
+        settling = dragging
         dragging = null
         onDrop()
     }
@@ -89,6 +101,13 @@ fun rememberReorder(list: LazyListState, order: () -> List<Any>, onMove: (from: 
     r.onDrop = onDrop
     val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.toPx() }
     if (r.dragging != null) LaunchedEffect(r) { r.follow(edge) }
+    val motion = LocalMotion.current
+    r.settling?.let { row ->
+        LaunchedEffect(r, row) {
+            if (!isCalm(motion)) animate(r.left, 0f, animationSpec = springAt(motion, 0.75f, 500f)) { value, _ -> r.left = value }
+            r.settling = null
+        }
+    }
     return r
 }
 
@@ -97,9 +116,10 @@ fun rememberReorder(list: LazyListState, order: () -> List<Any>, onMove: (from: 
 fun Modifier.reordered(r: Reorder): Modifier {
     val motion = LocalMotion.current
     val lift = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { lift.animateTo(1f, springAt(motion, 0.55f, 600f)) }
+    val down = r.dragging == null
+    LaunchedEffect(down) { lift.animateTo(if (down) 0f else 1f, springAt(motion, 0.55f, 600f)) }
     return zIndex(1f).graphicsLayer {
-        translationY = r.shift()
+        translationY = if (r.dragging != null) r.shift() else r.left
         val size = 1f + 0.02f * lift.value * travelAt(motion)
         scaleX = size
         scaleY = size

@@ -145,7 +145,7 @@ fun LayoutEditor(
             ) {
                 items(shown.blocks, key = { it.kind }) { block ->
                     val spec = bySpec[block.kind] ?: return@items
-                    val dragged = reorder.dragging == block.kind
+                    val dragged = reorder.holds(block.kind)
                     BlockCard(
                         block, spec,
                         lifted = dragged,

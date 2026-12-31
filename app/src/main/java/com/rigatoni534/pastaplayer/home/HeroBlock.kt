@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.home
 
+import com.rigatoni534.pastaplayer.ui.PlayPauseGlyph
 import com.rigatoni534.pastaplayer.ui.leans
 import android.net.Uri
 import androidx.compose.animation.core.animateDpAsState
@@ -152,7 +153,7 @@ private fun PlayButton(small: Boolean) {
         modifier = if (small) Modifier.size(52.dp) else Modifier.size(width = 96.dp, height = 64.dp),
         shape = rounded(corner.coerceAtLeast(0.dp)),
     ) {
-        Icon(painterResource(if (playing) R.drawable.ms_pause_fill else R.drawable.ms_play_arrow_fill), if (playing) "Pause" else "Play", Modifier.size(if (small) 26.dp else 34.dp))
+        PlayPauseGlyph(playing, if (small) 26.dp else 34.dp)
     }
 }
 

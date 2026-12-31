@@ -20,9 +20,11 @@ fun motionDamping(damping: Float, motion: Float): Float = when {
     else -> (damping * (1f - 0.45f * (motion.coerceAtMost(2f) - 1f))).coerceAtLeast(minOf(damping, 0.2f))
 }
 
-/** A spring's stiffness at [motion]: a little softer when calm, a little quicker when bouncy. */
+/** A spring's stiffness at [motion]: a little softer when calm, a little quicker when bouncy, and at 0 all but instant. */
 fun motionStiffness(stiffness: Float, motion: Float): Float {
     val m = motion.coerceIn(0f, 2f)
+    // All the way down, things are simply there: a spring too stiff to be seen moving.
+    if (m < 0.05f) return 10_000f
     return stiffness * if (m < 1f) 0.8f + 0.2f * m else 1f + 0.1f * (m - 1f)
 }
 

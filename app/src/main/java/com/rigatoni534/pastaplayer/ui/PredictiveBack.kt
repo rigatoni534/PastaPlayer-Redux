@@ -1,5 +1,7 @@
 package com.rigatoni534.pastaplayer.ui
 
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
@@ -53,9 +55,15 @@ fun <T> PredictiveBackHost(
     modifier: Modifier = Modifier,
     label: String = "predictiveBack",
     forget: Boolean = true,
+    /** The cover screen [T] is about, if it has one: it flies to and from the tile that opens it (see [CoverFlights]). */
+    flightKey: (T) -> String? = { null },
     transitionSpec: AnimatedContentTransitionScope<T>.() -> ContentTransform,
     content: @Composable (T) -> Unit,
 ) {
+    val motion = LocalMotion.current
+    val calm = isCalm(motion)
+    val latestKey by rememberUpdatedState(flightKey)
+    val latestCurrent by rememberUpdatedState(current)
     var progress by remember { mutableFloatStateOf(0f) }
     var fromLeft by remember { mutableStateOf(true) }
     var gesturing by remember { mutableStateOf(false) }
@@ -73,6 +81,11 @@ fun <T> PredictiveBackHost(
     // What was in front last, and where back went from there.
     val last = remember { arrayOf<Any?>(current, backTarget) }
     SideEffect {
+        // Gone back with a button rather than a swipe: the cover sets off home.
+        if (!calm && current != last[0] && current == last[1] && !skipTransition) {
+            @Suppress("UNCHECKED_CAST")
+            flightKey(last[0] as T)?.let { if (CoverFlights.beginBack(it)) CoverFlights.finishBack() }
+        }
         if (forget && current != last[0] && current == last[1]) kept.removeState(last[0].toString())
         last[0] = current
         last[1] = backTarget
@@ -81,13 +94,21 @@ fun <T> PredictiveBackHost(
     PredictiveBackHandler(enabled) { events ->
         try {
             events.collect { e ->
+                if (!gesturing && !calm) latestKey(latestCurrent)?.let { CoverFlights.beginBack(it) }
                 gesturing = true
                 progress = e.progress
                 fromLeft = e.swipeEdge == BackEventCompat.EDGE_LEFT
+                CoverFlights.pullBack(e.progress)
             }
-            if (gesturing) exit.animateTo(1f, tween(170, easing = FastOutLinearInEasing))
+            if (gesturing) {
+                CoverFlights.finishBack()
+                exit.animateTo(1f, tween(170, easing = FastOutLinearInEasing))
+            }
             skipTransition = gesturing
             latestOnBack()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            CoverFlights.cancelBack()
+            throw e
         } finally {
             gesturing = false
             progress = 0f
@@ -106,7 +127,7 @@ fun <T> PredictiveBackHost(
                     .fillMaxSize()
                     .graphicsLayer {
                         val reveal = maxOf(progress, exit.value)
-                        val s = 0.94f + 0.06f * reveal
+                        val s = 1f - 0.06f * (1f - reveal) * travelAt(motion)
                         scaleX = s
                         scaleY = s
                     }
@@ -126,6 +147,11 @@ fun <T> PredictiveBackHost(
                     if (!revealing) return@graphicsLayer
                     val p = progress
                     val e = exit.value
+                    // Calm, the page stays put and fades with the swipe.
+                    if (calm) {
+                        alpha = (1f - 0.5f * p) * (1f - e)
+                        return@graphicsLayer
+                    }
                     val s = 1f - 0.12f * p
                     scaleX = s
                     scaleY = s
@@ -140,7 +166,17 @@ fun <T> PredictiveBackHost(
         ) {
             shown.AnimatedContent(
                 transitionSpec = {
-                    if (skipTransition) EnterTransition.None togetherWith ExitTransition.None else transitionSpec()
+                    // With a cover on its way the pages only fade, so it has somewhere still to go.
+                    val goingBack = targetState == last[1]
+                    val flying = !calm && CoverFlights.expects(
+                        from = if (goingBack) flightKey(initialState) else null,
+                        to = if (goingBack) null else flightKey(targetState),
+                    )
+                    when {
+                        skipTransition -> EnterTransition.None togetherWith ExitTransition.None
+                        flying -> fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+                        else -> transitionSpec()
+                    }
                 },
             ) { screen(it)() }
         }
@@ -164,6 +200,7 @@ fun PredictiveBackPage(
     val exit = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val latestOnBack by rememberUpdatedState(onBack)
+    val calm = isCalm(LocalMotion.current)
 
     PredictiveBackHandler(enabled) { events ->
         try {
@@ -196,6 +233,10 @@ fun PredictiveBackPage(
                 val p = progress
                 val e = exit.value
                 if (p == 0f && e == 0f) return@graphicsLayer
+                if (calm) {
+                    alpha = (1f - 0.5f * p) * (1f - e)
+                    return@graphicsLayer
+                }
                 val s = 1f - 0.12f * p - 0.06f * e
                 scaleX = s
                 scaleY = s

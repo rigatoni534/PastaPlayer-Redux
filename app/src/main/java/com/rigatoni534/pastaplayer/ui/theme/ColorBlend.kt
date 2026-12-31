@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaplayer.ui.theme
 
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +29,22 @@ fun blendInto(target: ColorScheme): ColorScheme {
         if (from === target) return@LaunchedEffect
         for (step in 1 until Steps) {
             shown = blend(from, target, step / Steps.toFloat())
+            delay(StepMs)
+        }
+        shown = target
+    }
+    return shown
+}
+
+/** [target], reached in the same few steps as the colours, so corners and colours change over in one move. */
+@Composable
+fun flowInto(target: Float): Float {
+    var shown by remember { mutableFloatStateOf(target) }
+    LaunchedEffect(target) {
+        val from = shown
+        if (from == target) return@LaunchedEffect
+        for (step in 1 until Steps) {
+            shown = from + (target - from) * step / Steps
             delay(StepMs)
         }
         shown = target

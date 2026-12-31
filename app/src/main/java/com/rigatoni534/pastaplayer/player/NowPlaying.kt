@@ -222,6 +222,7 @@ fun NowPlayingScreen(
                             clip = true
                             alpha = sheet.stage(0f, 0.16f)
                         }
+                        if (sheet.shade.value < 1f) alpha = sheet.shade.value
                     }
                     .pageFloor()
                     // Nothing under the player should get its taps.

@@ -2,6 +2,9 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import androidx.compose.ui.graphics.graphicsLayer
+import com.rigatoni534.pastaplayer.ui.focusPop
+import com.rigatoni534.pastaplayer.ui.grows
 import com.rigatoni534.pastaplayer.ui.appears
 import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.activity.compose.BackHandler
@@ -315,7 +318,7 @@ private fun Category(page: PageId, open: Boolean, focus: FocusRequester, onOpen:
     val fill by animateColorAsState(if (focused) c.secondaryContainer else if (open) c.surfaceContainerHighest else Color.Transparent, label = "fill")
     val shape = rounded(20.dp)
     Row(
-        Modifier.fillMaxWidth().focusRequester(focus).background(fill, shape).picked(focused, shape).clip(shape)
+        Modifier.fillMaxWidth().focusRequester(focus).focusPop(focused, 0.96f).background(fill, shape).picked(focused, shape).clip(shape)
             .clickable(source, null, onClick = onOpen).padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -393,11 +396,11 @@ private fun Choice(
     val focused by source.collectIsFocusedAsState()
     val focus = remember { FocusRequester() }
     if (first) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    val grow by animateFloatAsState(if (focused) 1.02f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "choice")
+    val grow by animateFloatAsState(if (focused) 1.02f else 1f, grows(), label = "choice")
     val fill by animateColorAsState(if (focused) c.secondaryContainer else Color.Transparent, label = "fill")
     val shape = rounded(24.dp)
     Row(
-        modifier.fillMaxWidth().scale(grow).focusRequester(focus).background(fill, shape).picked(focused, shape).clip(shape)
+        modifier.fillMaxWidth().graphicsLayer { scaleX = grow; scaleY = grow }.focusRequester(focus).background(fill, shape).picked(focused, shape).clip(shape)
             .clickable(source, null, onClick = onClick).alpha(if (enabled) 1f else 0.5f).padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -469,7 +472,7 @@ private fun EqualizerPage(settings: AppSettings, change: SettingsChange) {
                     true
                 }
                     .background(if (grabbed) c.primaryContainer else if (focused) c.secondaryContainer else Color.Transparent, shape)
-                    .picked(focused, shape).clip(shape).clickable(source, null) { held = if (grabbed) -1 else i }.padding(vertical = 10.dp),
+                    .focusPop(focused).picked(focused, shape).clip(shape).clickable(source, null) { held = if (grabbed) -1 else i }.padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text("${if (db > 0) "+" else ""}${db.roundToInt()}", style = MaterialTheme.typography.labelLarge)

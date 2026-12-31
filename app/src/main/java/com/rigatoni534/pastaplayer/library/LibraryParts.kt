@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.library
 
+import com.rigatoni534.pastaplayer.ui.appears
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.LocalIndication
@@ -167,7 +168,7 @@ internal fun SortBar(
 @Composable
 internal fun EmptyNote(title: String, body: String, @DrawableRes icon: Int = R.drawable.ms_search, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.appears().fillMaxWidth().padding(vertical = 40.dp, horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(96.dp).clip(MaterialShapes.Ghostish.toShape()).background(c.secondaryContainer), contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), null, tint = c.onSecondaryContainer, modifier = Modifier.size(40.dp))
         }
@@ -193,8 +194,11 @@ internal fun tileGap(density: LibraryDensity): Dp = when (density) {
 
 /** [rows] of tiles, [columns] across; a row is one item, known by its first tile. */
 internal fun <T> LazyListScope.tileRows(rows: List<List<T>>, columns: Int, gap: Dp, kind: String, key: (T) -> Any, tile: @Composable (T, Modifier) -> Unit) {
-    items(rows, key = { "$kind:${key(it.first())}" }, contentType = { "$kind tiles" }) { row ->
-        Row(expressiveItem().fillMaxWidth().padding(vertical = gap / 2), horizontalArrangement = Arrangement.spacedBy(gap)) {
+    items(rows, key = { "$kind:$columns:${key(it.first())}" }, contentType = { "$kind tiles" }) { row ->
+        // A change of density eases over instead of jumping.
+        val room by animateDpAsState(gap, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "gap")
+        val space = room.coerceAtLeast(0.dp)
+        Row(expressiveItem().fillMaxWidth().padding(vertical = space / 2), horizontalArrangement = Arrangement.spacedBy(space)) {
             for (one in row) tile(one, Modifier.weight(1f))
             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }

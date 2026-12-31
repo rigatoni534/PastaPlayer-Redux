@@ -2,8 +2,8 @@
 
 package com.rigatoni534.pastaplayer.playlists
 
+import com.rigatoni534.pastaplayer.ui.coverHeader
 import com.rigatoni534.pastaplayer.ui.LocalMotion
-import com.rigatoni534.pastaplayer.ui.coverFlies
 import com.rigatoni534.pastaplayer.ui.coverSource
 import com.rigatoni534.pastaplayer.ui.rememberCoverSource
 import com.rigatoni534.pastaplayer.ui.rounded
@@ -132,8 +132,8 @@ internal fun LazyListScope.playlistList(playlists: List<Playlist>, library: Libr
         NewPlaylist { ask -> FilledTonalButton(onClick = ask, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(52.dp)) { NewLabel() } }
     }
     itemsIndexed(playlists, key = { _, p -> "playlist:${p.id}" }) { i, playlist ->
-        val cover = rememberCoverSource()
-        ListRow(onClick = { cover.go("playlist:${playlist.id}"); open(playlist) }, modifier = expressiveItem(), index = i, count = playlists.size) {
+        val cover = rememberCoverSource("playlist:${playlist.id}")
+        ListRow(onClick = { cover.go(); open(playlist) }, modifier = expressiveItem(), index = i, count = playlists.size) {
             val songs = remember(playlist, library) { playlist.songs.mapNotNull(library::song) }
             PlaylistArt(songs, Modifier.size(54.dp).coverSource(cover), rounded(14.dp))
             Spacer(Modifier.width(14.dp))
@@ -267,9 +267,11 @@ internal fun PlaylistPage(playlist: Playlist, library: LibraryState.Ready, onBac
         head = { block ->
             when (block.kind) {
                 "header" -> if (playlist.songs.isNotEmpty()) {
-                    val art = Modifier.fillMaxWidth(artWidth(block.size, phone = 0.6f)).aspectRatio(1f).coverFlies("playlist:${playlist.id}")
-                    if (favorites) FavoritesArt(art, rounded(28.dp), iconSize = 96.dp)
-                    else PlaylistArt(songs, art, rounded(28.dp), iconSize = 64.dp)
+                    val cover: @Composable (Modifier) -> Unit = {
+                        if (favorites) FavoritesArt(it, rounded(28.dp), iconSize = 96.dp)
+                        else PlaylistArt(songs, it, rounded(28.dp), iconSize = 64.dp)
+                    }
+                    cover(Modifier.fillMaxWidth(artWidth(block.size, phone = 0.6f)).aspectRatio(1f).coverHeader("playlist:${playlist.id}", cover))
                 }
                 "buttons" -> if (songs.isNotEmpty()) PlayButtons(
                     onPlay = { PlayerController.play(songs) },
@@ -297,7 +299,7 @@ internal fun PlaylistPage(playlist: Playlist, library: LibraryState.Ready, onBac
                 )
             }
             itemsIndexed(order, key = { _, k -> k.id }) { i, key ->
-                val modifier = if (reorder.dragging == key.id) Modifier.reordered(reorder) else expressiveItem()
+                val modifier = if (reorder.holds(key.id)) Modifier.reordered(reorder) else expressiveItem()
                 val remove: () -> Unit = { if (favorites) Favorites.set(context, key, false) else Playlists.remove(context, playlist.id, key) }
                 val song = found[key]
                 if (song == null) MissingSong(key, remove, i, order.size, modifier) { Handle(reorder, key) }
@@ -332,6 +334,7 @@ fun PlaylistsScreen() {
         onBack = { open = "" },
         modifier = Modifier.fillMaxSize(),
         label = "playlistPage",
+        flightKey = { if (it == "") null else "playlist:$it" },
         transitionSpec = { screenSlide(targetState != "", motion, level) },
     ) { id ->
         val ready = library as? LibraryState.Ready

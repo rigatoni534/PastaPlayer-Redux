@@ -29,11 +29,39 @@ class MovesTest {
 
     @Test fun aCoverFliesOnceAndOnlyRightAfterItWasLeft() {
         val tile = Rect(10f, 20f, 110f, 120f)
-        CoverFlight.leave("album:1", tile, now = 1_000)
-        assertNull(CoverFlight.take("album:2", now = 1_010))
-        assertEquals(tile, CoverFlight.take("album:1", now = 1_010))
-        assertNull(CoverFlight.take("album:1", now = 1_020))
-        CoverFlight.leave("album:1", tile, now = 2_000)
-        assertNull(CoverFlight.take("album:1", now = 3_000))
+        CoverFlights.leave("album:1", tile, now = 1_000)
+        assertNull(CoverFlights.take("album:2", now = 1_010))
+        assertEquals(tile, CoverFlights.take("album:1", now = 1_010))
+        assertNull(CoverFlights.take("album:1", now = 1_020))
+        CoverFlights.leave("album:1", tile, now = 2_000)
+        assertNull(CoverFlights.take("album:1", now = 3_000))
+    }
+
+    @Test fun aFlightRunsFromOneRectToTheOther() {
+        val from = Rect(0f, 0f, 100f, 100f)
+        val to = Rect(100f, 200f, 500f, 600f)
+        assertEquals(from, flightRect(from, to, 0f))
+        assertEquals(to, flightRect(from, to, 1f))
+        assertEquals(Rect(50f, 100f, 300f, 350f), flightRect(from, to, 0.5f))
+    }
+
+    @Test fun aCoverWithNowhereToLandShrinksAboutItsMiddle() {
+        val from = Rect(0f, 0f, 100f, 100f)
+        assertEquals(Rect(20f, 20f, 80f, 80f), goneRect(from))
+    }
+
+    @Test fun playTurnsIntoPause() {
+        val play = playPauseCorners(0f)
+        val pause = playPauseCorners(1f)
+        // The triangle's tip, and the right bar's far side.
+        assertEquals(690f, play[10], 0.001f)
+        assertEquals(480f, play[11], 0.001f)
+        assertEquals(690f, pause[10], 0.001f)
+        assertEquals(230f, pause[11], 0.001f)
+    }
+
+    @Test fun atZeroSpringsAreTooStiffToSee() {
+        assertEquals(10_000f, motionStiffness(380f, 0f))
+        assertEquals(380f, motionStiffness(380f, 1f))
     }
 }

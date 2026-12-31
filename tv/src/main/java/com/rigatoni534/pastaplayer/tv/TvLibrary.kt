@@ -2,6 +2,10 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import androidx.compose.ui.graphics.graphicsLayer
+import com.rigatoni534.pastaplayer.ui.appears
+import com.rigatoni534.pastaplayer.ui.focusPop
+import com.rigatoni534.pastaplayer.ui.grows
 import com.rigatoni534.pastaplayer.ui.rounded
 import android.net.Uri
 import android.text.format.Formatter
@@ -463,7 +467,7 @@ private fun Chip(section: Section, selected: Boolean, focus: FocusRequester, onC
     val ink by animateColorAsState(if (selected) c.onPrimary else c.onSecondaryContainer, label = "ink")
     val shape = if (selected) rounded(12.dp) else CircleShape
     Row(
-        Modifier.focusRequester(focus).height(32.dp).background(fill, shape).picked(focused, shape).clip(shape)
+        Modifier.focusRequester(focus).focusPop(focused).height(32.dp).background(fill, shape).picked(focused, shape).clip(shape)
             .clickable(source, null, onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -490,7 +494,7 @@ private fun HoldMenu(menu: Held, onDismiss: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Column(Modifier.width(360.dp).background(c.surfaceContainerHigh, rounded(32.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.appears().width(360.dp).background(c.surfaceContainerHigh, rounded(32.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(menu.title, Modifier.padding(start = 6.dp, bottom = 4.dp), style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
             menu.actions.forEachIndexed { i, action ->
                 TvButton(action.icon, action.label, Modifier.fillMaxWidth(), first = i == 0, height = 44.dp) {
@@ -507,7 +511,7 @@ private fun HoldMenu(menu: Held, onDismiss: () -> Unit) {
 internal fun Pick(onClick: () -> Unit, modifier: Modifier, onHold: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    val grow by animateFloatAsState(if (focused) 1.03f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "pick")
+    val grow by animateFloatAsState(if (focused) 1.03f else 1f, grows(), label = "pick")
     val fill by animateColorAsState(if (focused) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent, label = "fill")
     val shape = rounded(24.dp)
     // Whether OK went down on this, and whether it's been down long enough to count as held.
@@ -538,5 +542,5 @@ internal fun Pick(onClick: () -> Unit, modifier: Modifier, onHold: (() -> Unit)?
             }
         }
         .focusable(interactionSource = source)
-    Box(modifier.scale(grow).background(fill, shape).picked(focused, shape).clip(shape).then(press)) { content() }
+    Box(modifier.graphicsLayer { scaleX = grow; scaleY = grow }.background(fill, shape).picked(focused, shape).clip(shape).then(press)) { content() }
 }

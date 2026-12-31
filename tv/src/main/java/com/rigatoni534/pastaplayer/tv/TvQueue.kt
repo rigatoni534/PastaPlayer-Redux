@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import androidx.compose.ui.graphics.graphicsLayer
+import com.rigatoni534.pastaplayer.ui.grows
 import com.rigatoni534.pastaplayer.ui.appears
 import com.rigatoni534.pastaplayer.ui.rounded
 import android.net.Uri
@@ -104,6 +106,8 @@ internal fun UpNext(item: MediaItem, there: Peer?, itemOf: (Peer, QueuedSong) ->
     var held by remember(there?.id, item.mediaId) { mutableIntStateOf(-1) }
     BackHandler(held >= 0) { held = -1 }
 
+    val list = rememberLazyListState()
+
     /** The held song goes one [by] up or down: of the two that trade places, the later one is put first. */
     fun move(by: Int) {
         val to = held + by
@@ -118,13 +122,14 @@ internal fun UpNext(item: MediaItem, there: Peer?, itemOf: (Peer, QueuedSong) ->
                 now.copy(queue = now.queue.toMutableList().also { java.util.Collections.swap(it, now.at + 1 + first, now.at + 1 + second) })
             }
         }
+        // The list stays where it is, rather than following the song that was first in it.
+        list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
         held = to
     }
 
     val c = MaterialTheme.colorScheme
     val card = rounded(32.dp)
     val tone = c.surfaceContainer
-    val list = rememberLazyListState()
     val rows = remember { mutableMapOf<Int, FocusRequester>() }
     // A new song: back to the top of what's after it.
     LaunchedEffect(item.mediaId) { list.scrollToItem(0) }
@@ -137,7 +142,7 @@ internal fun UpNext(item: MediaItem, there: Peer?, itemOf: (Peer, QueuedSong) ->
     }
     Column(
         modifier
-            .appears()
+            .appears(rise = 0.dp)
             .then(if (settings.tvFrost) Modifier.background(tone.copy(alpha = FrostTint), card).frostFinish(card) else Modifier.background(tone, card))
             .padding(start = 8.dp, end = 8.dp, top = 12.dp),
     ) {
@@ -147,9 +152,12 @@ internal fun UpNext(item: MediaItem, there: Peer?, itemOf: (Peer, QueuedSong) ->
         }
         if (coming.isEmpty()) Text("Nothing after this one.", Modifier.padding(start = 10.dp, top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Soft)
         else LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 2.dp, bottom = 10.dp, start = 4.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            itemsIndexed(coming) { i, song ->
+            // Known by what they are, so a row that's moved slides to its place.
+            val seen = HashMap<String, Int>()
+            val keys = coming.map { s -> "${s.title}\n${s.artist}".let { id -> "$id\n${seen.merge(id, 1) { a, b -> a + b }}" } }
+            itemsIndexed(coming, key = { i, _ -> keys[i] }) { i, song ->
                 QueueRow(
-                    song, held == i, rows.getOrPut(i) { FocusRequester() },
+                    song, held == i, rows.getOrPut(i) { FocusRequester() }, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
                     onOk = { if (held >= 0) held = -1 else song.play() },
                     onHold = { if (coming.size > 1) held = i },
                     onMove = ::move,
@@ -161,18 +169,18 @@ internal fun UpNext(item: MediaItem, there: Peer?, itemOf: (Peer, QueuedSong) ->
 
 /** One song that's coming. OK plays it; holding OK picks it up, and then up and down move it. */
 @Composable
-private fun QueueRow(song: Coming, held: Boolean, focus: FocusRequester, onOk: () -> Unit, onHold: () -> Unit, onMove: (Int) -> Unit) {
+private fun QueueRow(song: Coming, held: Boolean, focus: FocusRequester, modifier: Modifier, onOk: () -> Unit, onHold: () -> Unit, onMove: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     // Whether OK went down on this row, and whether it's been down long enough to pick the song up.
     var down by remember { mutableStateOf(false) }
     var long by remember { mutableStateOf(false) }
-    val grow by animateFloatAsState(if (held) 1.04f else if (focused) 1.02f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "row")
+    val grow by animateFloatAsState(if (held) 1.04f else if (focused) 1.02f else 1f, grows(), label = "row")
     val fill by animateColorAsState(if (held) c.primaryContainer else if (focused) c.secondaryContainer else Color.Transparent, label = "fill")
     val shape = rounded(12.dp)
     Row(
-        Modifier.fillMaxWidth().scale(grow).focusRequester(focus)
+        modifier.fillMaxWidth().graphicsLayer { scaleX = grow; scaleY = grow }.focusRequester(focus)
             .onPreviewKeyEvent { e ->
                 val pressed = e.type == KeyEventType.KeyDown
                 when (e.key) {
