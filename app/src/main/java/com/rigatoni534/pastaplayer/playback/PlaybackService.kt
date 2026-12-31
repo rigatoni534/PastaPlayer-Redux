@@ -8,6 +8,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.CommandButton
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Tracks
 import com.rigatoni534.pastaplayer.lyrics.LyricsRepository
 import com.rigatoni534.pastaplayer.settings.SettingsRepository
@@ -163,6 +164,26 @@ class PlaybackService : MediaSessionService() {
                 awake.release()
             }
         }
+        // A song from another device that broke off (its Wi-Fi blinked): go on from there, a few times.
+        player.addListener(object : Player.Listener {
+            private var tries = 0
+            private var trying: Job? = null
+            override fun onPlayerError(error: PlaybackException) {
+                val item = player.currentMediaItem ?: return
+                if (item.requestMetadata.mediaUri?.scheme != "pastaplayer" || error.errorCode !in 2_000..2_999 || tries >= 4) return
+                trying?.cancel()
+                trying = scope.launch {
+                    delay(2_000L shl tries++)
+                    if (player.currentMediaItem?.mediaId == item.mediaId && player.playbackState == Player.STATE_IDLE) player.prepare()
+                }
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) tries = 0
+            }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                tries = 0
+            }
+        })
         SleepTimer.attach(player)
         listening = ListeningRecorder(this, player, scope).also { it.start() }
         pastaboard = NowPlayingLink(this, player, scope).also { it.start() }
