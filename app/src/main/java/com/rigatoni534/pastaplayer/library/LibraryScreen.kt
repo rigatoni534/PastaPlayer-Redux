@@ -2,36 +2,16 @@
 
 package com.rigatoni534.pastaplayer.library
 
-import com.rigatoni534.pastaplayer.ui.rounded
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.LocalDensity
-import kotlin.math.roundToInt
-import com.rigatoni534.pastaplayer.ui.LocalWide
-import com.rigatoni534.pastaplayer.ui.LocalPageSides
-import com.rigatoni534.pastaplayer.Device
-import com.rigatoni534.pastaplayer.ui.screenSlide
-import com.rigatoni534.pastaplayer.music.LoadingMusic
-import androidx.compose.material3.toShape
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.foundation.background
+import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import com.rigatoni534.pastaplayer.ui.pressSquish
-import com.rigatoni534.pastaplayer.ui.expressiveItem
-import com.rigatoni534.pastaplayer.ui.shapeFor
-import com.rigatoni534.pastaplayer.ui.pressedCorner
-import androidx.annotation.DrawableRes
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,70 +23,85 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.style.TextAlign
-import com.rigatoni534.pastaplayer.music.ArtistNames
-import com.rigatoni534.pastaplayer.music.artistText
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.rigatoni534.pastaplayer.Device
 import com.rigatoni534.pastaplayer.R
+import com.rigatoni534.pastaplayer.layout.Block
+import com.rigatoni534.pastaplayer.layout.BlockSize
+import com.rigatoni534.pastaplayer.layout.BlockSpec
+import com.rigatoni534.pastaplayer.layout.EditLayoutButton
+import com.rigatoni534.pastaplayer.layout.LayoutEditor
+import com.rigatoni534.pastaplayer.layout.ScreenId
+import com.rigatoni534.pastaplayer.layout.ScreenLayout
+import com.rigatoni534.pastaplayer.layout.layout
+import com.rigatoni534.pastaplayer.layout.setLayout
 import com.rigatoni534.pastaplayer.music.Album
 import com.rigatoni534.pastaplayer.music.AlbumArt
 import com.rigatoni534.pastaplayer.music.Artist
+import com.rigatoni534.pastaplayer.music.ArtistNames
 import com.rigatoni534.pastaplayer.music.LibraryState
 import com.rigatoni534.pastaplayer.music.ListRow
+import com.rigatoni534.pastaplayer.music.LoadingMusic
 import com.rigatoni534.pastaplayer.music.MessageCard
 import com.rigatoni534.pastaplayer.music.PermissionCard
 import com.rigatoni534.pastaplayer.music.Song
 import com.rigatoni534.pastaplayer.music.SongRow
-import com.rigatoni534.pastaplayer.music.formatDuration
+import com.rigatoni534.pastaplayer.music.artistText
+import com.rigatoni534.pastaplayer.music.key
 import com.rigatoni534.pastaplayer.music.rememberLibrary
+import com.rigatoni534.pastaplayer.music.rowPadding
 import com.rigatoni534.pastaplayer.playback.PlayerController
 import com.rigatoni534.pastaplayer.playlists.Favorites
+import com.rigatoni534.pastaplayer.playlists.FavoritesCard
+import com.rigatoni534.pastaplayer.playlists.NewPlaylistButton
+import com.rigatoni534.pastaplayer.playlists.PlaylistArt
 import com.rigatoni534.pastaplayer.playlists.PlaylistPage
-import com.rigatoni534.pastaplayer.playlists.favoritesRow
 import com.rigatoni534.pastaplayer.playlists.Playlists
+import com.rigatoni534.pastaplayer.playlists.favoritesRow
 import com.rigatoni534.pastaplayer.playlists.playlistList
+import com.rigatoni534.pastaplayer.settings.LibraryView
+import com.rigatoni534.pastaplayer.ui.LocalBottomBarSpace
+import com.rigatoni534.pastaplayer.ui.LocalPageSides
+import com.rigatoni534.pastaplayer.ui.LocalWide
 import com.rigatoni534.pastaplayer.ui.PredictiveBackHost
 import com.rigatoni534.pastaplayer.ui.SmartMotion
 import com.rigatoni534.pastaplayer.ui.TabPage
+import com.rigatoni534.pastaplayer.ui.expressiveItem
 import com.rigatoni534.pastaplayer.ui.glass.Button
 import com.rigatoni534.pastaplayer.ui.glass.FilledTonalButton
 import com.rigatoni534.pastaplayer.ui.glass.IconButton
-import com.rigatoni534.pastaplayer.ui.glass.OutlinedTextField
-import com.rigatoni534.pastaplayer.ui.glass.ToggleButton
-import com.rigatoni534.pastaplayer.ui.glass.glassActive
 import com.rigatoni534.pastaplayer.ui.glassPane
+import com.rigatoni534.pastaplayer.ui.pressSquish
+import com.rigatoni534.pastaplayer.ui.pressedCorner
+import com.rigatoni534.pastaplayer.ui.rounded
+import com.rigatoni534.pastaplayer.ui.screenSlide
+import com.rigatoni534.pastaplayer.ui.shapeFor
 import com.rigatoni534.pastaplayer.ui.smartTap
-
-private enum class Section(val label: String, @param:DrawableRes val icon: Int) {
-    Songs("Songs", R.drawable.ms_music_note),
-    Albums("Albums", R.drawable.ms_album),
-    Artists("Artists", R.drawable.ms_person),
-    Playlists("Playlists", R.drawable.ms_queue_music),
-}
+import kotlinx.coroutines.delay
 
 /** Which page of the library is open: the lists, an album, an artist, or a playlist. */
 private sealed interface Page {
@@ -148,7 +143,7 @@ object LibraryRequests {
     fun take(): String? = page.also { page = null }
 }
 
-/** Library: every song, album, artist and playlist on the phone, with search, and a page for each but songs. */
+/** Library: every song, album, artist, playlist and favorite, with search, and a page for each but songs. */
 @Composable
 fun LibraryScreen() {
     val library = rememberLibrary()
@@ -167,6 +162,8 @@ fun LibraryScreen() {
             pageKey = it
         }
     }
+    // Ctrl+F from an album page goes back to the lists, where the search bar is.
+    LaunchedEffect(LibrarySearch.asked) { if (LibrarySearch.asked != null) pageKey = "" }
     val back = pageOf(returnTo).takeIf { page is Page.OfAlbum } ?: Page.Lists
     val motion = MaterialTheme.motionScheme
     PredictiveBackHost(
@@ -185,215 +182,370 @@ fun LibraryScreen() {
         },
     ) { p ->
         val ready = library as? LibraryState.Ready
+        val lists: @Composable () -> Unit = {
+            LibraryLists(library, onAlbum = { open(Page.OfAlbum(it)) }, onArtist = { open(Page.OfArtist(it)) }, onPlaylist = { open(Page.OfPlaylist(it)) })
+        }
         when (p) {
-            Page.Lists -> LibraryLists(library, ::open)
-            is Page.OfAlbum -> ready?.album(p.id)?.let { AlbumPage(
-                it, onBack = { pageKey = back.key() }, onArtist = { name -> open(Page.OfArtist(name)) },
-                others = if (LocalWide.current) remember(ready, it) { ready.others(it) } else emptyList(),
-                onAlbum = { a -> open(Page.OfAlbum(a.id)) },
-            ) }
-                ?: LibraryLists(library, ::open)
-            is Page.OfArtist -> ready?.artist(p.name)?.let { ArtistPage(it, onBack = { pageKey = "" }, onAlbum = { a -> open(Page.OfAlbum(a.id)) }) }
-                ?: LibraryLists(library, ::open)
+            Page.Lists -> lists()
+            is Page.OfAlbum -> {
+                val album = ready?.album(p.id)
+                if (album == null) lists()
+                else AlbumPage(
+                    album, ready, onBack = { pageKey = back.key() }, onArtist = { open(Page.OfArtist(it)) },
+                    onAlbum = { open(Page.OfAlbum(it.id)) },
+                )
+            }
+            is Page.OfArtist -> {
+                val artist = ready?.artist(p.name)
+                if (artist == null) lists()
+                else ArtistPage(artist, onBack = { pageKey = "" }, onAlbum = { open(Page.OfAlbum(it.id)) })
+            }
             is Page.OfPlaylist -> {
                 val playlist = if (p.id == Favorites.Id) Favorites.asPlaylist() else Playlists.get(p.id)
-                if (ready == null || playlist == null) LibraryLists(library, ::open)
+                if (ready == null || playlist == null) lists()
                 else PlaylistPage(playlist, ready, onBack = { pageKey = "" })
             }
         }
     }
 }
 
+private val LibrarySpecs = listOf(
+    BlockSpec("search", "Search bar", R.drawable.ms_search, canHide = false),
+    BlockSpec("sections", "Sections", R.drawable.ms_interests, canHide = false),
+    BlockSpec("recent", "Recently added", R.drawable.ms_history, sizes = BlockSize.entries),
+    BlockSpec("tools", "Sort and view", R.drawable.ms_tune),
+    BlockSpec("play", "Play and Shuffle", R.drawable.ms_shuffle, sizes = BlockSize.entries),
+    BlockSpec("songs", "Your music", R.drawable.ms_library_music, canHide = false),
+)
+
+private val LibraryDefault = ScreenLayout(
+    listOf(Block("search"), Block("sections"), Block("recent", on = false), Block("tools"), Block("play"), Block("songs")),
+)
+
+/** How each section was last sorted, and whether albums were made a list. */
+private fun viewPrefs(context: Context) = context.getSharedPreferences("library", Context.MODE_PRIVATE)
+
+/** One section's entries, sorted, with what the fast scroller says about each. */
+private class Entries<T>(val items: List<T>, val label: (Int) -> String)
+
+private fun <T> entries(items: List<T>, sort: Sort, keys: SortKeys<T>, title: (T) -> String): Entries<T> {
+    val sorted = sortItems(items, sort, keys)
+    return Entries(sorted) { i -> sorted.getOrNull(i)?.let { scrollLabel(it, sort, title, keys) }.orEmpty() }
+}
+
+internal fun songKeys(plays: Map<String, Int>) = SortKeys<Song>(
+    artist = { it.artistText },
+    added = { it.dateAdded },
+    plays = { plays[playKey(it.title, it.artist)] ?: 0 },
+    length = { it.durationMs },
+)
+
 @Composable
-private fun LibraryLists(library: LibraryState, open: (Page) -> Unit) {
-    var section by rememberSaveable { mutableStateOf(Section.Songs) }
+private fun LibraryLists(library: LibraryState, onAlbum: (Long) -> Unit, onArtist: (String) -> Unit, onPlaylist: (String) -> Unit) {
+    val context = LocalContext.current
+    val host = LocalLibrary.current
+    val settings = host.settings
+    // The library opens on the section it was left on.
+    val prefs = remember { viewPrefs(context) }
+    var section by rememberSaveable { mutableStateOf(Section.entries.firstOrNull { it.name == prefs.getString("section", null) } ?: Section.Songs) }
+    LaunchedEffect(section) { prefs.edit().putString("section", section.name).apply() }
     var query by rememberSaveable { mutableStateOf("") }
+    // The search bar has been gone into: recent searches show until something's typed.
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var openGroups by remember { mutableStateOf(emptySet<String>()) }
+    var options by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val list = rememberLazyListState()
+    val recent = rememberRecents()
     val ready = library as? LibraryState.Ready
-    val subtitle = ready?.takeIf { it.songs.isNotEmpty() }?.let { countText(it.songs.size, "song") + " · " + countText(it.albums.size, "album") }
-    // As many albums to a row as fit.
-    val columns = albumColumns()
-    // Found once for what's typed, not again each time something else on the page changes.
-    val q = query.trim()
+    val words = remember(query) { searchWords(query) }
     val separators = ArtistNames.separators
-    val songs = remember(ready, q, separators) { ready?.songs.orEmpty().filter { it.matches(q) } }
-    val albums = remember(ready, q, separators) { ready?.albums.orEmpty().filter { it.matches(q) } }
-    val artists = remember(ready, q) { ready?.artists.orEmpty().filter { it.name.contains(q, ignoreCase = true) } }
-    TabPage("Library", subtitle) {
-        when (library) {
-            LibraryState.NeedsPermission -> item { PermissionCard() }
-            LibraryState.Loading -> item { Loading() }
-            is LibraryState.Ready -> if (library.songs.isEmpty()) {
-                item {
-                    MessageCard(
-                        icon = R.drawable.ms_music_note,
-                        shape = MaterialShapes.Flower,
-                        title = "No music yet",
-                        body =
-                        if (Device.isPc) "Songs in your Music folder show up here. Copy some there (or add another folder in Settings → Player) and they'll appear by themselves."
-                        else "Songs saved on your phone show up here. Copy some music onto it (a Music folder works) and they'll appear by themselves.",
-                    )
-                }
-            } else {
-                item { SectionButtons(section) { section = it } }
-                item {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
-                        placeholder = { Text("Search ${section.label.lowercase()}") },
-                        leadingIcon = { Icon(painterResource(R.drawable.ms_search), null) },
-                        trailingIcon = if (query.isNotEmpty()) {
-                            { IconButton(onClick = { query = "" }) { Icon(painterResource(R.drawable.ms_close), "Clear search") } }
-                        } else null,
-                        singleLine = true,
-                        shape = rounded(28.dp),
-                    )
-                }
-                when (section) {
-                    Section.Songs -> songList(songs, q)
-                    Section.Albums -> albumGrid(albums, q, columns, open)
-                    Section.Artists -> artistList(artists, q, if (columns > 2) 2 else 1, open)
-                    Section.Playlists -> {
-                        val all = Playlists.all.orEmpty()
-                        val found = all.filter { it.name.contains(q, ignoreCase = true) }
-                        val favorites = Favorites.songs.isNotEmpty() && "Favorites".contains(q, ignoreCase = true)
-                        if (favorites) favoritesRow { open(Page.OfPlaylist(Favorites.Id)) }
-                        if (found.isEmpty() && all.isNotEmpty()) { if (!favorites) nothingFound(q) }
-                        else playlistList(found, library) { open(Page.OfPlaylist(it.id)) }
-                    }
-                }
-            }
+
+    val asked = LibrarySearch.asked
+    LaunchedEffect(asked) {
+        if (asked == null) return@LaunchedEffect
+        if (asked.isNotEmpty()) query = asked
+        searching = true
+        editing = false
+        list.scrollToItem(0)
+        // A moment for the bar to be there.
+        delay(60)
+        runCatching { focus.requestFocus() }
+        LibrarySearch.taken()
+    }
+    BackHandler(enabled = !editing && (searching || query.isNotEmpty())) {
+        query = ""
+        searching = false
+        focusManager.clearFocus()
+    }
+
+    // ---- What's shown, sorted ----
+
+    var sortText by remember(section) { mutableStateOf(prefs.getString("sort_${section.name}", null)) }
+    val sort = Sort.read(sortText, section.defaultSort)
+    fun setSort(new: Sort) {
+        sortText = new.write()
+        prefs.edit().putString("sort_${section.name}", new.write()).apply()
+    }
+    // Albums are a grid unless made a list; the others follow the setting.
+    var albumList by remember { mutableStateOf(prefs.getBoolean("albumList", false)) }
+    val grid = if (section == Section.Albums) !albumList else settings.libraryView == LibraryView.Grid
+    fun setGrid(on: Boolean) {
+        if (section == Section.Albums) {
+            albumList = !on
+            prefs.edit().putBoolean("albumList", !on).apply()
+        } else host.change { it.copy(libraryView = if (on) LibraryView.Grid else LibraryView.List) }
+    }
+    val needPlays = sort.by == SortBy.Plays
+    val counted = rememberPlays(needPlays)
+    val plays = if (needPlays) counted else emptyMap()
+    val allPlaylists = Playlists.all.orEmpty()
+    val favorites = Favorites.songs
+
+    val songs: Entries<Song>? = if (section != Section.Songs && section != Section.Favorites) null else remember(ready, section, sort, plays, separators, if (section == Section.Favorites) favorites else null) {
+        if (section == Section.Songs) entries(ready?.songs.orEmpty(), sort, songKeys(plays)) { it.title }
+        else {
+            // In title order, as the others are; "when added" means to the favorites.
+            val since = favorites.withIndex().mapNotNull { (i, key) -> ready?.song(key)?.let { it.id to -i.toLong() } }.toMap()
+            val mine = ready?.songs.orEmpty().filter { it.id in since }
+            val keys = songKeys(plays)
+            entries(mine, sort, SortKeys(keys.artist, { since[it.id] ?: 0L }, keys.plays, keys.length)) { it.title }
         }
     }
-}
-
-private fun Song.matches(q: String) =
-    q.isEmpty() || title.contains(q, true) || artist.contains(q, true) || artistText.contains(q, true) || album.contains(q, true)
-
-private fun Album.matches(q: String) = q.isEmpty() || title.contains(q, true) || artist.contains(q, true) || artistText.contains(q, true)
-
-@Composable
-private fun Loading() {
-    LoadingMusic()
-}
-
-/** Songs / Albums / Artists / Playlists as one connected button group. */
-@Composable
-private fun SectionButtons(selected: Section, onSelect: (Section) -> Unit) {
-    // Four with icons don't fit across a phone: there, just the words, each with room for its own length.
-    val wide = LocalWide.current
-    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        Section.entries.forEachIndexed { i, s ->
-            ToggleButton(
-                checked = s == selected,
-                onCheckedChange = { onSelect(s) },
-                modifier = Modifier.weight(if (wide) 1f else s.label.length + 4f),
-                contentPadding = PaddingValues(horizontal = if (wide) 16.dp else 4.dp),
-                shapes = when (i) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    Section.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                colors = ToggleButtonDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-            ) {
-                if (wide) {
-                    Icon(painterResource(s.icon), null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                }
-                Text(s.label, maxLines = 1)
-            }
-        }
-    }
-}
-
-/** In place of the list when a search finds nothing. */
-private fun LazyListScope.nothingFound(q: String) = item(key = "nothing") {
-    val c = MaterialTheme.colorScheme
-    Column(
-        expressiveItem().fillMaxWidth().padding(vertical = 40.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.size(72.dp).clip(MaterialShapes.Ghostish.toShape()).background(c.secondaryContainer), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ms_search), null, tint = c.onSecondaryContainer, modifier = Modifier.size(30.dp))
-        }
-        Spacer(Modifier.height(16.dp))
-        Text("Nothing matches \"$q\"", style = MaterialTheme.typography.titleMediumEmphasized, textAlign = TextAlign.Center)
-        Text(
-            "Try fewer letters, or another tab",
-            style = MaterialTheme.typography.bodyMedium,
-            color = c.onSurfaceVariant,
-            textAlign = TextAlign.Center,
+    val albums: Entries<Album>? = if (section != Section.Albums) null else remember(ready, sort, plays, separators) {
+        val keys = SortKeys<Album>(
+            artist = { it.artistText },
+            added = { a -> a.songs.maxOfOrNull { it.dateAdded } ?: 0L },
+            plays = { a -> a.songs.sumOf { plays[playKey(it.title, it.artist)] ?: 0 } },
+            length = { it.durationMs },
         )
+        entries(ready?.albums.orEmpty(), sort, keys) { it.title }
     }
-}
-
-private fun LazyListScope.songList(songs: List<Song>, q: String) {
-    if (songs.isEmpty()) return nothingFound(q)
-    item(key = "songButtons") {
-        PlayButtons(
-            onPlay = { PlayerController.play(songs) },
-            onShuffle = { PlayerController.play(songs, shuffled = true) },
-            modifier = Modifier.padding(vertical = 8.dp),
+    val artists: Entries<Artist>? = if (section != Section.Artists) null else remember(ready, sort, plays, separators) {
+        val keys = SortKeys<Artist>(
+            added = { a -> a.songs.maxOfOrNull { it.dateAdded } ?: 0L },
+            plays = { a -> a.songs.sumOf { plays[playKey(it.title, it.artist)] ?: 0 } },
+            length = { a -> a.songs.sumOf { it.durationMs } },
         )
+        entries(ready?.artists.orEmpty(), sort, keys) { it.name }
     }
-    itemsIndexed(songs, key = { _, s -> "song:${s.id}" }) { i, song ->
-        SongRow(song, onClick = { PlayerController.play(songs, i) }, modifier = expressiveItem(), index = i, count = songs.size)
+    val playlists = remember(allPlaylists, sort) {
+        if (section != Section.Playlists) allPlaylists
+        else sortItems(allPlaylists, sort, SortKeys(added = { it.changed }, length = { it.songs.size.toLong() }))
     }
-}
+    val found = rememberFound(ready, words, allPlaylists)
 
-/** Two on a phone; more in a wide window. */
-@Composable
-private fun albumColumns(): Int {
-    if (!LocalWide.current) return 2
-    val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    // ---- How it's laid out ----
+
     val sides = LocalPageSides.current
-    return ((width - sides.start - sides.end) / 196.dp).roundToInt().coerceAtLeast(2)
-}
+    val wide = LocalWide.current
+    val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } - sides.start - sides.end
+    val columns = if (grid) gridColumns(settings.libraryColumns, width.value, wide) else if (section == Section.Artists && wide && width > 700.dp) 2 else 1
+    val gap = tileGap(settings.libraryDensity)
+    val padding = rowPadding(settings.libraryDensity)
+    val songRows = remember(songs, columns, grid) { if (grid) songs?.items?.chunked(columns).orEmpty() else emptyList() }
+    val albumRows = remember(albums, columns, grid) { if (grid) albums?.items?.chunked(columns).orEmpty() else emptyList() }
+    val artistRows = remember(artists, columns) { artists?.items?.chunked(columns).orEmpty() }
+    val playlistRows = remember(playlists, columns, grid) { if (grid) playlists.chunked(columns) else emptyList() }
 
-private fun LazyListScope.albumGrid(albums: List<Album>, q: String, columns: Int, open: (Page) -> Unit) {
-    if (albums.isEmpty()) return nothingFound(q)
-    items(albums.chunked(columns), key = { row -> "albums:${row.first().id}" }) { row ->
-        Row(expressiveItem().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            row.forEach { album -> AlbumTile(album, Modifier.weight(1f)) { open(Page.OfAlbum(album.id)) } }
-            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-        }
+    val layout = settings.layout(ScreenId.Library, LibrarySpecs, LibraryDefault)
+    val newest = ready?.recentAlbums?.take(16).orEmpty()
+    val canPlay = !songs?.items.isNullOrEmpty()
+    // Whether a block puts an item in the list: the fast scroller has to know how many are above the music.
+    fun emits(block: Block): Boolean = block.on && when (block.kind) {
+        "recent" -> newest.isNotEmpty()
+        "play" -> canPlay
+        "songs" -> false
+        else -> true
     }
-}
+    val above = layout.blocks.takeWhile { it.kind != "songs" }.count(::emits)
 
-private fun LazyListScope.artistList(artists: List<Artist>, q: String, columns: Int, open: (Page) -> Unit) {
-    if (artists.isEmpty()) return nothingFound(q)
-    if (columns == 1) itemsIndexed(artists, key = { _, a -> "artist:${a.name}" }) { i, artist ->
-        ArtistRow(artist, i, artists.size, expressiveItem(), open)
-    } else {
-        // Side by side, each column a group of its own.
-        val rows = artists.chunked(columns)
-        itemsIndexed(rows, key = { _, r -> "artists:${r.first().name}" }) { i, row ->
-            Row(expressiveItem(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                repeat(columns) { col ->
-                    val artist = row.getOrNull(col)
-                    if (artist == null) Spacer(Modifier.weight(1f)) else ArtistRow(artist, i, rows.count { it.size > col }, Modifier.weight(1f), open)
+    val subtitle = ready?.takeIf { it.songs.isNotEmpty() }?.let { countText(it.songs.size, "song") + " · " + countText(it.albums.size, "album") }
+    fun used() = Recents.add(context, query)
+
+    Box(Modifier.fillMaxSize()) {
+        TabPage("Library", subtitle, actions = { EditLayoutButton({ editing = true }) }, listState = list) {
+            when (library) {
+                LibraryState.NeedsPermission -> item { PermissionCard() }
+                LibraryState.Loading -> item { LoadingMusic() }
+                is LibraryState.Ready -> if (library.songs.isEmpty()) {
+                    item {
+                        MessageCard(
+                            icon = R.drawable.ms_music_note,
+                            shape = MaterialShapes.Flower,
+                            title = "No music yet",
+                            body =
+                            if (Device.isPc) "Songs in your Music folder show up here. Copy some there (or add another folder in Settings → Player) and they'll appear by themselves."
+                            else "Songs saved on your phone show up here. Copy some music onto it (a Music folder works) and they'll appear by themselves.",
+                        )
+                    }
+                } else {
+                    for (block in layout.blocks) {
+                        if (!block.on) continue
+                        // While searching there's only the bar and what it found.
+                        if (words.isNotEmpty() && block.kind != "search") continue
+                        when (block.kind) {
+                            "search" -> item(key = "search") {
+                                Column(expressiveItem().padding(top = 4.dp)) {
+                                    SearchBar(
+                                        query,
+                                        onQuery = {
+                                            query = it
+                                            openGroups = emptySet()
+                                        },
+                                        onFocus = { searching = true },
+                                        onSearch = ::used,
+                                        focus = focus,
+                                    )
+                                    if (searching && query.isBlank() && recent.isNotEmpty()) RecentChips(
+                                        recent,
+                                        onPick = {
+                                            query = it
+                                            focusManager.clearFocus()
+                                        },
+                                        onClear = { Recents.clear(context) },
+                                    )
+                                }
+                            }
+                            "sections" -> item(key = "sections") {
+                                SectionPills(section) {
+                                    section = it
+                                    searching = false
+                                    focusManager.clearFocus()
+                                }
+                            }
+                            "recent" -> if (newest.isNotEmpty()) item(key = "recent") {
+                                val tile = when (block.size) {
+                                    BlockSize.Small -> 112.dp
+                                    BlockSize.Normal -> 148.dp
+                                    BlockSize.Large -> 196.dp
+                                }
+                                Column(expressiveItem()) {
+                                    Heading("Recently added")
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        items(newest, key = { it.id }) { a -> AlbumTile(a, Modifier.width(tile)) { onAlbum(a.id) } }
+                                    }
+                                }
+                            }
+                            "tools" -> item(key = "tools") {
+                                val count = when (section) {
+                                    Section.Songs, Section.Favorites -> countText(songs?.items?.size ?: 0, "song")
+                                    Section.Albums -> countText(albums?.items?.size ?: 0, "album")
+                                    Section.Artists -> countText(artists?.items?.size ?: 0, "artist")
+                                    Section.Playlists -> countText(playlists.size, "playlist")
+                                }
+                                Box(expressiveItem()) { SortBar(count, section, sort, ::setSort, grid, ::setGrid) { options = true } }
+                            }
+                            "play" -> if (canPlay) item(key = "play") {
+                                val all = songs?.items.orEmpty()
+                                PlayButtons(
+                                    onPlay = { PlayerController.play(all) },
+                                    onShuffle = { PlayerController.play(all, shuffled = true) },
+                                    modifier = expressiveItem().padding(vertical = 8.dp),
+                                    height = buttonHeight(block.size),
+                                )
+                            }
+                            "songs" -> when (section) {
+                                Section.Songs, Section.Favorites -> {
+                                    val all = songs?.items.orEmpty()
+                                    if (all.isEmpty()) item(key = "noSongs") {
+                                        EmptyNote("No favorites yet", "Tap a heart, or pick \"Add to favorites\" in a song's menu.", R.drawable.ms_favorite, expressiveItem())
+                                    } else if (grid) tileRows(songRows, columns, gap, "songs", { it.id }) { song, m ->
+                                        SongTile(song, m) { PlayerController.play(all, all.indexOf(song)) }
+                                    } else items(all.size, key = { "song:${all[it].id}" }, contentType = { "song" }) { i ->
+                                        SongRow(all[i], onClick = { PlayerController.play(all, i) }, modifier = expressiveItem(), index = i, count = all.size)
+                                    }
+                                }
+                                Section.Albums -> {
+                                    val all = albums?.items.orEmpty()
+                                    if (grid) tileRows(albumRows, columns, gap, "albums", { it.id }) { album, m -> AlbumTile(album, m) { onAlbum(album.id) } }
+                                    else items(all.size, key = { "album:${all[it].id}" }, contentType = { "album" }) { i ->
+                                        val album = all[i]
+                                        ListRow(onClick = { onAlbum(album.id) }, modifier = expressiveItem(), index = i, count = all.size, padding = padding) {
+                                            AlbumArt(album.artUri, Modifier.size(54.dp), rounded(14.dp))
+                                            Spacer(Modifier.width(14.dp))
+                                            RowText(album.title, album.artistText + " · " + countText(album.songs.size, "song"), Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                                Section.Artists -> if (grid) tileRows(artistRows, columns, gap, "artists", { it.name }) { artist, m ->
+                                    Tile(artist.name, countText(artist.songs.size, "song"), m, { onArtist(artist.name) }) { art, _ ->
+                                        AlbumArt(artist.albums.firstOrNull()?.artUri, art, shapeFor(artist.name), iconSize = 40.dp)
+                                    }
+                                } else artistList(artistRows, columns, padding) { onArtist(it.name) }
+                                Section.Playlists -> if (grid) {
+                                    item(key = "newPlaylist") { NewPlaylistButton() }
+                                    if (favorites.isNotEmpty()) item(key = "favorites") { FavoritesCard { section = Section.Favorites } }
+                                    tileRows(playlistRows, columns, gap, "playlists", { it.id }) { playlist, m ->
+                                        Tile(playlist.name, countText(playlist.songs.size, "song"), m, { onPlaylist(playlist.id) }) { art, corner ->
+                                            val mine = remember(playlist, library) { playlist.songs.mapNotNull(library::song) }
+                                            PlaylistArt(mine, art, rounded(corner.coerceAtLeast(0.dp)), iconSize = 40.dp)
+                                        }
+                                    }
+                                } else {
+                                    if (favorites.isNotEmpty()) favoritesRow { section = Section.Favorites }
+                                    playlistList(playlists, library) { onPlaylist(it.id) }
+                                }
+                            }
+                        }
+                    }
+                    if (words.isNotEmpty() && found != null) results(
+                        found,
+                        open = openGroups,
+                        onOpen = { openGroups = openGroups + it },
+                        padding = padding,
+                        used = ::used,
+                        onAlbum = { onAlbum(it.id) },
+                        onArtist = { onArtist(it.name) },
+                        onPlaylist = { onPlaylist(it.id) },
+                    )
                 }
             }
         }
+        // A long list gets a handle to fly through it with. (Not playlists: they're never that many.)
+        if (words.isEmpty() && ready != null && section != Section.Playlists) {
+            val count = songs?.items?.size ?: albums?.items?.size ?: artists?.items?.size ?: 0
+            val label = songs?.label ?: albums?.label ?: artists?.label
+            if (label != null) FastScroller(
+                list, above, count, columns, label,
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 160.dp, bottom = LocalBottomBarSpace.current + 24.dp, end = (sides.end - 14.dp).coerceAtLeast(0.dp)),
+            )
+        }
+        if (editing) LayoutEditor(
+            layout, LibrarySpecs,
+            onChange = { host.change.setLayout(ScreenId.Library, it) },
+            onReset = { host.change.setLayout(ScreenId.Library, null) },
+            onDone = { editing = false },
+        )
     }
+    if (options) ViewOptions(
+        grid, ::setGrid,
+        onEditLayout = {
+            options = false
+            editing = true
+        },
+        onDismiss = { options = false },
+    )
 }
 
-@Composable
-private fun ArtistRow(artist: Artist, index: Int, count: Int, modifier: Modifier, open: (Page) -> Unit) {
-    ListRow(onClick = { open(Page.OfArtist(artist.name)) }, modifier = modifier, index = index, count = count) {
-        // The artist's newest cover, in a shape of its own.
-        AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(54.dp), shapeFor(artist.name))
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(artist.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                countText(artist.albums.size, "album") + " · " + countText(artist.songs.size, "song"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+private fun LazyListScope.artistList(rows: List<List<Artist>>, columns: Int, padding: Dp, open: (Artist) -> Unit) {
+    items(rows.size, key = { "artists:${rows[it].first().name}" }, contentType = { "artist" }) { i ->
+        // Side by side, each column a group of its own.
+        Row(expressiveItem(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(columns) { col ->
+                val artist = rows[i].getOrNull(col)
+                if (artist == null) Spacer(Modifier.weight(1f))
+                else ListRow(onClick = { open(artist) }, modifier = Modifier.weight(1f), index = i, count = if (rows.last().size > col) rows.size else rows.size - 1, padding = padding) {
+                    // The artist's newest cover, in a shape of its own.
+                    AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(54.dp), shapeFor(artist.name))
+                    Spacer(Modifier.width(14.dp))
+                    RowText(artist.name, countText(artist.albums.size, "album") + " · " + countText(artist.songs.size, "song"), Modifier.weight(1f))
+                }
+            }
         }
     }
 }
@@ -435,154 +587,37 @@ fun AlbumTile(album: Album, modifier: Modifier = Modifier, onClick: () -> Unit) 
     }
 }
 
+internal fun buttonHeight(size: BlockSize): Dp = when (size) {
+    BlockSize.Small -> 40.dp
+    BlockSize.Normal -> 52.dp
+    BlockSize.Large -> 64.dp
+}
+
 /** Play and Shuffle, side by side. */
 @Composable
-fun PlayButtons(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(onClick = onPlay, modifier = Modifier.weight(1f).height(52.dp)) {
+fun PlayButtons(
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    modifier: Modifier = Modifier,
+    height: Dp = 52.dp,
+    end: @Composable RowScope.() -> Unit = {},
+) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Button(onClick = onPlay, modifier = Modifier.weight(1f).height(height)) {
             Icon(painterResource(R.drawable.ms_play_arrow_fill), null)
             Spacer(Modifier.width(8.dp))
             Text("Play")
         }
-        FilledTonalButton(onClick = onShuffle, modifier = Modifier.weight(1f).height(52.dp)) {
+        FilledTonalButton(onClick = onShuffle, modifier = Modifier.weight(1f).height(height)) {
             Icon(painterResource(R.drawable.ms_shuffle), null)
             Spacer(Modifier.width(8.dp))
             Text("Shuffle")
         }
+        end()
     }
 }
 
 @Composable
 internal fun BackButton(onBack: () -> Unit) {
     IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ms_arrow_back), "Back") }
-}
-
-/** "A, B, and C" with each name opening its artist's page. */
-private fun artistLinks(names: List<String>, onArtist: (String) -> Unit): AnnotatedString = buildAnnotatedString {
-    names.forEachIndexed { i, name ->
-        if (i > 0) append(if (names.size == 2) " and " else if (i == names.lastIndex) ", and " else ", ")
-        withLink(LinkAnnotation.Clickable(name) { onArtist(name) }) { append(name) }
-    }
-}
-
-/** The artist's other albums, then the newest of everyone else's. */
-private fun LibraryState.Ready.others(album: Album): List<Pair<String, List<Album>>> {
-    val name = ArtistNames.parse(album.artist).firstOrNull()
-    val same = name?.let(::artist)?.albums.orEmpty().filter { it.id != album.id }
-    val rest = recentAlbums.filter { a -> a.id != album.id && same.none { it.id == a.id } }.take(10)
-    return listOf("More from $name" to same, "More albums" to rest).filter { it.second.isNotEmpty() }
-}
-
-@Composable
-private fun AlbumPage(
-    album: Album,
-    onBack: () -> Unit,
-    onArtist: (String) -> Unit,
-    /** More albums to go to, by what to call them: in a wide window, under the songs. */
-    others: List<Pair<String, List<Album>>> = emptyList(),
-    onAlbum: (Album) -> Unit = {},
-) {
-    val details = listOfNotNull(
-        album.year.takeIf { it > 0 }?.toString(),
-        countText(album.songs.size, "song"),
-        formatDuration(album.durationMs),
-    ).joinToString(" · ")
-    TabPage(
-        album.title, details, navigationIcon = { BackButton(onBack) },
-        about = {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp)
-                    .glassPane(rounded(32.dp))
-                    .then(if (glassActive()) Modifier.padding(16.dp) else Modifier),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                AlbumArt(album.artUri, Modifier.fillMaxWidth(if (LocalWide.current) 1f else 0.72f).aspectRatio(1f), rounded(28.dp), iconSize = 64.dp)
-                Spacer(Modifier.height(16.dp))
-                // The artists, each a link to their page.
-                Text(
-                    artistLinks(ArtistNames.parse(album.artist), onArtist),
-                    style = MaterialTheme.typography.titleMediumEmphasized,
-                    color = MaterialTheme.colorScheme.primary,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-                PlayButtons(
-                    onPlay = { PlayerController.play(album.songs) },
-                    onShuffle = { PlayerController.play(album.songs, shuffled = true) },
-                    modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
-                )
-            }
-        },
-    ) {
-        itemsIndexed(album.songs, key = { _, s -> s.id }) { i, song ->
-            SongRow(
-                song,
-                onClick = { PlayerController.play(album.songs, i) },
-                showArt = false,
-                // The album's artist is already at the top; only mention guests.
-                subtitle = song.artistText.takeIf { song.artist != album.artist },
-                index = i,
-                count = album.songs.size,
-            )
-        }
-        items(others, key = { it.first }) { (name, albums) ->
-            Column {
-                Text(name, style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.padding(start = 8.dp, top = 20.dp, bottom = 4.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    items(albums, key = { it.id }) { a -> AlbumTile(a, Modifier.width(156.dp)) { onAlbum(a) } }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ArtistPage(artist: Artist, onBack: () -> Unit, onAlbum: (Album) -> Unit) {
-    TabPage(
-        artist.name,
-        countText(artist.albums.size, "album") + " · " + countText(artist.songs.size, "song"),
-        navigationIcon = { BackButton(onBack) },
-        about = {
-            Column {
-                // The artist in the same shape they have in the list, nice and big.
-                Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(if (LocalWide.current) 300.dp else 176.dp), shapeFor(artist.name), iconSize = 64.dp)
-                }
-                PlayButtons(
-                    onPlay = { PlayerController.play(artist.songs) },
-                    onShuffle = { PlayerController.play(artist.songs, shuffled = true) },
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
-            }
-        },
-    ) {
-        item {
-            Text(
-                "Albums",
-                style = MaterialTheme.typography.titleMediumEmphasized,
-                modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp),
-            )
-        }
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(horizontal = 0.dp)) {
-                items(artist.albums, key = { it.id }) { album ->
-                    AlbumTile(album, Modifier.width(156.dp)) { onAlbum(album) }
-                }
-            }
-        }
-        item {
-            Text(
-                "Songs",
-                style = MaterialTheme.typography.titleMediumEmphasized,
-                modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp),
-            )
-        }
-        itemsIndexed(artist.songs, key = { _, s -> s.id }) { i, song ->
-            SongRow(song, onClick = { PlayerController.play(artist.songs, i) }, subtitle = song.album, index = i, count = artist.songs.size)
-        }
-    }
 }

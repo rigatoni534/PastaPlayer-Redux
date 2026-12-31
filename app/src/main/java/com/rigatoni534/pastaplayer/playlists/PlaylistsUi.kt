@@ -52,7 +52,22 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rigatoni534.pastaplayer.Device
 import com.rigatoni534.pastaplayer.R
-import com.rigatoni534.pastaplayer.library.BackButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.rigatoni534.pastaplayer.ui.screenSlide
+import com.rigatoni534.pastaplayer.ui.SmartMotion
+import com.rigatoni534.pastaplayer.ui.PredictiveBackHost
+import com.rigatoni534.pastaplayer.music.rememberLibrary
+import com.rigatoni534.pastaplayer.music.PermissionCard
+import com.rigatoni534.pastaplayer.music.LoadingMusic
+import com.rigatoni534.pastaplayer.library.buttonHeight
+import com.rigatoni534.pastaplayer.library.artWidth
+import com.rigatoni534.pastaplayer.library.Details
+import com.rigatoni534.pastaplayer.library.BlockPage
+import com.rigatoni534.pastaplayer.layout.ScreenLayout
+import com.rigatoni534.pastaplayer.layout.ScreenId
+import com.rigatoni534.pastaplayer.layout.BlockSpec
+import com.rigatoni534.pastaplayer.layout.BlockSize
+import com.rigatoni534.pastaplayer.layout.Block
 import com.rigatoni534.pastaplayer.library.PlayButtons
 import com.rigatoni534.pastaplayer.library.countText
 import com.rigatoni534.pastaplayer.music.AlbumArt
@@ -66,7 +81,6 @@ import com.rigatoni534.pastaplayer.music.SongRow
 import com.rigatoni534.pastaplayer.music.formatDuration
 import com.rigatoni534.pastaplayer.music.key
 import com.rigatoni534.pastaplayer.playback.PlayerController
-import com.rigatoni534.pastaplayer.ui.LocalWide
 import com.rigatoni534.pastaplayer.ui.Reorder
 import com.rigatoni534.pastaplayer.ui.TabPage
 import com.rigatoni534.pastaplayer.ui.expressiveItem
@@ -78,18 +92,16 @@ import com.rigatoni534.pastaplayer.ui.glass.IconButton
 import com.rigatoni534.pastaplayer.ui.glass.ModalBottomSheet
 import com.rigatoni534.pastaplayer.ui.glass.OutlinedTextField
 import com.rigatoni534.pastaplayer.ui.glass.TextButton
-import com.rigatoni534.pastaplayer.ui.glass.glassActive
-import com.rigatoni534.pastaplayer.ui.glassPane
 import com.rigatoni534.pastaplayer.ui.rememberReorder
 import com.rigatoni534.pastaplayer.ui.reorderHandle
 import com.rigatoni534.pastaplayer.ui.reordered
 
 /** A song's key in a list: text, so the list can remember its place. */
-private val SongKey.id get() = "song:$title\n$artist\n$album\n$durationMs"
+internal val SongKey.id get() = "song:$title\n$artist\n$album\n$durationMs"
 
 /** A playlist's cover: its first four albums, or just the first when there aren't that many. */
 @Composable
-private fun PlaylistArt(songs: List<Song>, modifier: Modifier, shape: Shape, iconSize: Dp = 24.dp) {
+internal fun PlaylistArt(songs: List<Song>, modifier: Modifier, shape: Shape, iconSize: Dp = 24.dp) {
     val covers = remember(songs) { songs.asSequence().distinctBy { it.albumId }.take(4).map { it.artUri }.toList() }
     if (covers.size < 4) AlbumArt(covers.firstOrNull(), modifier, shape, iconSize)
     else Column(modifier.clip(shape)) {
@@ -133,6 +145,12 @@ private fun NewLabel() {
     Icon(painterResource(R.drawable.ms_add), null)
     Spacer(Modifier.width(8.dp))
     Text("New playlist")
+}
+
+/** The wide "New playlist" button over a grid of them. */
+@Composable
+internal fun NewPlaylistButton() {
+    NewPlaylist { ask -> FilledTonalButton(onClick = ask, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(52.dp)) { NewLabel() } }
 }
 
 /** A button of any kind that asks for a name and makes a playlist. */
@@ -210,6 +228,15 @@ fun AddToPlaylist(song: Song, onDismiss: () -> Unit) {
     }
 }
 
+private val PlaylistSpecs = listOf(
+    BlockSpec("header", "Cover", R.drawable.ms_album, sizes = BlockSize.entries),
+    BlockSpec("buttons", "Play and Shuffle", R.drawable.ms_shuffle, sizes = BlockSize.entries),
+    BlockSpec("details", "Details", R.drawable.ms_info),
+    BlockSpec("songs", "Songs", R.drawable.ms_music_note, canHide = false),
+)
+
+private val PlaylistDefault = ScreenLayout(listOf(Block("header"), Block("buttons"), Block("details", on = false), Block("songs")))
+
 @Composable
 internal fun PlaylistPage(playlist: Playlist, library: LibraryState.Ready, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -224,59 +251,102 @@ internal fun PlaylistPage(playlist: Playlist, library: LibraryState.Ready, onBac
         list, order = { order.map { it.id } }, onMove = { from, to -> order.add(to, order.removeAt(from)) },
         onDrop = { Playlists.reorder(context, playlist.id, order.toList()) },
     )
-    TabPage(
+    BlockPage(
+        ScreenId.Playlist, PlaylistSpecs, PlaylistDefault, setOf("songs"),
         playlist.name,
         countText(playlist.songs.size, "song") + if (songs.isEmpty()) "" else " · " + formatDuration(playlist.songs.sumOf { it.durationMs }),
-        navigationIcon = { BackButton(onBack) },
+        onBack,
         actions = { if (!favorites) PlaylistMenu(playlist, onDeleted = onBack) },
         listState = list,
-        about = if (playlist.songs.isEmpty()) null else {
-            {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp)
-                        .glassPane(rounded(32.dp))
-                        .then(if (glassActive()) Modifier.padding(16.dp) else Modifier),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    val art = Modifier.fillMaxWidth(if (LocalWide.current) 1f else 0.6f).aspectRatio(1f)
+        about = playlist.songs.isNotEmpty(),
+        head = { block ->
+            when (block.kind) {
+                "header" -> if (playlist.songs.isNotEmpty()) {
+                    val art = Modifier.fillMaxWidth(artWidth(block.size, phone = 0.6f)).aspectRatio(1f)
                     if (favorites) FavoritesArt(art, rounded(28.dp), iconSize = 96.dp)
                     else PlaylistArt(songs, art, rounded(28.dp), iconSize = 64.dp)
-                    if (songs.isNotEmpty()) PlayButtons(
-                        onPlay = { PlayerController.play(songs) },
-                        onShuffle = { PlayerController.play(songs, shuffled = true) },
-                        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
-                    )
                 }
+                "buttons" -> if (songs.isNotEmpty()) PlayButtons(
+                    onPlay = { PlayerController.play(songs) },
+                    onShuffle = { PlayerController.play(songs, shuffled = true) },
+                    modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+                    height = buttonHeight(block.size),
+                )
+                "details" -> if (playlist.songs.isNotEmpty()) Details(
+                    listOfNotNull(
+                        "Songs" to "${playlist.songs.size}",
+                        "Albums" to "${songs.distinctBy { it.albumId }.size}",
+                        "Length" to formatDuration(playlist.songs.sumOf { it.durationMs }),
+                        (playlist.songs.size - songs.size).takeIf { it > 0 }?.let { "Not on this ${Device.name}" to "$it" },
+                    ),
+                )
             }
         },
-    ) {
-        if (playlist.songs.isEmpty()) item {
-            MessageCard(
-                icon = R.drawable.ms_playlist_add,
-                shape = MaterialShapes.Cookie6Sided,
-                title = "Nothing in it yet",
-                body = "Find a song in your library, open its menu and pick ${if (favorites) "Add to favorites" else "Add to playlist"}.",
-            )
-        }
-        itemsIndexed(order, key = { _, k -> k.id }) { i, key ->
-            val modifier = if (reorder.dragging == key.id) Modifier.reordered(reorder) else expressiveItem()
-            val remove: () -> Unit = { if (favorites) Favorites.set(context, key, false) else Playlists.remove(context, playlist.id, key) }
-            val song = found[key]
-            if (song == null) MissingSong(key, remove, reorder, i, order.size, modifier)
-            else SongRow(
-                song,
-                onClick = {
-                    val here = order.mapNotNull { found[it] }
-                    PlayerController.play(here, order.take(i).count { found[it] != null })
-                },
-                modifier = modifier,
-                index = i,
-                count = order.size,
-                // (A favorite's menu takes it off already.)
-                onRemove = remove.takeUnless { favorites },
-            ) { if (!favorites) Handle(reorder, key) }
+        body = {
+            if (playlist.songs.isEmpty()) item(key = "emptyPlaylist") {
+                MessageCard(
+                    icon = R.drawable.ms_playlist_add,
+                    shape = MaterialShapes.Cookie6Sided,
+                    title = "Nothing in it yet",
+                    body = "Find a song in your library, open its menu and pick ${if (favorites) "Add to favorites" else "Add to playlist"}.",
+                )
+            }
+            itemsIndexed(order, key = { _, k -> k.id }) { i, key ->
+                val modifier = if (reorder.dragging == key.id) Modifier.reordered(reorder) else expressiveItem()
+                val remove: () -> Unit = { if (favorites) Favorites.set(context, key, false) else Playlists.remove(context, playlist.id, key) }
+                val song = found[key]
+                if (song == null) MissingSong(key, remove, i, order.size, modifier) { Handle(reorder, key) }
+                else SongRow(
+                    song,
+                    onClick = {
+                        val here = order.mapNotNull { found[it] }
+                        PlayerController.play(here, order.take(i).count { found[it] != null })
+                    },
+                    modifier = modifier,
+                    index = i,
+                    count = order.size,
+                    // (A favorite's menu takes it off already.)
+                    onRemove = remove.takeUnless { favorites },
+                ) { if (!favorites) Handle(reorder, key) }
+            }
+        },
+    )
+}
+
+/** The Playlists tab: Favorites and every playlist, each opening its page. */
+@Composable
+fun PlaylistsScreen() {
+    val library = rememberLibrary()
+    var open by rememberSaveable { mutableStateOf("") }
+    val motion = MaterialTheme.motionScheme
+    PredictiveBackHost(
+        current = open,
+        backTarget = "",
+        enabled = open != "",
+        onBack = { open = "" },
+        modifier = Modifier.fillMaxSize(),
+        label = "playlistPage",
+        transitionSpec = { screenSlide(targetState != "", motion) },
+    ) { id ->
+        val ready = library as? LibraryState.Ready
+        val playlist = if (id == "") null else if (id == Favorites.Id) Favorites.asPlaylist() else Playlists.get(id)
+        if (ready != null && playlist != null) PlaylistPage(playlist, ready, onBack = { open = "" })
+        else {
+            val all = Playlists.all.orEmpty()
+            fun show(what: String) {
+                SmartMotion.open()
+                open = what
+            }
+            TabPage("Playlists", if (all.isEmpty()) null else countText(all.size, "playlist")) {
+                when (library) {
+                    LibraryState.NeedsPermission -> item { PermissionCard() }
+                    LibraryState.Loading -> item { LoadingMusic() }
+                    is LibraryState.Ready -> {
+                        if (Favorites.songs.isNotEmpty()) favoritesRow { show(Favorites.Id) }
+                        playlistList(all, library) { show(it.id) }
+                    }
+                }
+            }
         }
     }
 }
@@ -290,7 +360,7 @@ private fun Handle(reorder: Reorder, key: SongKey) {
 
 /** A song that's in the playlist, but not on this device: it keeps its place for the devices that have it. */
 @Composable
-private fun MissingSong(key: SongKey, onRemove: () -> Unit, reorder: Reorder, index: Int, count: Int, modifier: Modifier) {
+internal fun MissingSong(key: SongKey, onRemove: () -> Unit, index: Int, count: Int, modifier: Modifier, end: @Composable () -> Unit = {}) {
     ListRow(onClick = {}, modifier = modifier, index = index, count = count) {
         AlbumArt(null, Modifier.size(48.dp).alpha(0.5f))
         Spacer(Modifier.width(14.dp))
@@ -304,8 +374,8 @@ private fun MissingSong(key: SongKey, onRemove: () -> Unit, reorder: Reorder, in
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onClick = onRemove) { Icon(painterResource(R.drawable.ms_close), "Remove ${key.title} from playlist") }
-        Handle(reorder, key)
+        IconButton(onClick = onRemove) { Icon(painterResource(R.drawable.ms_close), "Remove ${key.title} from the list") }
+        end()
     }
 }
 
