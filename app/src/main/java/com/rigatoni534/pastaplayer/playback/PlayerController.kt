@@ -235,6 +235,8 @@ object PlayerController {
         }
     }
 
+    fun pause() = withPlayer { it.pause() }
+
     fun next() = elsewhere?.next() ?: withPlayer { it.seekToNext() }
 
     /** Back to the start of the song, or to the one before if it only just began. */

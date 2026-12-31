@@ -248,7 +248,7 @@ fun rememberLyrics(item: MediaItem, prefs: LyricsPrefs): LyricsLoader {
     return loader
 }
 
-private suspend fun listenTo(context: android.content.Context, item: MediaItem, lyrics: Lyrics, durationMs: Long): Performance? {
+internal suspend fun listenTo(context: android.content.Context, item: MediaItem, lyrics: Lyrics, durationMs: Long): Performance? {
     val id = item.mediaId.toLongOrNull() ?: return null
     return CarbonaraEar.listen(context, item.mediaId, ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id), lyrics, durationMs)
 }
@@ -328,6 +328,15 @@ internal class LyricMotion {
         for (i in 0 until minOf(count, pos.size)) pos[i] += shift
         tick++
         moving = true
+    }
+
+    /** Everything where it belongs, at once: for when nothing should move. */
+    fun still() {
+        if (!moving) return
+        pos.fill(0f)
+        vel.fill(0f)
+        tick++
+        moving = false
     }
 
     fun nudge(index: Int, by: Float) {
@@ -577,6 +586,8 @@ fun SyncedLyrics(
     modifier: Modifier = Modifier,
     /** Say where the lyrics are from, after the last of them. */
     sourced: Boolean = true,
+    /** A line was tapped: by default the song jumps to it. */
+    onLine: (Long) -> Unit = { PlayerController.seekTo(it) },
 ) {
     val lyrics = synced.full
     val lines = lyrics.lines
@@ -662,7 +673,7 @@ fun SyncedLyrics(
                             prefs = prefs,
                             sharp = browsing,
                             onClick = {
-                                PlayerController.seekTo(line.startMs)
+                                onLine(line.startMs)
                                 browsing = false
                             },
                         )
