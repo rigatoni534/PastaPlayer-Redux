@@ -21,6 +21,10 @@ class SongElsewhere(val peer: Peer, val item: MediaItem, now: Around, before: So
     val playing = now.playing!!.playing
     val durationMs = now.playing!!.song.key.durationMs
     val song = now.playing!!.song
+    val shuffle = now.playing!!.shuffle
+    val repeat = now.playing!!.repeat
+    /** Whether its device can be told to shuffle and repeat. */
+    val modes = now.playing!!.modes
     private val from: Long
     private val at: Long
 
@@ -50,6 +54,11 @@ class Followed(private val song: SongElsewhere) : PlayerController.Elsewhere {
     override fun next() = Sync.control(song.peer, "next")
     override fun previous() = Sync.control(song.peer, "previous")
     override fun seekTo(ms: Long) = Sync.control(song.peer, "seek", ms)
+    val shuffle get() = song.shuffle
+    val repeat get() = song.repeat
+    val modes get() = song.modes
+    fun shuffle(on: Boolean) = Sync.control(song.peer, "shuffle", if (on) 1L else 0L)
+    fun repeat(mode: Int) = Sync.control(song.peer, "repeat", mode.toLong())
 }
 
 /**

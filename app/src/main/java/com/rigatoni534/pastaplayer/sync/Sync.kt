@@ -470,6 +470,7 @@ object Sync {
                 order.map { queued(p.getMediaItemAt(it)) }, order.indexOf(p.currentMediaItemIndex).coerceAtLeast(0),
                 Group.on, Group.holding, Group.heldMs(), Group.outputs?.toList(),
                 DiscordDoor.isThere && Discord.sharing,
+                modes = true,
             )
         }
 
@@ -523,6 +524,9 @@ object Sync {
                 "next" -> p.seekToNext()
                 "previous" -> p.seekToPrevious()
                 "seek" -> p.seekTo(ms.coerceAtLeast(0))
+                // What it's to be, not a flip: asked twice, it stays.
+                "shuffle" -> p.shuffleModeEnabled = ms != 0L
+                "repeat" -> p.repeatMode = ms.toInt().takeIf { it == Player.REPEAT_MODE_ONE || it == Player.REPEAT_MODE_ALL } ?: Player.REPEAT_MODE_OFF
                 else -> return@withContext false
             }
             true
