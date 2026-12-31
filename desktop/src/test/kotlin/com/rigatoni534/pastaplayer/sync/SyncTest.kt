@@ -9,6 +9,7 @@ import com.rigatoni534.pastaplayer.settings.SettingsStore
 import com.rigatoni534.pastaplayer.settings.ThemeMode
 import com.rigatoni534.pastaplayer.stats.ListeningStats
 import com.rigatoni534.pastaplayer.stats.PlayStore
+import com.rigatoni534.pastaplayer.stats.SuggestionStores
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -35,6 +36,7 @@ class SyncTest {
     private inner class Data : SyncData {
         override val playlists = PlaylistStore(Context.app, "${UUID.randomUUID()}.db")
         override val favorites = FavoriteStore(Context.app, "${UUID.randomUUID()}.db")
+        override val suggestions = SuggestionStores(Context.app, "${UUID.randomUUID()}-")
         override val plays = PlayStore(Context.app, "${UUID.randomUUID()}.db")
         override val settings = SettingsStore(PreferenceDataStoreFactory.create { File(folder.root, "${UUID.randomUUID()}.preferences_pb") })
         override var wanted = Shared.entries.toSet()
@@ -198,6 +200,24 @@ class SyncTest {
         a.data.favorites.set(song(2).copy(durationMs = song(2).durationMs + 1_000), false)
         assertEquals(2, a.data.favorites.all().size)
         assertTrue(a.data.favorites.all().none { it.on })
+    }
+
+    @Test fun hearingLessTravelsAndComesBack() = runBlocking {
+        val a = Device("Phone")
+        val b = Device("PC")
+        a.data.suggestions.less.set(song(1), true, now = 100)
+        b.data.suggestions.notFavorites.set(song(2), true, now = 100)
+        a.data.plays.write(a.data.entry("One", 100).copy(picked = true), null)
+        val peer = paired(a, b)
+        a.node.sync(peer)
+        assertEquals(listOf(song(1)), b.data.suggestions.less.all().map { it.song })
+        assertEquals(listOf(song(2)), a.data.suggestions.notFavorites.all().map { it.song })
+        assertTrue(b.data.favorites.all().isEmpty())
+        assertTrue(b.data.plays.heard(0).single().picked)
+        // Undone on the other side.
+        b.data.suggestions.less.set(song(1), false, now = 200)
+        a.node.sync(peer)
+        assertTrue(a.data.suggestions.less.all().none { it.on })
     }
 
     @Test fun aLongHistoryArrivesWhole() = runBlocking {

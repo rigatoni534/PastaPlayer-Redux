@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import com.rigatoni534.pastaplayer.playback.Picked
 import com.rigatoni534.pastaplayer.playback.PlayerController
 import com.rigatoni534.pastaplayer.sync.Group
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +29,8 @@ class ListeningRecorder(context: Context, private val player: Player, private va
         /** A sync group plays the same song on several devices: only the one holding it counts it. */
         val copy = Group.isCopy(item.mediaId)
         val startedAt = System.currentTimeMillis()
+        /** Chosen by hand, not just next in line. */
+        val picked = Picked.take(item.mediaId)
         var listened = 0L
         var since: Long? = null
         var duration = item.mediaMetadata.durationMs ?: 0L
@@ -87,6 +90,7 @@ class ListeningRecorder(context: Context, private val player: Player, private va
             listenedMs = listened,
             played = ListeningRules.isPlay(listened, s.duration),
             skipped = skipped,
+            picked = s.picked,
         )
         val turn = ++s.asked
         // Outlives the service: the last song is written as it shuts down.

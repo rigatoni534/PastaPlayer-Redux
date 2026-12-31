@@ -22,6 +22,7 @@ class PlaybackService private constructor() {
             PcPlayer().also { player ->
                 player.loudness = Volume.level
                 scope.launch { SettingsRepository.flow(Context.app).collect { Equalizer.use(it.equalizer, it.eqGains) } }
+                ShuffleTaste.follow(Context.app, scope)
                 player.playInOrder()
                 player.addListener(object : Player.Listener {
                     override fun onTracksChanged(tracks: Tracks) {

@@ -99,7 +99,7 @@ object ListeningStats {
     /** Something new came in from another device. */
     suspend fun changed() = withContext(Dispatchers.Main) { version++ }
 
-    data class Entry(val songId: Long, val title: String, val artist: String, val albumId: Long, val atMs: Long, val listenedMs: Long, val played: Boolean, val skipped: Boolean)
+    data class Entry(val songId: Long, val title: String, val artist: String, val albumId: Long, val atMs: Long, val listenedMs: Long, val played: Boolean, val skipped: Boolean, val picked: Boolean = false)
 
     /** Adds [e], or updates row [row] with it. Returns the row, for updating it as the song goes on. */
     suspend fun write(context: Context, e: Entry, row: Long?): Long = withContext(Dispatchers.IO) { store(context).write(e, row).also { Sync.nudge() } }
@@ -118,6 +118,12 @@ object ListeningStats {
     suspend fun mostPlayed(context: Context, limit: Int = 25) = withContext(Dispatchers.IO) { songs(context, "HAVING p > 0 ORDER BY p DESC, l DESC LIMIT $limit") }
     suspend fun mostListened(context: Context, limit: Int = 25) = withContext(Dispatchers.IO) { songs(context, "HAVING l >= 1000 ORDER BY l DESC LIMIT $limit") }
     suspend fun mostSkipped(context: Context, limit: Int = 25) = withContext(Dispatchers.IO) { songs(context, "HAVING s > 0 ORDER BY s DESC, l ASC LIMIT $limit") }
+
+    /** What was on last, the latest first. */
+    suspend fun recentlyPlayed(context: Context, limit: Int = 25) = withContext(Dispatchers.IO) { songs(context, "HAVING p > 0 ORDER BY MAX(at) DESC LIMIT $limit") }
+
+    /** Every listen since [since], for [SuggestionRules]. */
+    suspend fun heard(context: Context, since: Long): List<Heard> = withContext(Dispatchers.IO) { store(context).heard(since) }
 
     suspend fun range(context: Context, range: StatsRange, firstDay: DayOfWeek): RangeStats = withContext(Dispatchers.IO) {
         val zone = ZoneId.systemDefault()

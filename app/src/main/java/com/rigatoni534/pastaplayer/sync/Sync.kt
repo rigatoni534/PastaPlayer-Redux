@@ -28,6 +28,7 @@ import com.rigatoni534.pastaplayer.playback.PlayerController
 import com.rigatoni534.pastaplayer.playlists.Favorites
 import com.rigatoni534.pastaplayer.playlists.Playlists
 import com.rigatoni534.pastaplayer.settings.SettingsRepository
+import com.rigatoni534.pastaplayer.stats.HearLess
 import com.rigatoni534.pastaplayer.stats.ListeningStats
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -457,6 +458,7 @@ object Sync {
     private object AppData : SyncData {
         override val playlists get() = Playlists.store(app)
         override val favorites get() = Favorites.store(app)
+        override val suggestions get() = HearLess.stores(app)
         override val plays get() = ListeningStats.store(app)
         override val settings get() = SettingsRepository.store(app)
         override val wanted get() = Sync.wanted
@@ -559,6 +561,7 @@ object Sync {
             if (Shared.Playlists in what) {
                 Playlists.load(app)
                 Favorites.load(app)
+                HearLess.load(app)
             }
             if (Shared.Statistics in what) ListeningStats.changed()
             // Pass it on: the device it came from has it, but another may only hear it from here.

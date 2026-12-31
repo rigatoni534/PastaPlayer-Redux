@@ -7,6 +7,7 @@ import com.rigatoni534.pastaplayer.playlists.Playlist
 import com.rigatoni534.pastaplayer.playlists.PlaylistStore
 import com.rigatoni534.pastaplayer.settings.SettingsStore
 import com.rigatoni534.pastaplayer.settings.SyncedSetting
+import com.rigatoni534.pastaplayer.stats.SuggestionStores
 import com.rigatoni534.pastaplayer.stats.Play
 import com.rigatoni534.pastaplayer.stats.PlayStore
 import kotlinx.coroutines.CompletableDeferred
@@ -91,6 +92,8 @@ interface SyncData {
     val playlists: PlaylistStore
     /** Shared along with the playlists. */
     val favorites: FavoriteStore
+    /** Songs to hear less, and suggestions turned down: shared the same way. */
+    val suggestions: SuggestionStores
     val plays: PlayStore
     val settings: SettingsStore
     val wanted: Set<Shared>
@@ -573,6 +576,7 @@ class SyncNode(
         if (Shared.Playlists in wanted) {
             whole("playlists", data.playlists.all(), { it.toString() }, { it.json() })
             whole("favorites", data.favorites.all(), { it.toString() }, { it.json() })
+            for ((name, store) in data.suggestions.all) whole(name, store.all(), { it.toString() }, { it.json() })
         }
         if (Shared.Settings in wanted) whole("settings", data.settings.synced().filter { it.changed > 0 }, { it.toString() }, { it.json() })
         if (extras) o.put("have", have)
@@ -594,6 +598,9 @@ class SyncNode(
         if (Shared.Playlists in wanted && o.has("playlists") && data.playlists.merge(o.getJSONArray("playlists").objects().map(::playlistOf))) news += Shared.Playlists
         // (Devices on an older version don't send any.)
         if (Shared.Playlists in wanted && o.has("favorites") && data.favorites.merge(o.getJSONArray("favorites").objects().map(::favoriteOf))) news += Shared.Playlists
+        if (Shared.Playlists in wanted) for ((name, store) in data.suggestions.all) {
+            if (o.has(name) && store.merge(o.getJSONArray(name).objects().map(::favoriteOf))) news += Shared.Playlists
+        }
         if (Shared.Settings in wanted && o.has("settings") && data.settings.merge(o.getJSONArray("settings").objects().map(::settingOf))) news += Shared.Settings
         change(peerId) { p ->
             // The one that last worked, then what it says it has now: old ones drop off the end.
@@ -632,10 +639,12 @@ private fun favoriteOf(o: JSONObject) = Favorite(keyOf(o), o.getBoolean("on"), o
 
 private fun Play.json(self: String) = JSONObject().put("id", uid).put("device", device.ifEmpty { self }).put("title", title).put("artist", artist)
     .put("at", atMs).put("listened", listenedMs).put("played", played).put("skipped", skipped).put("changed", changed)
+    // Older versions neither say nor mind.
+    .apply { if (picked) put("picked", true) }
 
 private fun playOf(o: JSONObject, self: String) = Play(
     o.getString("id"), o.getString("device").let { if (it == self) "" else it }, o.getString("title"), o.getString("artist"),
-    o.getLong("at"), o.getLong("listened"), o.getBoolean("played"), o.getBoolean("skipped"), o.getLong("changed"),
+    o.getLong("at"), o.getLong("listened"), o.getBoolean("played"), o.getBoolean("skipped"), o.getLong("changed"), o.optBoolean("picked"),
 )
 
 private fun SyncedSetting.json() = JSONObject().put("name", name).put("changed", changed)
