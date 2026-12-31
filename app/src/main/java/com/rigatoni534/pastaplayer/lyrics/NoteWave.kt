@@ -1,19 +1,17 @@
 package com.rigatoni534.pastaplayer.lyrics
 
 import kotlin.math.abs
-import kotlin.math.min
 
-/** How long the wave takes to pass all three notes of a break. */
+/** How long the wave takes from the first note of a break to the last, and again to come back. */
 internal const val NoteWaveMs = 4_200
 
 /**
- * How lit note [note] (0, 1 or 2) is, [phase] (0..1) of the way through the wave: 1 with the crest
- * right on it. The crest passes from one note to the next at an even pace and comes round to the
- * first again, so each of the three is lit for the same length of time, and just as long.
+ * How lit note [note] (0, 1 or 2) is, with the wave's crest at [crest] (0..2, going back and forth):
+ * 1 right on it. The crest keeps an even pace and turns straight around at the ends, so going to an
+ * edge note and back takes just as long as going past the middle one: each lasts the same.
  */
-internal fun noteNear(phase: Float, note: Int): Float {
-    val d = abs(phase.mod(1f) * 3f - note)
-    val near = (1f - min(d, 3f - d)).coerceIn(0f, 1f)
+internal fun noteNear(crest: Float, note: Int): Float {
+    val near = (1f - abs(crest - note)).coerceIn(0f, 1f)
     // Eased in and out, the same for every note.
     return near * near * (3f - 2f * near)
 }

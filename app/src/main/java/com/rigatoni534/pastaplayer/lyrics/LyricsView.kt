@@ -912,9 +912,9 @@ private fun BreakNotes(active: Boolean, end: Long, position: State<Long>) {
     // and faint, and grow when the singing stops.
     val live = animateFloatAsState(if (active) 1f else 0f, spring(dampingRatio = 0.85f, stiffness = 90f), label = "notesLive")
     Box {
-        // Where the wave is, at an even pace so that every note gets the same time (see noteNear). Slow and calm.
-        val wave = if (active) rememberInfiniteTransition(label = "noteWave").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(NoteWaveMs, easing = LinearEasing), RepeatMode.Restart), label = "wave",
+        // 0 → 2 → 0: where the wave's crest is, at an even pace so that every note lasts the same (see noteNear). Slow and calm.
+        val crest = if (active) rememberInfiniteTransition(label = "noteWave").animateFloat(
+            0f, 2f, infiniteRepeatable(tween(NoteWaveMs, easing = LinearEasing), RepeatMode.Reverse), label = "crest",
         ) else remember { mutableFloatStateOf(0f) }
         val density = LocalDensity.current
         val maxBlur = with(density) { 3.dp.toPx() }
@@ -925,7 +925,7 @@ private fun BreakNotes(active: Boolean, end: Long, position: State<Long>) {
         ) {
             repeat(3) { n ->
                 // How close the crest is to this note: 1 right on it, 0 a note or more away.
-                fun near() = noteNear(wave.value, n)
+                fun near() = noteNear(crest.value, n)
                 fun leaving(): Float {
                     val now = position.value + LeadMs
                     val away = if (active) ((end - now) / 700f).coerceIn(0f, 1f) else 0f
