@@ -358,10 +358,16 @@ private val Second = sample(3600, "and" to 280, "every" to 500, "window" to 620,
 private const val Loop = 7600L
 
 @Composable
-private fun LyricsSample(modifier: Modifier = Modifier) {
+internal fun LyricsSample(caption: String, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
+    val calm = LocalMotion.current == 0f
     var now by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(calm) {
+        // Holding still, it shows the second line part of the way through.
+        if (calm) {
+            now = 5_200L
+            return@LaunchedEffect
+        }
         var first = 0L
         keepMoving(smooth = true) { t ->
             if (first == 0L) first = t
@@ -370,8 +376,9 @@ private fun LyricsSample(modifier: Modifier = Modifier) {
     }
     Column(
         modifier.widthIn(max = 520.dp).fillMaxWidth().background(c.surfaceContainer, rounded(40.dp)).padding(horizontal = 12.dp, vertical = 24.dp)
-            .clearAndSetSemantics { contentDescription = "Sample: lyrics lighting up word by word" },
+            .clearAndSetSemantics { contentDescription = "$caption. Sample: lyrics lighting up word by word" },
     ) {
+        Text(caption, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), style = MaterialTheme.typography.titleSmallEmphasized, color = c.onSurfaceVariant)
         listOf(First, Second).forEachIndexed { i, line ->
             val active = (now >= Second.words.first().startMs - 200) == (i == 1)
             val on by animateFloatAsState(if (active) 1f else 0f, label = "sampleLine")
@@ -392,7 +399,7 @@ private fun LyricsSample(modifier: Modifier = Modifier) {
 
 /** A switch with what it does, the whole row to press. */
 @Composable
-private fun BigSwitch(title: String, about: String, on: Boolean, onChange: (Boolean) -> Unit) {
+internal fun BigSwitch(title: String, about: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val c = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
     Row(
@@ -409,17 +416,6 @@ private fun BigSwitch(title: String, about: String, on: Boolean, onChange: (Bool
             Text(about, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
         }
         Switch(on, onCheckedChange = null)
-    }
-}
-
-@Composable
-internal fun LyricsStep(wide: Boolean, settings: AppSettings, change: SettingsChange) {
-    StepPage(wide, "Sing along", "Lyrics light up word by word. Yours come from your song files and .lrc files.", share = 0.38f, stage = { LyricsSample() }) {
-        BigSwitch(
-            "Look up lyrics online",
-            "For songs with none of their own, sends the title, artist, album and length to LRCLIB, a free lyrics library.",
-            settings.lyricsOnline,
-        ) { v -> change { it.copy(lyricsOnline = v) } }
     }
 }
 
