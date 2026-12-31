@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.music
 
+import com.rigatoni534.pastaplayer.ui.popWhen
 import com.rigatoni534.pastaplayer.ui.rounded
 import com.rigatoni534.pastaplayer.ui.LocalWide
 import androidx.compose.ui.graphics.FilterQuality
@@ -255,7 +256,7 @@ private fun RowHeart(song: Song) {
             painterResource(if (favorite) R.drawable.ms_favorite_fill else R.drawable.ms_favorite),
             contentDescription = if (favorite) "Remove ${song.title} from favorites" else "Add ${song.title} to favorites",
             tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(20.dp).popWhen(favorite, pops = favorite),
         )
     }
 }

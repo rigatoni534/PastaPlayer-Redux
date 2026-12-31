@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
 import com.rigatoni534.pastaplayer.ui.glass.NoIcon
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -50,6 +51,8 @@ fun TabPage(
     transparent: Boolean = false,
     /** What the page is about (an album's cover, say): above the list, or next to it in a wide window. */
     about: (@Composable () -> Unit)? = null,
+    /** Off for a page that brings its rows in itself. */
+    stagger: Boolean = true,
     content: LazyListScope.() -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -68,6 +71,7 @@ fun TabPage(
             )
         },
     ) { padding ->
+        CompositionLocalProvider(LocalListEntrance provides if (stagger) rememberEntrance() else null) {
         val sides = LocalPageSides.current
         val top = padding.calculateTopPadding() + 8.dp
         val bottom = 24.dp + LocalBottomBarSpace.current
@@ -96,6 +100,7 @@ fun TabPage(
                 if (about != null) item { about() }
                 content()
             }
+        }
         }
     }
 }

@@ -2,6 +2,9 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import com.rigatoni534.pastaplayer.ui.LocalMotion
+import com.rigatoni534.pastaplayer.ui.springIn
+import com.rigatoni534.pastaplayer.ui.rememberEntrance
 import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
@@ -138,8 +141,6 @@ import com.rigatoni534.pastaplayer.playlists.Playlists
 import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.settings.SettingsChange
 import com.rigatoni534.pastaplayer.settings.ThemeMode
-import com.rigatoni534.pastaplayer.settings.rememberEntrance
-import com.rigatoni534.pastaplayer.settings.springIn
 import com.rigatoni534.pastaplayer.stats.BarChart
 import com.rigatoni534.pastaplayer.stats.ListeningStats
 import com.rigatoni534.pastaplayer.stats.ListeningSummary
@@ -513,8 +514,9 @@ private fun TvPlayer(
             horizontalArrangement = Arrangement.Center,
         ) {
             val motion = MaterialTheme.motionScheme
+            val level = LocalMotion.current
             @Composable
-            fun Cover(side: Dp) = AnimatedContent(item, contentKey = { it.cover ?: it.mediaId }, transitionSpec = { expressiveSwap(motion) }, label = "cover") {
+            fun Cover(side: Dp) = AnimatedContent(item, contentKey = { it.cover ?: it.mediaId }, transitionSpec = { expressiveSwap(motion, level = level) }, label = "cover") {
                 TvCover(it.cover, Modifier.size(side), rounded(38.dp), side * 0.38f)
             }
             @Composable

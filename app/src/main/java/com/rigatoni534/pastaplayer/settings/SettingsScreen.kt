@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaplayer.settings
 
+import com.rigatoni534.pastaplayer.ui.travelAt
+import com.rigatoni534.pastaplayer.ui.LocalMotion
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -86,6 +88,7 @@ fun SettingsScreen(settings: AppSettings, onChange: SettingsChange) {
     val here = hereNow()
     val page = PageId.entries.firstOrNull { it.name == pageName }
     val motion = MaterialTheme.motionScheme
+    val level = LocalMotion.current
     val context = LocalContext.current
     // PCs have no equalizer of their own to open.
     val onPhones: (() -> Unit)? = if (Device.isPc) null else ({ openPhonesEqualizer(context) })
@@ -123,7 +126,7 @@ fun SettingsScreen(settings: AppSettings, onChange: SettingsChange) {
                         Modifier.weight(1f),
                         transitionSpec = {
                             val down = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                            (slideInVertically(motion.defaultSpatialSpec()) { it / 10 * down } + fadeIn(motion.defaultEffectsSpec()))
+                            (slideInVertically(motion.defaultSpatialSpec()) { (it / 10 * travelAt(level)).toInt() * down } + fadeIn(motion.defaultEffectsSpec()))
                                 .togetherWith(fadeOut(motion.fastEffectsSpec()))
                         },
                         label = "settingsPane",
@@ -140,7 +143,7 @@ fun SettingsScreen(settings: AppSettings, onChange: SettingsChange) {
                 label = "settingsPage",
                 transitionSpec = {
                     val forward = targetState != null
-                    with(SmartMotion) { smartTransform(forward, motion) } ?: screenSlide(forward, motion)
+                    with(SmartMotion) { smartTransform(forward, motion) } ?: screenSlide(forward, motion, level)
                 },
             ) { p ->
                 if (p == null) {

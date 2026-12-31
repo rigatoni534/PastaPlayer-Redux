@@ -2,7 +2,6 @@ package com.rigatoni534.pastaplayer.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -46,6 +45,8 @@ fun <T> SlideSqueeze(
 ) {
     val entries = remember { mutableStateListOf(SqueezeEntry(target, key(target), 0L, first = true)) }
     val latest = entries.last()
+    val motion = LocalMotion.current
+    val calm = isCalm(motion)
     val now = key(target)
     LaunchedEffect(now) {
         if (latest.key != now) {
@@ -64,15 +65,19 @@ fun <T> SlideSqueeze(
         for (e in entries) key(e.id) {
             LaunchedEffect(e.leaving) {
                 if (e.leaving) {
-                    e.exit.animateTo(1f, tween(300, easing = FastOutLinearInEasing))
+                    e.exit.animateTo(1f, tween(if (calm) 150 else 300, easing = FastOutLinearInEasing))
                     entries.remove(e)
-                } else e.enter.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 260f))
+                } else e.enter.animateTo(1f, if (calm) tween(200) else springAt(motion, 0.7f, 260f))
             }
             Box(
                 Modifier.graphicsLayer {
                     val i = e.enter.value
                     val o = e.exit.value
                     if (i == 1f && o == 0f) return@graphicsLayer
+                    if (calm) {
+                        alpha = i.coerceIn(0f, 1f) * (1f - o)
+                        return@graphicsLayer
+                    }
                     val d = e.direction
                     translationX = size.width * travel * d * ((1f - i) * 0.9f - o * 0.75f)
                     scaleX = ((0.55f + 0.45f * i) * (1f - 0.7f * o)).coerceAtLeast(0.01f)

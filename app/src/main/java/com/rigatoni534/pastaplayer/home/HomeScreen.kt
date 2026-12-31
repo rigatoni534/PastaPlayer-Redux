@@ -2,6 +2,9 @@
 
 package com.rigatoni534.pastaplayer.home
 
+import com.rigatoni534.pastaplayer.ui.springIn
+import com.rigatoni534.pastaplayer.ui.rememberEntrance
+import com.rigatoni534.pastaplayer.ui.Entrance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,10 +51,7 @@ import com.rigatoni534.pastaplayer.music.rememberLibrary
 import com.rigatoni534.pastaplayer.playlists.Favorites
 import com.rigatoni534.pastaplayer.playlists.Playlists
 import com.rigatoni534.pastaplayer.settings.AppSettings
-import com.rigatoni534.pastaplayer.settings.Entrance
 import com.rigatoni534.pastaplayer.settings.SettingsChange
-import com.rigatoni534.pastaplayer.settings.rememberEntrance
-import com.rigatoni534.pastaplayer.settings.springIn
 import com.rigatoni534.pastaplayer.stats.HearLess
 import com.rigatoni534.pastaplayer.stats.ListeningStats
 import com.rigatoni534.pastaplayer.stats.SongStat
@@ -190,6 +190,7 @@ private fun HomeList(
         else HomeBlock(block, data, actions, modifier)
     }
     TabPage(
+        stagger = false,
         "PastaPlayer", greeting(), transparent = true,
         actions = { if (!Device.isTv) EditLayoutButton({ haptics.tap(); onEdit() }) },
     ) {

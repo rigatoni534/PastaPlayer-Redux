@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.settings
 
+import com.rigatoni534.pastaplayer.ui.rememberEntrance
 import com.rigatoni534.pastaplayer.ui.rounded
 import com.rigatoni534.pastaplayer.ui.glass.glassBackground
 
@@ -101,42 +102,6 @@ import com.rigatoni534.pastaplayer.ui.theme.SystemFontFamily
 import com.rigatoni534.pastaplayer.ui.theme.SystemFontName
 import com.rigatoni534.pastaplayer.ui.theme.rememberGoogleFont
 import kotlin.math.roundToInt
-
-/**
- * When a screen opened, so its rows can spring in one after another. Rows that scroll into view
- * later just appear, so scrolling back up doesn't replay the entrance.
- */
-internal class Entrance(private val start: Long = android.os.SystemClock.uptimeMillis()) {
-    val playing get() = android.os.SystemClock.uptimeMillis() - start < 900
-}
-
-@Composable
-internal fun rememberEntrance(): Entrance {
-    // When the screen was first opened: coming back to it later isn't opening it.
-    val start = rememberSaveable { android.os.SystemClock.uptimeMillis() }
-    return remember { Entrance(start) }
-}
-
-/** Slides and fades a row in, [index] steps after the screen opened (see [Entrance]). */
-@Composable
-internal fun Modifier.springIn(entrance: Entrance, index: Int): Modifier {
-    val appear = remember { Animatable(if (entrance.playing) 0f else 1f) }
-    val spatial = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
-    LaunchedEffect(Unit) {
-        if (appear.value < 1f) {
-            kotlinx.coroutines.delay(index.coerceAtMost(10) * 40L)
-            appear.animateTo(1f, spatial)
-        }
-    }
-    return graphicsLayer {
-        val v = appear.value
-        alpha = v.coerceIn(0f, 1f)
-        translationY = (1f - v) * 28.dp.toPx()
-        val sc = 0.95f + 0.05f * v
-        scaleX = sc
-        scaleY = sc
-    }
-}
 
 /** Android 16-style grouped list: big outer corners, small inner corners. */
 internal enum class GroupPosition { First, Middle, Last, Single }

@@ -2,6 +2,9 @@
 
 package com.rigatoni534.pastaplayer.more
 
+import com.rigatoni534.pastaplayer.ui.LocalMotion
+import com.rigatoni534.pastaplayer.ui.springIn
+import com.rigatoni534.pastaplayer.ui.rememberEntrance
 import com.rigatoni534.pastaplayer.ui.rounded
 import com.rigatoni534.pastaplayer.ui.LocalWide
 import com.rigatoni534.pastaplayer.Device
@@ -21,8 +24,6 @@ import com.rigatoni534.pastaplayer.ui.SmartMotion
 import com.rigatoni534.pastaplayer.ui.screenSlide
 import com.rigatoni534.pastaplayer.update.UpdateCard
 import com.rigatoni534.pastaplayer.lyrics.LyricsSync
-import com.rigatoni534.pastaplayer.settings.springIn
-import com.rigatoni534.pastaplayer.settings.rememberEntrance
 import com.rigatoni534.pastaplayer.ui.glass.glassBackground
 import com.rigatoni534.pastaplayer.ui.LiquidGlassShapes
 import com.rigatoni534.pastaplayer.ui.glassColor
@@ -156,6 +157,7 @@ fun MoreScreen(settings: AppSettings, onChange: SettingsChange) {
     var editing by rememberSaveable { mutableStateOf(false) }
     val page = MorePage.entries.firstOrNull { it.name == pageName }
     val motion = MaterialTheme.motionScheme
+    val level = LocalMotion.current
     val layout = settings.layout(ScreenId.More, MoreLayout.specs, MoreLayout.default)
     val asked = MoreRequests.stats
     LaunchedEffect(asked) {
@@ -175,7 +177,7 @@ fun MoreScreen(settings: AppSettings, onChange: SettingsChange) {
             label = "morePage",
             transitionSpec = {
                 val forward = targetState != null
-                with(SmartMotion) { smartTransform(forward, motion) } ?: screenSlide(forward, motion)
+                with(SmartMotion) { smartTransform(forward, motion) } ?: screenSlide(forward, motion, level)
             },
         ) { p ->
             when (p) {
@@ -267,7 +269,7 @@ private fun MoreHome(settings: AppSettings, layout: ScreenLayout, onEdit: () -> 
     }
 
     val wide = LocalWide.current
-    TabPage("More", "Tools and the little extras", actions = { if (!Device.isTv) EditLayoutButton({ haptics.tap(); onEdit() }) }) {
+    TabPage("More", "Tools and the little extras", stagger = false, actions = { if (!Device.isTv) EditLayoutButton({ haptics.tap(); onEdit() }) }) {
         val (left, right) = rows.partition { MoreLayout.left(it[0].kind) }
         if (wide && left.isNotEmpty() && right.isNotEmpty()) item(key = "wide") {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

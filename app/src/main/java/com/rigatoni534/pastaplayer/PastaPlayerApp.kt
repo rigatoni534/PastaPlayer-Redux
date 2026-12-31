@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaplayer
 
+import com.rigatoni534.pastaplayer.ui.LocalMotion
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.coerceAtLeast
@@ -338,6 +339,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
             },
         ) { padding ->
             val motion = MaterialTheme.motionScheme
+            val level = LocalMotion.current
             // Settings has two columns of its own already.
             val panel = wide && PlayerController.current != null && tab != Tab.Settings && roomForPanel()
             val panelRoom by animateDpAsState(if (panel) PanelWidth + 20.dp else 0.dp, motion.defaultSpatialSpec(), label = "panel")
@@ -365,7 +367,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                     forget = false,
                     // The tabs sit side by side: picking one slides over to it.
                     transitionSpec = {
-                        with(SmartMotion) { smartTransform(true, motion) } ?: screenSlide(tabStep(initialState, targetState, shown) > 0, motion)
+                        with(SmartMotion) { smartTransform(true, motion) } ?: screenSlide(tabStep(initialState, targetState, shown) > 0, motion, level)
                     },
                 ) { t ->
                     CompositionLocalProvider(

@@ -83,7 +83,7 @@ fun PastaPlayerTheme(
     }
 
     val ultra = (settings.ultraExpressive || settings.ultraMax) && !byTheBook
-    com.rigatoni534.pastaplayer.ui.SmartMotion.enabled = settings.smartExpressive && !byTheBook
+    com.rigatoni534.pastaplayer.ui.SmartMotion.enabled = settings.smartExpressive && !byTheBook && !com.rigatoni534.pastaplayer.ui.isCalm(settings.motion)
     Corners.round = settings.roundness
     HapticPrefs.strength = settings.vibration
     HapticPrefs.buttons = settings.vibrateButtons

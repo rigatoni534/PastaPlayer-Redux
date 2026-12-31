@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaplayer.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListItemInfo
@@ -91,11 +92,18 @@ fun rememberReorder(list: LazyListState, order: () -> List<Any>, onMove: (from: 
     return r
 }
 
-/** For a row that's being dragged: over the others, where the finger is. */
-fun Modifier.reordered(r: Reorder): Modifier = zIndex(1f).graphicsLayer {
-    translationY = r.shift()
-    scaleX = 1.02f
-    scaleY = 1.02f
+/** For a row that's being dragged: lifted over the others, where the finger is. */
+@Composable
+fun Modifier.reordered(r: Reorder): Modifier {
+    val motion = LocalMotion.current
+    val lift = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { lift.animateTo(1f, springAt(motion, 0.55f, 600f)) }
+    return zIndex(1f).graphicsLayer {
+        translationY = r.shift()
+        val size = 1f + 0.02f * lift.value * travelAt(motion)
+        scaleX = size
+        scaleY = size
+    }
 }
 
 /** For the part of row [key] that drags it. */

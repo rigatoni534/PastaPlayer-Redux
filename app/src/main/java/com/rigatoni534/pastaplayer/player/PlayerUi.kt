@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.player
 
+import com.rigatoni534.pastaplayer.ui.LocalMotion
 import com.rigatoni534.pastaplayer.ui.rounded
 import com.rigatoni534.pastaplayer.ui.LocalWide
 import com.rigatoni534.pastaplayer.VolumeBar
@@ -220,9 +221,10 @@ private fun MiniProgress(modifier: Modifier) {
 @Composable
 internal fun PlayPauseIcon(playing: Boolean, size: Dp) {
     val motion = MaterialTheme.motionScheme
+    val level = LocalMotion.current
     AnimatedContent(
         playing,
-        transitionSpec = { expressiveSwap(motion, 0.5f) },
+        transitionSpec = { expressiveSwap(motion, 0.5f, level) },
         label = "playPause",
     ) { on ->
         Icon(

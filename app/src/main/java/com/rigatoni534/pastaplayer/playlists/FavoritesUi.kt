@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.playlists
 
+import com.rigatoni534.pastaplayer.ui.isCalm
 import android.content.Context
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -93,6 +94,7 @@ fun FavoriteButton(
             return@LaunchedEffect
         }
         was[0] = on
+        if (isCalm(motion)) return@LaunchedEffect
         jump.snapTo(if (on) 0.3f else 0.7f)
         if (on) launch {
             burst.snapTo(0f)

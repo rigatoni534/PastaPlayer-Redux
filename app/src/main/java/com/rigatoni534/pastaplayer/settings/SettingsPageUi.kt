@@ -2,6 +2,9 @@
 
 package com.rigatoni534.pastaplayer.settings
 
+import com.rigatoni534.pastaplayer.ui.springIn
+import com.rigatoni534.pastaplayer.ui.rememberEntrance
+import com.rigatoni534.pastaplayer.ui.Entrance
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween

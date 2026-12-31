@@ -2,6 +2,9 @@
 
 package com.rigatoni534.pastaplayer.library
 
+import com.rigatoni534.pastaplayer.ui.LocalMotion
+import com.rigatoni534.pastaplayer.ui.coverSource
+import com.rigatoni534.pastaplayer.ui.rememberCoverSource
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.LocalIndication
@@ -166,6 +169,7 @@ fun LibraryScreen() {
     LaunchedEffect(LibrarySearch.asked) { if (LibrarySearch.asked != null) pageKey = "" }
     val back = pageOf(returnTo).takeIf { page is Page.OfAlbum } ?: Page.Lists
     val motion = MaterialTheme.motionScheme
+    val level = LocalMotion.current
     PredictiveBackHost(
         current = page,
         backTarget = back,
@@ -178,7 +182,7 @@ fun LibraryScreen() {
         label = "libraryPage",
         transitionSpec = {
             val deeper = targetState != Page.Lists && (initialState == Page.Lists || targetState is Page.OfAlbum)
-            screenSlide(deeper, motion)
+            screenSlide(deeper, motion, level)
         },
     ) { p ->
         val ready = library as? LibraryState.Ready
@@ -463,25 +467,28 @@ private fun LibraryLists(library: LibraryState, onAlbum: (Long) -> Unit, onArtis
                                     if (grid) tileRows(albumRows, columns, gap, "albums", { it.id }) { album, m -> AlbumTile(album, m) { onAlbum(album.id) } }
                                     else items(all.size, key = { "album:${all[it].id}" }, contentType = { "album" }) { i ->
                                         val album = all[i]
-                                        ListRow(onClick = { onAlbum(album.id) }, modifier = expressiveItem(), index = i, count = all.size, padding = padding) {
-                                            AlbumArt(album.artUri, Modifier.size(54.dp), rounded(14.dp))
+                                        val cover = rememberCoverSource()
+                                        ListRow(onClick = { cover.go("album:${album.id}"); onAlbum(album.id) }, modifier = expressiveItem(), index = i, count = all.size, padding = padding) {
+                                            AlbumArt(album.artUri, Modifier.size(54.dp).coverSource(cover), rounded(14.dp))
                                             Spacer(Modifier.width(14.dp))
                                             RowText(album.title, album.artistText + " · " + countText(album.songs.size, "song"), Modifier.weight(1f))
                                         }
                                     }
                                 }
                                 Section.Artists -> if (grid) tileRows(artistRows, columns, gap, "artists", { it.name }) { artist, m ->
-                                    Tile(artist.name, countText(artist.songs.size, "song"), m, { onArtist(artist.name) }) { art, _ ->
-                                        AlbumArt(artist.albums.firstOrNull()?.artUri, art, shapeFor(artist.name), iconSize = 40.dp)
+                                    val cover = rememberCoverSource()
+                                    Tile(artist.name, countText(artist.songs.size, "song"), m, { cover.go("artist:${artist.name}"); onArtist(artist.name) }) { art, _ ->
+                                        AlbumArt(artist.albums.firstOrNull()?.artUri, art.coverSource(cover), shapeFor(artist.name), iconSize = 40.dp)
                                     }
                                 } else artistList(artistRows, columns, padding) { onArtist(it.name) }
                                 Section.Playlists -> if (grid) {
                                     item(key = "newPlaylist") { NewPlaylistButton() }
                                     if (favorites.isNotEmpty()) item(key = "favorites") { FavoritesCard { section = Section.Favorites } }
                                     tileRows(playlistRows, columns, gap, "playlists", { it.id }) { playlist, m ->
-                                        Tile(playlist.name, countText(playlist.songs.size, "song"), m, { onPlaylist(playlist.id) }) { art, corner ->
+                                        val cover = rememberCoverSource()
+                                        Tile(playlist.name, countText(playlist.songs.size, "song"), m, { cover.go("playlist:${playlist.id}"); onPlaylist(playlist.id) }) { art, corner ->
                                             val mine = remember(playlist, library) { playlist.songs.mapNotNull(library::song) }
-                                            PlaylistArt(mine, art, rounded(corner.coerceAtLeast(0.dp)), iconSize = 40.dp)
+                                            PlaylistArt(mine, art.coverSource(cover), rounded(corner.coerceAtLeast(0.dp)), iconSize = 40.dp)
                                         }
                                     }
                                 } else {
@@ -538,10 +545,11 @@ private fun LazyListScope.artistList(rows: List<List<Artist>>, columns: Int, pad
         Row(expressiveItem(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             repeat(columns) { col ->
                 val artist = rows[i].getOrNull(col)
+                val cover = rememberCoverSource()
                 if (artist == null) Spacer(Modifier.weight(1f))
-                else ListRow(onClick = { open(artist) }, modifier = Modifier.weight(1f), index = i, count = if (rows.last().size > col) rows.size else rows.size - 1, padding = padding) {
+                else ListRow(onClick = { cover.go("artist:${artist.name}"); open(artist) }, modifier = Modifier.weight(1f), index = i, count = if (rows.last().size > col) rows.size else rows.size - 1, padding = padding) {
                     // The artist's newest cover, in a shape of its own.
-                    AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(54.dp), shapeFor(artist.name))
+                    AlbumArt(artist.albums.firstOrNull()?.artUri, Modifier.size(54.dp).coverSource(cover), shapeFor(artist.name))
                     Spacer(Modifier.width(14.dp))
                     RowText(artist.name, countText(artist.albums.size, "album") + " · " + countText(artist.songs.size, "song"), Modifier.weight(1f))
                 }
@@ -557,16 +565,20 @@ internal fun countText(n: Int, word: String) = "$n $word" + if (n == 1) "" else 
 fun AlbumTile(album: Album, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val press = remember { MutableInteractionSource() }
     val corner = pressedCorner(press, 20.dp, 32.dp)
+    val cover = rememberCoverSource()
     Column(
         modifier
             .pressSquish(press, 0.95f)
             .glassPane(rounded(corner))
             .clip(rounded(corner))
             .smartTap(MaterialTheme.colorScheme.secondaryContainer)
-            .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onClick)
+            .clickable(interactionSource = press, indication = LocalIndication.current) {
+                cover.go("album:${album.id}")
+                onClick()
+            }
             .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 12.dp),
     ) {
-        AlbumArt(album.artUri, Modifier.fillMaxWidth().aspectRatio(1f), rounded(corner - 4.dp), iconSize = 40.dp)
+        AlbumArt(album.artUri, Modifier.fillMaxWidth().aspectRatio(1f).coverSource(cover), rounded(corner - 4.dp), iconSize = 40.dp)
         Spacer(Modifier.height(8.dp))
         Text(
             album.title,

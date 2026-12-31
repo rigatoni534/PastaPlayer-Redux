@@ -99,8 +99,9 @@ fun pressedCorner(source: InteractionSource, rest: Dp, pressed: Dp = rest * 1.6f
 }
 
 /** Content swapping in place (covers, icons): the new one pops in as the old one fades. */
-fun expressiveSwap(motion: MotionScheme, from: Float = 0.8f): ContentTransform =
-    (scaleIn(motion.defaultSpatialSpec(), initialScale = from) + fadeIn(motion.defaultEffectsSpec()))
+fun expressiveSwap(motion: MotionScheme, from: Float = 0.8f, level: Float = 1f): ContentTransform =
+    if (isCalm(level)) fadeIn(motion.defaultEffectsSpec()).togetherWith(fadeOut(motion.fastEffectsSpec()))
+    else (scaleIn(motion.defaultSpatialSpec(), initialScale = from) + fadeIn(motion.defaultEffectsSpec()))
         .togetherWith(scaleOut(motion.fastSpatialSpec(), targetScale = from) + fadeOut(motion.fastEffectsSpec()))
 
 /** A slow, endless turn in degrees while [spinning]; when paused it stops where it is. */
@@ -247,21 +248,27 @@ fun WavySeekBar(
  * Moving between screens: they're side by side, so the old one slides off one way as the new one
  * slides in from the other. [forward] is to the right (the next tab, or deeper into something).
  */
-fun screenSlide(forward: Boolean, motion: MotionScheme): ContentTransform {
+fun screenSlide(forward: Boolean, motion: MotionScheme, level: Float = 1f): ContentTransform {
+    if (isCalm(level)) return fadeIn(motion.defaultEffectsSpec()).togetherWith(fadeOut(motion.fastEffectsSpec()))
     val way = if (forward) 1 else -1
-    return (slideInHorizontally(motion.defaultSpatialSpec()) { it * way } + fadeIn(motion.defaultEffectsSpec(), initialAlpha = 0.3f))
-        .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { -it * way } + fadeOut(motion.defaultEffectsSpec()))
+    val far = travelAt(level)
+    return (slideInHorizontally(motion.defaultSpatialSpec()) { (it * far).toInt() * way } + fadeIn(motion.defaultEffectsSpec(), initialAlpha = 0.3f))
+        .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { -(it * far).toInt() * way } + fadeOut(motion.defaultEffectsSpec()))
 }
 
 /** List items that fade and spring into place when a list changes (switching sections, searching). */
 @Composable
 fun LazyItemScope.expressiveItem(): Modifier {
     val motion = MaterialTheme.motionScheme
-    return Modifier.animateItem(
+    val calm = isCalm(LocalMotion.current)
+    val entrance = LocalListEntrance.current
+    val moves = Modifier.animateItem(
         fadeInSpec = motion.defaultEffectsSpec(),
-        placementSpec = motion.defaultSpatialSpec(),
+        placementSpec = if (calm) null else motion.defaultSpatialSpec(),
         fadeOutSpec = motion.fastEffectsSpec(),
     )
+    if (entrance == null) return moves
+    return moves.springIn(entrance, remember(entrance) { entrance.take() })
 }
 
 /** A Material shape picked from [key], so each artist (say) always gets the same one. */

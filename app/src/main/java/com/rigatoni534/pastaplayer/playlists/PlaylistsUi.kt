@@ -2,6 +2,10 @@
 
 package com.rigatoni534.pastaplayer.playlists
 
+import com.rigatoni534.pastaplayer.ui.LocalMotion
+import com.rigatoni534.pastaplayer.ui.coverFlies
+import com.rigatoni534.pastaplayer.ui.coverSource
+import com.rigatoni534.pastaplayer.ui.rememberCoverSource
 import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -128,9 +132,10 @@ internal fun LazyListScope.playlistList(playlists: List<Playlist>, library: Libr
         NewPlaylist { ask -> FilledTonalButton(onClick = ask, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(52.dp)) { NewLabel() } }
     }
     itemsIndexed(playlists, key = { _, p -> "playlist:${p.id}" }) { i, playlist ->
-        ListRow(onClick = { open(playlist) }, modifier = expressiveItem(), index = i, count = playlists.size) {
+        val cover = rememberCoverSource()
+        ListRow(onClick = { cover.go("playlist:${playlist.id}"); open(playlist) }, modifier = expressiveItem(), index = i, count = playlists.size) {
             val songs = remember(playlist, library) { playlist.songs.mapNotNull(library::song) }
-            PlaylistArt(songs, Modifier.size(54.dp), rounded(14.dp))
+            PlaylistArt(songs, Modifier.size(54.dp).coverSource(cover), rounded(14.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(playlist.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -262,7 +267,7 @@ internal fun PlaylistPage(playlist: Playlist, library: LibraryState.Ready, onBac
         head = { block ->
             when (block.kind) {
                 "header" -> if (playlist.songs.isNotEmpty()) {
-                    val art = Modifier.fillMaxWidth(artWidth(block.size, phone = 0.6f)).aspectRatio(1f)
+                    val art = Modifier.fillMaxWidth(artWidth(block.size, phone = 0.6f)).aspectRatio(1f).coverFlies("playlist:${playlist.id}")
                     if (favorites) FavoritesArt(art, rounded(28.dp), iconSize = 96.dp)
                     else PlaylistArt(songs, art, rounded(28.dp), iconSize = 64.dp)
                 }
@@ -319,6 +324,7 @@ fun PlaylistsScreen() {
     val library = rememberLibrary()
     var open by rememberSaveable { mutableStateOf("") }
     val motion = MaterialTheme.motionScheme
+    val level = LocalMotion.current
     PredictiveBackHost(
         current = open,
         backTarget = "",
@@ -326,7 +332,7 @@ fun PlaylistsScreen() {
         onBack = { open = "" },
         modifier = Modifier.fillMaxSize(),
         label = "playlistPage",
-        transitionSpec = { screenSlide(targetState != "", motion) },
+        transitionSpec = { screenSlide(targetState != "", motion, level) },
     ) { id ->
         val ready = library as? LibraryState.Ready
         val playlist = if (id == "") null else if (id == Favorites.Id) Favorites.asPlaylist() else Playlists.get(id)
