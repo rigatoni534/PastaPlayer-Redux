@@ -184,7 +184,8 @@ object PlayerController {
     fun play(songs: List<Song>, startIndex: Int = 0, shuffled: Boolean = false) {
         if (songs.isEmpty()) return
         val items = songs.map { it.toMediaItem() }
-        val start = if (shuffled) songs.indices.random() else startIndex.coerceIn(songs.indices)
+        val start = if (shuffled) ShuffleTaste.start(songs) else startIndex.coerceIn(songs.indices)
+        if (!shuffled) Picked.note(songs[start].id.toString())
         withPlayer {
             it.shuffleModeEnabled = shuffled
             it.setMediaItems(items, start, 0L)
@@ -210,6 +211,7 @@ object PlayerController {
 
     /** Puts [song] right after the one that's on. */
     fun playNext(song: Song) = withPlayer {
+        Picked.note(song.id.toString())
         if (it.mediaItemCount == 0) {
             it.setMediaItem(song.toMediaItem())
             it.prepare()
@@ -219,6 +221,7 @@ object PlayerController {
     }
 
     fun addToQueue(song: Song) = withPlayer {
+        Picked.note(song.id.toString())
         it.addMediaItem(song.toMediaItem())
         if (it.mediaItemCount == 1) it.prepare()
     }
@@ -240,6 +243,7 @@ object PlayerController {
     fun seekTo(ms: Long) = elsewhere?.seekTo(ms) ?: withPlayer { it.seekTo(ms) }
 
     fun skipTo(index: Int) = withPlayer {
+        if (index in 0 until it.mediaItemCount) Picked.note(it.getMediaItemAt(index).mediaId)
         it.seekToDefaultPosition(index)
         it.play()
     }

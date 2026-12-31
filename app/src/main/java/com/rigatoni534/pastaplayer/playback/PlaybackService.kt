@@ -94,6 +94,7 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+        ShuffleTaste.follow(this, scope)
         player.playInOrder()
         local = player
         // Tapping the notification or the Now Bar opens the full player.

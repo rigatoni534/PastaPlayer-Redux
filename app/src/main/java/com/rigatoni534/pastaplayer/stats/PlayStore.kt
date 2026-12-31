@@ -23,6 +23,8 @@ data class Play(
     val skipped: Boolean,
     /** When it was last written: a play is written again and again while its song goes on. */
     val changed: Long,
+    /** Chosen by hand. Versions up to 1.5.4 don't say. */
+    val picked: Boolean = false,
 )
 
 /** Some plays, and how far along the store they go: ask for what comes after [upTo] next. */
@@ -34,7 +36,7 @@ data class PlayPage(val plays: List<Play>, val upTo: Long, val more: Boolean)
  * Slow: use it away from the main thread.
  */
 class PlayStore(context: Context, file: String = "listening.db") {
-    private class Db(context: Context, file: String) : SQLiteOpenHelper(context, file, null, 2) {
+    private class Db(context: Context, file: String) : SQLiteOpenHelper(context, file, null, 3) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 "CREATE TABLE plays (id INTEGER PRIMARY KEY AUTOINCREMENT, song_id INTEGER NOT NULL, title TEXT NOT NULL, " +
@@ -42,7 +44,7 @@ class PlayStore(context: Context, file: String = "listening.db") {
                     "played INTEGER NOT NULL, skipped INTEGER NOT NULL)",
             )
             db.execSQL("CREATE INDEX plays_at ON plays(at)")
-            onUpgrade(db, 1, 2)
+            onUpgrade(db, 1, 3)
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -59,6 +61,7 @@ class PlayStore(context: Context, file: String = "listening.db") {
                 db.execSQL("INSERT INTO marks SELECT 'seq', COALESCE(MAX(seq), 0) FROM plays")
                 db.execSQL("INSERT INTO marks VALUES ('cleared', 0)")
             }
+            if (oldVersion < 3) db.execSQL("ALTER TABLE plays ADD COLUMN picked INTEGER NOT NULL DEFAULT 0")
         }
     }
 
@@ -103,6 +106,7 @@ class PlayStore(context: Context, file: String = "listening.db") {
             put("listened", e.listenedMs)
             put("played", if (e.played) 1 else 0)
             put("skipped", if (e.skipped) 1 else 0)
+            put("picked", if (e.picked) 1 else 0)
             put("changed", now)
             put("seq", next())
         }
@@ -120,13 +124,13 @@ class PlayStore(context: Context, file: String = "listening.db") {
     fun since(seq: Long, limit: Int = 2_000): PlayPage {
         var upTo = seq
         val plays = db.rawQuery(
-            "SELECT seq, uid, device, title, artist, at, listened, played, skipped, changed FROM plays WHERE seq > ? ORDER BY seq LIMIT $limit",
+            "SELECT seq, uid, device, title, artist, at, listened, played, skipped, changed, picked FROM plays WHERE seq > ? ORDER BY seq LIMIT $limit",
             arrayOf(seq.toString()),
         ).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     upTo = c.getLong(0)
-                    add(Play(c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getLong(5), c.getLong(6), c.getInt(7) != 0, c.getInt(8) != 0, c.getLong(9)))
+                    add(Play(c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getLong(5), c.getLong(6), c.getInt(7) != 0, c.getInt(8) != 0, c.getLong(9), c.getInt(10) != 0))
                 }
             }
         }
@@ -146,7 +150,11 @@ class PlayStore(context: Context, file: String = "listening.db") {
         for (p in plays) {
             if (p.atMs <= from || p.uid.isEmpty()) continue
             val here = db.rawQuery("SELECT changed FROM plays WHERE uid = ?", arrayOf(p.uid)).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
-            if (here != null && here >= p.changed) continue
+            if (here != null && here >= p.changed) {
+                // The same play by way of an older version loses that it was picked: take it from whoever still knows.
+                if (here == p.changed && p.picked) db.update("plays", ContentValues().apply { put("picked", 1) }, "uid = ?", arrayOf(p.uid))
+                continue
+            }
             val v = ContentValues().apply {
                 put("title", p.title)
                 put("artist", p.artist)
@@ -154,6 +162,7 @@ class PlayStore(context: Context, file: String = "listening.db") {
                 put("listened", p.listenedMs)
                 put("played", if (p.played) 1 else 0)
                 put("skipped", if (p.skipped) 1 else 0)
+                put("picked", if (p.picked) 1 else 0)
                 put("changed", p.changed)
                 put("seq", next())
             }
@@ -169,6 +178,15 @@ class PlayStore(context: Context, file: String = "listening.db") {
         }
         news
     }
+
+    /** Every listen since [since], oldest first: what suggestions are made from. */
+    @Synchronized
+    fun heard(since: Long): List<Heard> =
+        db.rawQuery("SELECT title, artist, at, played, skipped, picked FROM plays WHERE at >= ? ORDER BY at", arrayOf(since.toString())).use { c ->
+            buildList {
+                while (c.moveToNext()) add(Heard(c.getString(0), c.getString(1), c.getLong(2), c.getInt(3) != 0, c.getInt(4) != 0, c.getInt(5) != 0))
+            }
+        }
 
     @Synchronized
     fun clear(now: Long = System.currentTimeMillis()) = together { clearUpTo(maxOf(now, cleared + 1)) }

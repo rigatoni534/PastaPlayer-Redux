@@ -46,6 +46,19 @@ class PlayStoreTest {
         }
     }
 
+    @Test fun remembersWhatWasPicked() {
+        val a = store()
+        val b = store()
+        a.write(entry("One", 100).copy(picked = true), null, now = 100)
+        // Through a version that doesn't know about picking, then straight from the one that does.
+        b.merge(a.since(0).plays.map { it.copy(picked = false) }, 0)
+        assertFalse(b.heard(0).single().picked)
+        b.merge(a.since(0).plays, 0)
+        assertTrue(b.heard(0).single().picked)
+        assertTrue(a.heard(0).single().picked)
+        assertTrue(a.heard(101).isEmpty())
+    }
+
     @Test fun mergesBothWaysOnce() {
         val a = store()
         val b = store()
