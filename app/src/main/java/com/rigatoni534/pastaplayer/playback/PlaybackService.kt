@@ -78,6 +78,8 @@ class PlaybackService : MediaSessionService() {
     /** Other apps connected to the session. */
     private val others = HashSet<MediaSession.ControllerInfo>()
     private var watching: Job? = null
+    /** Ends what [watcher] started. */
+    private var unwatched: (() -> Unit)? = null
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -134,6 +136,7 @@ class PlaybackService : MediaSessionService() {
             }
         })
         LivePlayer.now = player
+        unwatched = watcher(this, player)
         Outputs.apply()
         // Other devices can reach this one while music plays, and a while after (see Sync).
         player.addListener(object : Player.Listener {
@@ -234,6 +237,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         others.clear()
         unwatch()
+        unwatched?.invoke()
         LivePlayer.now = null
         Sync.release("music")
         SleepTimer.detach()
@@ -300,6 +304,9 @@ class PlaybackService : MediaSessionService() {
                 .build()
             return ImmutableList.of(shuffleButton, repeatButton)
         }
+
+        /** Whoever else follows the player (the phone's widgets): called as it starts, returns what to do as it goes. */
+        var watcher: (Context, Player) -> () -> Unit = { _, _ -> {} }
 
         /** The player's audio session while the service runs, for opening the phone's equalizer. */
         var audioSession: Int? = null

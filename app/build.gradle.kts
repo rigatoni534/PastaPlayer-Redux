@@ -49,6 +49,14 @@ android {
             java.srcDir(folder)
             kotlin.srcDir(folder)
             if (discordSdk != null) assets.srcDir("src/discord/assets")
+            // Home screen widgets: the phone's only (the TV and PC don't compile this folder).
+            java.srcDir("src/widgets/java")
+            kotlin.srcDir("src/widgets/java")
+            res.srcDir("src/widgets/res")
+        }
+        getByName("test") {
+            java.srcDir("src/widgets/test")
+            kotlin.srcDir("src/widgets/test")
         }
     }
 
@@ -84,6 +92,10 @@ dependencies {
     implementation(libs.androidx.media3.common)
     implementation(libs.androidx.palette)
     implementation(libs.coil.compose)
+
+    // Home screen widgets.
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.glance.material3)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

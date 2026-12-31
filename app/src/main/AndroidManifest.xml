@@ -94,6 +94,42 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths" />
         </provider>
 
+        <!-- Home screen widgets (app/src/widgets). The provider hooks them up to the player as the app starts. -->
+        <provider
+            android:name=".widgets.WidgetStartup"
+            android:authorities="${applicationId}.widgets"
+            android:exported="false" />
+        <receiver android:name=".widgets.NowPlayingReceiver" android:exported="true" android:label="@string/widget_now">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_now" />
+        </receiver>
+        <receiver android:name=".widgets.QuickPlayReceiver" android:exported="true" android:label="@string/widget_quick">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick" />
+        </receiver>
+        <receiver android:name=".widgets.StatsReceiver" android:exported="true" android:label="@string/widget_stats">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_stats" />
+        </receiver>
+        <receiver android:name=".widgets.UpNextReceiver" android:exported="true" android:label="@string/widget_queue">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_queue" />
+        </receiver>
+        <receiver android:name=".widgets.ShapeReceiver" android:exported="true" android:label="@string/widget_shape">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_shape" />
+        </receiver>
+
         <activity android:name="com.discord.socialsdk.AuthenticationActivity" tools:node="remove" />
         <service android:name="com.discord.socialsdk.ForegroundService" tools:node="remove" />
     </application>

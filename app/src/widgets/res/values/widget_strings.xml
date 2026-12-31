@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_now">Now playing</string>
+    <string name="widget_now_about">The song that\'s on, with play, skip and favorite. Make it any size.</string>
+    <string name="widget_quick">Quick play</string>
+    <string name="widget_quick_about">Shuffle all, Favorites and your recent playlists and albums, one tap away.</string>
+    <string name="widget_stats">Listening stats</string>
+    <string name="widget_stats_about">How much you\'ve listened today and this week, and your top song.</string>
+    <string name="widget_queue">Up next</string>
+    <string name="widget_queue_about">The next few songs. Tap one to jump to it.</string>
+    <string name="widget_shape">Play button</string>
+    <string name="widget_shape_about">A little shape with the cover in it. Tap to play or pause.</string>
+
+    <string name="widget_nothing">Nothing playing</string>
+    <string name="widget_tap_shuffle">Tap to shuffle</string>
+    <string name="widget_allow">Tap to allow music access</string>
+    <string name="widget_shuffle_all">Shuffle all</string>
+    <string name="widget_favorites">Favorites</string>
+    <string name="widget_up_next">Up next</string>
+    <string name="widget_end">Nothing else queued</string>
+    <string name="widget_next_is">Next: %1$s</string>
+    <string name="widget_listened">Listened</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_week">This week</string>
+    <string name="widget_top">Top song</string>
+
+    <string name="widget_play">Play</string>
+    <string name="widget_pause">Pause</string>
+    <string name="widget_next">Next song</string>
+    <string name="widget_previous">Previous song</string>
+    <string name="widget_favorite">Add to favorites</string>
+    <string name="widget_unfavorite">Remove from favorites</string>
+    <string name="widget_open_player">%1$s. Open the player</string>
+    <string name="widget_play_these">Play %1$s</string>
+    <string name="widget_play_song">Play %1$s</string>
+    <string name="widget_pause_song">Pause %1$s</string>
+
+    <string name="widget_sample_song">Song title</string>
+    <string name="widget_sample_artist">Artist</string>
+    <string name="widget_sample_playlist">Road trip</string>
+    <string name="widget_sample_album">Album</string>
+</resources>

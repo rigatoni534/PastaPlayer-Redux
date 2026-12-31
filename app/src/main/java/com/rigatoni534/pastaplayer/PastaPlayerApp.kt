@@ -114,6 +114,9 @@ import com.rigatoni534.pastaplayer.ui.smartTap
 import com.rigatoni534.pastaplayer.ui.theme.PastaPlayerTheme
 import com.rigatoni534.pastaplayer.update.UpdateNotice
 import com.rigatoni534.pastaplayer.update.UpdatePopup
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 private enum class Tab(val label: String, @param:DrawableRes val icon: Int, @param:DrawableRes val iconFilled: Int) {
     Home("Home", R.drawable.ms_home, R.drawable.ms_home_fill),
@@ -196,7 +199,10 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
     val sheet = rememberPlayerSheet(MaterialTheme.motionScheme.defaultSpatialSpec())
     // Tapping the notification or the Now Bar opens the player.
     val openRequest = PlayerRequests.open
-    LaunchedEffect(openRequest) { if (openRequest > 0 && PlayerController.current != null) sheet.open() }
+    // (From a cold start, the song takes a moment to arrive.)
+    LaunchedEffect(openRequest) {
+        if (openRequest > 0 && withTimeoutOrNull(3_000) { snapshotFlow { PlayerController.current }.first { it != null } } != null) sheet.open()
+    }
     // Give the live background shapes a gentle shove when the song changes or playback starts.
     val songId = PlayerController.current?.mediaId
     var seenSong by remember { mutableStateOf(false) }

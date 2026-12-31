@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="12dp" android:background="@drawable/widget_preview_card">
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_up_next" android:textColor="#1D1B20" android:textSize="15sp" android:maxLines="1" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+<ImageView android:layout_width="28dp" android:layout_height="28dp" android:src="@drawable/widget_preview_block" android:scaleType="fitXY" android:importantForAccessibility="no" android:layout_margin="4dp" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_song" android:textColor="#1D1B20" android:textSize="13sp" android:maxLines="1" />
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+<ImageView android:layout_width="28dp" android:layout_height="28dp" android:src="@drawable/widget_preview_block" android:scaleType="fitXY" android:importantForAccessibility="no" android:layout_margin="4dp" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_song" android:textColor="#1D1B20" android:textSize="13sp" android:maxLines="1" />
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+<ImageView android:layout_width="28dp" android:layout_height="28dp" android:src="@drawable/widget_preview_block" android:scaleType="fitXY" android:importantForAccessibility="no" android:layout_margin="4dp" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_song" android:textColor="#1D1B20" android:textSize="13sp" android:maxLines="1" />
+</LinearLayout>
+</LinearLayout>

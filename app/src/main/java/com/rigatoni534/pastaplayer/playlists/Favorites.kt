@@ -118,6 +118,9 @@ object Favorites {
     private val line = Dispatchers.IO.limitedParallelism(1)
     @Volatile private var store: FavoriteStore? = null
 
+    /** Told when they've been read or changed (the phone's widgets). */
+    var changed: (Context) -> Unit = {}
+
     fun store(context: Context): FavoriteStore = store ?: synchronized(this) { store ?: FavoriteStore(context).also { store = it } }
 
     operator fun contains(song: SongKey) = songs.any { it.matches(song) }
@@ -138,6 +141,7 @@ object Favorites {
                 how(s)
                 s.all().filter { it.on }.sortedByDescending { it.changed }.map { it.song }.distinct()
             }
+            changed(app)
             if (tell) Sync.nudge()
         }
     }
