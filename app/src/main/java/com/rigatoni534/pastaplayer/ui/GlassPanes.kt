@@ -4,7 +4,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,10 +17,10 @@ import com.rigatoni534.pastaplayer.ui.glass.glassActive
  * group, small ones where rows meet.
  */
 fun groupedShape(index: Int, count: Int, big: Dp = 24.dp, small: Dp = 6.dp): Shape = when {
-    count <= 1 -> RoundedCornerShape(big)
-    index == 0 -> RoundedCornerShape(big, big, small, small)
-    index == count - 1 -> RoundedCornerShape(small, small, big, big)
-    else -> RoundedCornerShape(small)
+    count <= 1 -> rounded(big)
+    index == 0 -> rounded(big, big, small, small)
+    index == count - 1 -> rounded(small, small, big, big)
+    else -> rounded(small)
 }
 
 /**
@@ -39,7 +38,7 @@ fun Modifier.glassPane(shape: Shape): Modifier = when {
 @Composable
 fun GlassPane(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(32.dp),
+    shape: Shape = rounded(32.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(modifier.glassPane(shape), content = content)

@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -56,6 +55,7 @@ import com.rigatoni534.pastaplayer.ui.LocalLiquidGlass
 import com.rigatoni534.pastaplayer.ui.glass.glassFill
 import com.rigatoni534.pastaplayer.ui.glass.glassActive
 import com.rigatoni534.pastaplayer.ui.glassOver
+import com.rigatoni534.pastaplayer.ui.rounded
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -105,14 +105,14 @@ internal fun PlaybackControls(modifier: Modifier = Modifier) {
         val total = shares.sumOf { it.value.toDouble() }.toFloat()
         fun width(i: Int) = room * (shares[i].value / total)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(gap, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-            SquishButton(sources[0], held[0].value, width(0), height, if (over[0].value) 18.dp else 26.dp, 10.dp, c.secondaryContainer, 0.6f, c.onSecondaryContainer, PlayerController::previous) {
+            SquishButton(sources[0], held[0].value, width(0), height, (if (over[0].value) 18.dp else 26.dp).rounded(), 10.dp.rounded(), c.secondaryContainer, 0.6f, c.onSecondaryContainer, PlayerController::previous) {
                 Icon(painterResource(R.drawable.ms_skip_previous_fill), "Previous song", Modifier.size(32.dp))
             }
             // Round while paused; squarer while it plays.
-            SquishButton(sources[1], held[1].value, width(1), height, if (over[1].value) 20.dp else if (playing) 28.dp else height / 2, 14.dp, c.primary, 0.82f, c.onPrimary, PlayerController::toggle) {
+            SquishButton(sources[1], held[1].value, width(1), height, if (over[1].value) 20.dp.rounded() else if (playing) 28.dp.rounded() else height / 2, 14.dp.rounded(), c.primary, 0.82f, c.onPrimary, PlayerController::toggle) {
                 PlayPauseIcon(playing, 44.dp)
             }
-            SquishButton(sources[2], held[2].value, width(2), height, if (over[2].value) 18.dp else 26.dp, 10.dp, c.secondaryContainer, 0.6f, c.onSecondaryContainer, PlayerController::next) {
+            SquishButton(sources[2], held[2].value, width(2), height, (if (over[2].value) 18.dp else 26.dp).rounded(), 10.dp.rounded(), c.secondaryContainer, 0.6f, c.onSecondaryContainer, PlayerController::next) {
                 Icon(painterResource(R.drawable.ms_skip_next_fill), "Next song", Modifier.size(32.dp))
             }
         }
@@ -134,7 +134,7 @@ private fun RowScope.SquishButton(
     icon: @Composable () -> Unit,
 ) {
     val round by animateDpAsState(if (held) pressedCorner else corner, pressSpring(), label = "corner")
-    val shape = RoundedCornerShape(round.coerceAtLeast(0.dp))
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(round.coerceAtLeast(0.dp))
     Box(
         Modifier
             .requiredWidth(width)
@@ -157,10 +157,10 @@ internal fun GlassModeButton(@DrawableRes icon: Int, label: String, on: Boolean,
     val held by rememberHeld(source)
     val lift by animateFloatAsState(if (held) 1f else 0f, pressSpring(), label = "modeLift")
     // Round when off, squarer when on, tighter still under your finger.
-    val corner by animateDpAsState(if (held) 11.dp else if (on) 16.dp else 24.dp, pressSpring(), label = "modeCorner")
+    val corner by animateDpAsState(if (held) 11.dp.rounded() else if (on) 16.dp.rounded() else 24.dp, pressSpring(), label = "modeCorner")
     val tint by animateColorAsState(if (on) c.onPrimary else c.onSurface, label = "modeTint")
     val fill by animateColorAsState(if (on) c.primary else c.surfaceContainerHighest, label = "modeFill")
-    val shape: Shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))
+    val shape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(corner.coerceAtLeast(0.dp))
     val backdrop = LocalLiquidGlass.current
     Box(
         modifier

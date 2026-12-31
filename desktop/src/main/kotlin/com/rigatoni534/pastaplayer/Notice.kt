@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaplayer
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -141,8 +141,8 @@ fun NoticeWindow(state: NoticeState, settings: AppSettings, onOpenApp: () -> Uni
 @Composable
 internal fun Notice(song: MediaItem, playing: Boolean, interaction: MutableInteractionSource, onOpenApp: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val outerShape = RoundedCornerShape(32.dp)
-    val panelShape = RoundedCornerShape(24.dp)
+    val outerShape = rounded(32.dp)
+    val panelShape = rounded(24.dp)
     Surface(
         onClick = onOpenApp,
         modifier = Modifier.fillMaxSize().padding(12.dp).shadow(14.dp, outerShape, clip = false),
@@ -164,7 +164,7 @@ internal fun Notice(song: MediaItem, playing: Boolean, interaction: MutableInter
                     Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         val motion = MaterialTheme.motionScheme
                         AnimatedContent(song, contentKey = { it.cover ?: it.mediaId }, transitionSpec = { expressiveSwap(motion) }, label = "cover") {
-                            AlbumArt(it.cover, Modifier.size(80.dp), RoundedCornerShape(20.dp), iconSize = 34.dp)
+                            AlbumArt(it.cover, Modifier.size(80.dp), rounded(20.dp), iconSize = 34.dp)
                         }
                         Column(Modifier.weight(1f)) {
                             Text("Now playing", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)

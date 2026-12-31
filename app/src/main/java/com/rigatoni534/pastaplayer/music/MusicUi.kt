@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.music
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import com.rigatoni534.pastaplayer.ui.LocalWide
 import androidx.compose.ui.graphics.FilterQuality
 import com.rigatoni534.pastaplayer.ui.rememberSpin
@@ -35,7 +36,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -84,7 +84,7 @@ fun rememberLibrary(): LibraryState = MusicLibrary.state.collectAsStateWithLifec
 fun AlbumArt(
     uri: Uri?,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(12.dp),
+    shape: Shape = rounded(12.dp),
     iconSize: Dp = 24.dp,
     /** The same cover at its best, shown over the quick one as soon as it's there. */
     full: FullCover? = null,
@@ -154,7 +154,7 @@ fun SongRow(
                 AlbumArt(song.artUri, Modifier.size(48.dp))
                 // The song that's on gets little dancing bars over its cover.
                 if (playing) {
-                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.38f)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(48.dp).clip(rounded(12.dp)).background(Color.Black.copy(alpha = 0.38f)), contentAlignment = Alignment.Center) {
                         PlayingBars(PlayerController.isPlaying, Color.White, Modifier.size(20.dp))
                     }
                 }
@@ -310,8 +310,8 @@ fun MessageCard(
     val c = MaterialTheme.colorScheme
     val spin = rememberSpin(true, periodMillis = 30_000)
     Surface(
-        modifier = modifier.fillMaxWidth().glassPane(RoundedCornerShape(32.dp)),
-        shape = RoundedCornerShape(32.dp),
+        modifier = modifier.fillMaxWidth().glassPane(rounded(32.dp)),
+        shape = rounded(32.dp),
         color = glassColor(c.surfaceContainer),
     ) {
         Column(

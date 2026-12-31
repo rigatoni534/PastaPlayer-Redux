@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaplayer
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -179,8 +179,8 @@ fun MiniPlayerWindow(state: MiniPlayerState, settings: AppSettings, onOpenApp: (
 @Composable
 internal fun MiniPlayer(song: MediaItem?, onOpenApp: () -> Unit, onQuit: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
-    val outerShape = RoundedCornerShape(32.dp)
-    val panelShape = RoundedCornerShape(24.dp)
+    val outerShape = rounded(32.dp)
+    val panelShape = rounded(24.dp)
     Surface(
         modifier = Modifier
             .fillMaxSize()
@@ -199,7 +199,7 @@ internal fun MiniPlayer(song: MediaItem?, onOpenApp: () -> Unit, onQuit: () -> U
                         if (song != null) {
                             val motion = MaterialTheme.motionScheme
                             AnimatedContent(song, contentKey = { it.cover ?: it.mediaId }, transitionSpec = { expressiveSwap(motion) }, label = "cover") {
-                                AlbumArt(it.cover, Modifier.size(84.dp), RoundedCornerShape(22.dp), iconSize = 34.dp)
+                                AlbumArt(it.cover, Modifier.size(84.dp), rounded(22.dp), iconSize = 34.dp)
                             }
                         } else {
                             Box(Modifier.size(84.dp).background(c.primaryContainer, MaterialShapes.Flower.toShape()), contentAlignment = Alignment.Center) {

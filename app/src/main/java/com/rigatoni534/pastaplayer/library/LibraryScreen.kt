@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.library
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.roundToInt
@@ -43,7 +44,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -246,7 +246,7 @@ private fun LibraryLists(library: LibraryState, open: (Page) -> Unit) {
                             { IconButton(onClick = { query = "" }) { Icon(painterResource(R.drawable.ms_close), "Clear search") } }
                         } else null,
                         singleLine = true,
-                        shape = RoundedCornerShape(28.dp),
+                        shape = rounded(28.dp),
                     )
                 }
                 when (section) {
@@ -408,13 +408,13 @@ fun AlbumTile(album: Album, modifier: Modifier = Modifier, onClick: () -> Unit) 
     Column(
         modifier
             .pressSquish(press, 0.95f)
-            .glassPane(RoundedCornerShape(corner))
-            .clip(RoundedCornerShape(corner))
+            .glassPane(rounded(corner))
+            .clip(rounded(corner))
             .smartTap(MaterialTheme.colorScheme.secondaryContainer)
             .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onClick)
             .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 12.dp),
     ) {
-        AlbumArt(album.artUri, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(corner - 4.dp), iconSize = 40.dp)
+        AlbumArt(album.artUri, Modifier.fillMaxWidth().aspectRatio(1f), rounded(corner - 4.dp), iconSize = 40.dp)
         Spacer(Modifier.height(8.dp))
         Text(
             album.title,
@@ -494,11 +494,11 @@ private fun AlbumPage(
                 Modifier
                     .fillMaxWidth()
                     .padding(bottom = 8.dp)
-                    .glassPane(RoundedCornerShape(32.dp))
+                    .glassPane(rounded(32.dp))
                     .then(if (glassActive()) Modifier.padding(16.dp) else Modifier),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                AlbumArt(album.artUri, Modifier.fillMaxWidth(if (LocalWide.current) 1f else 0.72f).aspectRatio(1f), RoundedCornerShape(28.dp), iconSize = 64.dp)
+                AlbumArt(album.artUri, Modifier.fillMaxWidth(if (LocalWide.current) 1f else 0.72f).aspectRatio(1f), rounded(28.dp), iconSize = 64.dp)
                 Spacer(Modifier.height(16.dp))
                 // The artists, each a link to their page.
                 Text(

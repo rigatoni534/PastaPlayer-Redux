@@ -6,6 +6,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -18,6 +19,11 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.rigatoni534.pastaplayer.settings.ColorStyle
+import com.rigatoni534.pastaplayer.ui.Corners
+import com.rigatoni534.pastaplayer.ui.HapticPrefs
+import com.rigatoni534.pastaplayer.ui.LocalMotion
+import com.rigatoni534.pastaplayer.ui.at
+import com.rigatoni534.pastaplayer.ui.scaled
 import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.settings.ThemeMode
 
@@ -78,6 +84,20 @@ fun PastaPlayerTheme(
 
     val ultra = (settings.ultraExpressive || settings.ultraMax) && !byTheBook
     com.rigatoni534.pastaplayer.ui.SmartMotion.enabled = settings.smartExpressive && !byTheBook
+    Corners.round = settings.roundness
+    HapticPrefs.strength = settings.vibration
+    HapticPrefs.buttons = settings.vibrateButtons
+    HapticPrefs.longPress = settings.vibrateLongPress
+    HapticPrefs.sliders = settings.vibrateSliders
+    HapticPrefs.lyrics = settings.vibrateLyrics
+    val baseMotion = when {
+        ultraMax -> UltraMaxMotionScheme
+        ultra -> UltraMotionScheme
+        else -> MotionScheme.expressive()
+    }
+    val motionScheme = remember(baseMotion, settings.motion) { baseMotion.at(settings.motion) }
+    // As designed, the theme's own shapes are left alone.
+    val shapes = remember(settings.roundness) { if (settings.roundness == 1f) null else Shapes().scaled(settings.roundness) }
     // Faithful Liquid Glass: Apple's "regular" glass, always the same, no rainbow fringes.
     // Frosted glass: Material 3 Expressive matte frosted glass everywhere by default, or only controls/nav when faithful.
     com.rigatoni534.pastaplayer.ui.GlassLook.style = when {
@@ -99,14 +119,11 @@ fun PastaPlayerTheme(
         else ->
             com.rigatoni534.pastaplayer.ui.GlassStyle(settings.glassClarity, settings.glassBlur, settings.glassBend, settings.glassRainbow, shapes = settings.glassShapes, popups = settings.glassPopups, highlights = settings.glassHighlights, hqBlur = settings.hqBlur)
     }
-    CompositionLocalProvider(LocalUltraExpressive provides ultra, LocalUltraMax provides ultraMax) {
+    CompositionLocalProvider(LocalUltraExpressive provides ultra, LocalUltraMax provides ultraMax, LocalMotion provides settings.motion) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
-            motionScheme = when {
-                ultraMax -> UltraMaxMotionScheme
-                ultra -> UltraMotionScheme
-                else -> MotionScheme.expressive()
-            },
+            motionScheme = motionScheme,
+            shapes = shapes,
             typography = if (ultraMax) typography.allEmphasized() else typography,
             content = content,
         )

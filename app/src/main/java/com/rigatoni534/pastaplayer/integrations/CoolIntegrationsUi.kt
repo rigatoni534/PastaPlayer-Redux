@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.integrations
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -56,8 +56,8 @@ fun PastaboardAllowCard(status: CoolIntegrations.HostStatus, modifier: Modifier 
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     Surface(
-        modifier = modifier.fillMaxWidth().glassPane(RoundedCornerShape(28.dp)),
-        shape = RoundedCornerShape(28.dp),
+        modifier = modifier.fillMaxWidth().glassPane(rounded(28.dp)),
+        shape = rounded(28.dp),
         color = glassColor(c.secondaryContainer),
     ) {
         Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 12.dp)) {

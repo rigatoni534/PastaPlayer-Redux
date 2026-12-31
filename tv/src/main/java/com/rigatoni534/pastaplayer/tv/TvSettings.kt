@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -40,7 +41,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -103,7 +103,7 @@ internal fun TvSettings(settings: AppSettings, change: SettingsChange, shapes: B
     LaunchedEffect(Unit) { runCatching { rows.getValue(page).requestFocus() } }
     BackHandler { if (inside) runCatching { rows.getValue(page).requestFocus() } else onBack() }
     val c = MaterialTheme.colorScheme
-    val card = RoundedCornerShape(38.dp)
+    val card = rounded(38.dp)
     val plain = if (settings.tvFrost) 0.92f else 1f
     Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 27.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(
@@ -147,7 +147,7 @@ private fun Category(page: Page, open: Boolean, focus: FocusRequester, onOpen: (
     val focused by source.collectIsFocusedAsState()
     LaunchedEffect(focused) { if (focused) onOpen() }
     val fill by animateColorAsState(if (focused) c.secondaryContainer else if (open) c.surfaceContainerHighest else Color.Transparent, label = "fill")
-    val shape = RoundedCornerShape(20.dp)
+    val shape = rounded(20.dp)
     Row(
         Modifier.fillMaxWidth().focusRequester(focus).background(fill, shape).picked(focused, shape).clip(shape)
             .clickable(source, null, onClick = onOpen).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -286,7 +286,7 @@ private fun Choice(
     if (first) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val grow by animateFloatAsState(if (focused) 1.02f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "choice")
     val fill by animateColorAsState(if (focused) c.secondaryContainer else Color.Transparent, label = "fill")
-    val shape = RoundedCornerShape(24.dp)
+    val shape = rounded(24.dp)
     Row(
         modifier.fillMaxWidth().scale(grow).focusRequester(focus).background(fill, shape).picked(focused, shape).clip(shape)
             .clickable(source, null, onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
@@ -341,7 +341,7 @@ private fun EqualizerPage(settings: AppSettings, change: SettingsChange) {
             val source = remember { MutableInteractionSource() }
             val focused by source.collectIsFocusedAsState()
             val grabbed = held == i
-            val shape = RoundedCornerShape(20.dp)
+            val shape = rounded(20.dp)
             val db = gains[i]
             fun move(by: Float) {
                 val next = gains.toMutableList().also { it[i] = (db + by).coerceIn(-Equalizer.Most, Equalizer.Most) }

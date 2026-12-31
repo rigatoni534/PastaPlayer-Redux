@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.share
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import android.content.ContentUris
 import android.provider.MediaStore
 import androidx.compose.foundation.background
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -160,7 +160,7 @@ fun ShareSheet(playing: MediaItem, loader: LyricsLoader, glow: Boolean, onDismis
                 FilterChip(!withLyrics, { withLyrics = false }, { Text("Song") })
                 FilterChip(withLyrics, { withLyrics = true }, { Text("Lyrics") }, enabled = lines.isNotEmpty())
             }
-            Box(Modifier.widthIn(max = 440.dp).fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(20.dp))) { themed { ShareCard(song, chosen) { 0f } } }
+            Box(Modifier.widthIn(max = 440.dp).fillMaxWidth().aspectRatio(4f / 3f).clip(rounded(20.dp))) { themed { ShareCard(song, chosen) { 0f } } }
             val busy = progress >= 0f
             val canVideo = file != null && (!withLyrics || synced != null && picked.isNotEmpty())
             if (busy) {
@@ -192,7 +192,7 @@ fun ShareSheet(playing: MediaItem, loader: LyricsLoader, glow: Boolean, onDismis
                             text,
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(rounded(16.dp))
                                 .background(if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .clickable { if (on) picked.remove(i) else if (picked.size < MostLines) picked.add(i) }
                                 .padding(horizontal = 16.dp, vertical = 12.dp),

@@ -15,7 +15,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -133,7 +132,7 @@ fun <T> PredictiveBackHost(
                     val dir = if (fromLeft) 1f else -1f
                     translationX = dir * (size.width * 0.05f * p + size.width * 0.9f * e)
                     alpha = 1f - e
-                    shape = RoundedCornerShape((32 * p).dp)
+                    shape = rounded((32 * p).dp)
                     clip = true
                     shadowElevation = 16.dp.toPx() * p
                 }
@@ -203,7 +202,7 @@ fun PredictiveBackPage(
                 val dir = if (fromLeft) 1f else -1f
                 translationX = dir * (size.width * 0.05f * p + size.width * 0.6f * e)
                 alpha = 1f - e
-                shape = RoundedCornerShape((32 * maxOf(p, e)).dp)
+                shape = rounded((32 * maxOf(p, e)).dp)
                 clip = true
                 shadowElevation = 16.dp.toPx() * p
             }

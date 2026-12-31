@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
@@ -40,7 +41,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -95,6 +95,7 @@ import androidx.media3.common.MediaItem
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.rigatoni534.pastaplayer.ui.Corners
 import com.rigatoni534.pastaplayer.R
 import com.rigatoni534.pastaplayer.extras.SnowfallOverlay
 import com.rigatoni534.pastaplayer.extras.snowSeason
@@ -376,7 +377,7 @@ private fun ReadyStats(shapes: Backdrop?, first: Boolean, onOpen: () -> Unit, mo
                             contentAlignment = Alignment.Center,
                         ) { Text("${i + 1}", style = MaterialTheme.typography.labelMediumEmphasized, color = if (i == 0) c.onPrimary else if (i < 3) c.onSecondaryContainer else c.onSurfaceVariant) }
                         Box(Modifier.padding(start = 8.dp).weight(1f).fillMaxHeight()) {
-                            Box(Modifier.fillMaxWidth(song.plays.toFloat() / most).fillMaxHeight().background(if (i == 0) c.primaryContainer else c.secondaryContainer, RoundedCornerShape(12.dp)))
+                            Box(Modifier.fillMaxWidth(song.plays.toFloat() / most).fillMaxHeight().background(if (i == 0) c.primaryContainer else c.secondaryContainer, rounded(12.dp)))
                             Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(song.title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${song.plays}", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge, color = Soft)
@@ -399,8 +400,8 @@ private val PartGap = 4.dp
 /** Parts of these heights on top of each other, rounder at the ends of the stack. */
 private fun stacked(heights: List<Int>) = object : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = with(density) {
-        val round = CornerRadius(32.dp.toPx())
-        val slight = CornerRadius(8.dp.toPx())
+        val round = CornerRadius(32.dp.rounded().toPx())
+        val slight = CornerRadius(8.dp.rounded().toPx())
         var y = 0f
         Outline.Generic(Path().apply {
             for ((i, h) in heights.withIndex()) {
@@ -452,7 +453,7 @@ private fun TvPlayer(
         val motion = MaterialTheme.motionScheme
         @Composable
         fun Cover(size: Dp) = AnimatedContent(item, contentKey = { it.cover ?: it.mediaId }, transitionSpec = { expressiveSwap(motion) }, label = "cover") {
-            AlbumArt(it.cover, Modifier.size(size), RoundedCornerShape(38.dp), iconSize = size * 0.38f)
+            AlbumArt(it.cover, Modifier.size(size), rounded(38.dp), iconSize = size * 0.38f)
         }
         // With the buttons on it, the cover moves to the left and what's next fills the room beside it,
         // over the player's card.
@@ -506,7 +507,7 @@ private fun Clock(modifier: Modifier) {
 /** The same card the phone's player has: the song, how far it is, and the buttons. */
 @Composable
 private fun PlayerCard(item: MediaItem, settings: AppSettings, modifier: Modifier) {
-    val card = RoundedCornerShape(38.dp)
+    val card = rounded(38.dp)
     val tone = MaterialTheme.colorScheme.surfaceContainer
     Column(
         modifier
@@ -559,7 +560,7 @@ private fun Progress(below: FocusRequester) {
     val focused by source.collectIsFocusedAsState()
     val grow by animateFloatAsState(if (focused) 1.03f else 1f, label = "progress")
     Column(
-        Modifier.fillMaxWidth().scale(grow).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = if (focused) 0.14f else 0f))
+        Modifier.fillMaxWidth().scale(grow).clip(rounded(16.dp)).background(Color.White.copy(alpha = if (focused) 0.14f else 0f))
             .onKeyEvent { e ->
                 val by = when (e.key) {
                     Key.DirectionLeft -> -10_000L
@@ -659,7 +660,7 @@ private fun BoxScope.OnCover(there: Peer?, peers: List<Peer>, onHome: () -> Unit
         CoverButton(R.drawable.ms_settings, "Settings", onSettings)
     }
     Row(
-        Modifier.align(Alignment.BottomStart).padding(10.dp).widthIn(max = 216.dp).background(OnArt, RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+        Modifier.align(Alignment.BottomStart).padding(10.dp).widthIn(max = 216.dp).background(OnArt, rounded(18.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(if (there != null) kindIcon(there.kind) else R.drawable.ms_tv), "Playing on", Modifier.padding(end = 8.dp).size(16.dp))
@@ -708,12 +709,12 @@ private fun Controls(play: FocusRequester) {
         runCatching { play.requestFocus() }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BigButton(1f, 26.dp, c.secondaryContainer, c.onSecondaryContainer, PlayerController::previous) {
+        BigButton(1f, 26.dp.rounded(), c.secondaryContainer, c.onSecondaryContainer, PlayerController::previous) {
             Icon(painterResource(R.drawable.ms_skip_previous_fill), "Previous song", Modifier.size(28.dp))
         }
         // Round while paused; squarer while it plays.
-        BigButton(1.28f, if (playing) 24.dp else 32.dp, c.primary, c.onPrimary, PlayerController::toggle, Modifier.focusRequester(play)) { PlayPauseIcon(playing, 36.dp) }
-        BigButton(1f, 26.dp, c.secondaryContainer, c.onSecondaryContainer, PlayerController::next) {
+        BigButton(1.28f, if (playing) 24.dp.rounded() else 32.dp, c.primary, c.onPrimary, PlayerController::toggle, Modifier.focusRequester(play)) { PlayPauseIcon(playing, 36.dp) }
+        BigButton(1f, 26.dp.rounded(), c.secondaryContainer, c.onSecondaryContainer, PlayerController::next) {
             Icon(painterResource(R.drawable.ms_skip_next_fill), "Next song", Modifier.size(28.dp))
         }
     }
@@ -726,8 +727,8 @@ private fun RowScope.BigButton(share: Float, corner: Dp, color: Color, ink: Colo
     val pressed by source.collectIsPressedAsState()
     val spring = spring<Float>(dampingRatio = 0.58f, stiffness = 480f)
     val wide by animateFloatAsState(share * if (pressed) 1.7f else if (focused) 1.35f else 1f, spring, label = "share")
-    val round by animateFloatAsState(if (pressed) 12f else if (focused) 18f else corner.value, spring, label = "corner")
-    val shape = RoundedCornerShape(round.coerceAtLeast(0f).dp)
+    val round by animateFloatAsState(if (pressed) 12f * Corners.round else if (focused) 18f * Corners.round else corner.value, spring, label = "corner")
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(round.coerceAtLeast(0f).dp)
     Box(
         modifier.weight(wide.coerceAtLeast(0.1f)).height(64.dp).background(color, shape).picked(focused, shape).clip(shape).clickable(source, null, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -750,10 +751,10 @@ internal fun TvButton(@DrawableRes icon: Int, label: String, modifier: Modifier 
     val pressed by source.collectIsPressedAsState()
     val focus = remember { FocusRequester() }
     // Round until it's picked, squarer then, tighter still when it's pressed: like every button in the app.
-    val round by animateFloatAsState(if (pressed) 0.18f else if (focused) 0.32f else 0.5f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "round")
+    val round by animateFloatAsState(if (pressed) 0.18f * Corners.round else if (focused) 0.32f * Corners.round else 0.5f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "round")
     val fill by animateColorAsState(if (focused) c.primary else c.secondaryContainer, label = "fill")
     val ink by animateColorAsState(if (focused) c.onPrimary else c.onSecondaryContainer, label = "ink")
-    val shape = RoundedCornerShape(height * round.coerceIn(0f, 0.5f))
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(height * round.coerceIn(0f, 0.5f))
     if (first) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Row(
         modifier.pressSquish(source).focusRequester(focus).height(height).background(fill, shape).picked(focused, shape).clip(shape)
@@ -783,7 +784,7 @@ private val CardGap = 12.dp
 /** The cards with the steps and the code. */
 private object StepsAndCode : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = with(density) {
-        val round = CornerRadius(38.dp.toPx())
+        val round = CornerRadius(38.dp.rounded().toPx())
         val right = size.width - CodeWidth.toPx()
         Outline.Generic(Path().apply {
             addRoundRect(RoundRect(Rect(0f, 0f, right - CardGap.toPx(), size.height), round))

@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.settings
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import com.rigatoni534.pastaplayer.ui.glass.glassBackground
 
 import com.rigatoni534.pastaplayer.ui.smartTap
@@ -49,7 +50,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.rigatoni534.pastaplayer.ui.glass.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import com.rigatoni534.pastaplayer.ui.glass.TextButton
@@ -156,10 +156,10 @@ internal fun Group(
     val small by animateDpAsState(if (pressed) (if (ultra) 24.dp else 18.dp) else 6.dp, motion.fastSpatialSpec(), label = "groupCorner")
     val scale by animateFloatAsState(if (pressed) (if (ultra) 0.95f else 0.98f) else 1f, motion.fastSpatialSpec(), label = "groupScale")
     val shape = when (position) {
-        GroupPosition.First -> RoundedCornerShape(big, big, small, small)
-        GroupPosition.Middle -> RoundedCornerShape(small)
-        GroupPosition.Last -> RoundedCornerShape(small, small, big, big)
-        GroupPosition.Single -> RoundedCornerShape(big + (small - 6.dp) / 2)
+        GroupPosition.First -> rounded(big, big, small, small)
+        GroupPosition.Middle -> rounded(small)
+        GroupPosition.Last -> rounded(small, small, big, big)
+        GroupPosition.Single -> rounded(big + (small - 6.dp) / 2)
     }
     Surface(
         shape = shape,
@@ -434,16 +434,16 @@ internal fun CategoryRow(
     val shapeScale by animateFloatAsState(if (pressed) 0.88f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "categoryScale")
     val colors = MaterialTheme.colorScheme
     val containerShape = when (position) {
-        GroupPosition.First -> RoundedCornerShape(24.dp, 24.dp, 6.dp, 6.dp)
-        GroupPosition.Middle -> RoundedCornerShape(6.dp)
-        GroupPosition.Last -> RoundedCornerShape(6.dp, 6.dp, 24.dp, 24.dp)
-        GroupPosition.Single -> RoundedCornerShape(24.dp)
+        GroupPosition.First -> rounded(24.dp, 24.dp, 6.dp, 6.dp)
+        GroupPosition.Middle -> rounded(6.dp)
+        GroupPosition.Last -> rounded(6.dp, 6.dp, 24.dp, 24.dp)
+        GroupPosition.Single -> rounded(24.dp)
     }
     val innerCorner by animateDpAsState(if (pressed) 20.dp else 6.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "categoryCorner")
     val pressedShape = when (position) {
-        GroupPosition.First -> RoundedCornerShape(24.dp, 24.dp, innerCorner, innerCorner)
-        GroupPosition.Middle -> RoundedCornerShape(innerCorner)
-        GroupPosition.Last -> RoundedCornerShape(innerCorner, innerCorner, 24.dp, 24.dp)
+        GroupPosition.First -> rounded(24.dp, 24.dp, innerCorner, innerCorner)
+        GroupPosition.Middle -> rounded(innerCorner)
+        GroupPosition.Last -> rounded(innerCorner, innerCorner, 24.dp, 24.dp)
         GroupPosition.Single -> containerShape
     }
     Surface(

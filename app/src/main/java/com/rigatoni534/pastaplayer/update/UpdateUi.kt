@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.update
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import com.rigatoni534.pastaplayer.ui.glass.glassBackground
 
 import android.content.Context
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.rigatoni534.pastaplayer.ui.glass.AlertDialog
 import com.rigatoni534.pastaplayer.ui.glass.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -86,7 +86,7 @@ fun UpdateCard(appVersion: String) {
         }
     }
 
-    Surface(shape = RoundedCornerShape(24.dp), color = com.rigatoni534.pastaplayer.ui.glassColor(MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth().then(with(com.rigatoni534.pastaplayer.ui.LiquidGlassShapes) { Modifier.glass(RoundedCornerShape(24.dp)) })) {
+    Surface(shape = rounded(24.dp), color = com.rigatoni534.pastaplayer.ui.glassColor(MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth().then(with(com.rigatoni534.pastaplayer.ui.LiquidGlassShapes) { Modifier.glass(rounded(24.dp)) })) {
         Column(Modifier.padding(20.dp)) {
             val error = UpdateNotice.error ?: (check as? CheckState.Failed)?.message
             Row(verticalAlignment = Alignment.CenterVertically) {

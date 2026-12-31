@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.sync
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
 import android.widget.Toast
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -400,7 +400,7 @@ fun ElsewhereCards(modifier: Modifier = Modifier) {
     val elsewhere = rememberElsewhere().filter { it.second.playing?.playing == true || PlayerController.current == null }
     if (elsewhere.isEmpty()) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for ((peer, now) in elsewhere) Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) { OnAnother(peer, now, Modifier.padding(14.dp)) }
+        for ((peer, now) in elsewhere) Surface(shape = rounded(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) { OnAnother(peer, now, Modifier.padding(14.dp)) }
     }
 }
 
@@ -413,7 +413,7 @@ private fun OnAnother(peer: Peer, now: Around, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AlbumArt(song?.artUri, Modifier.size(52.dp), RoundedCornerShape(14.dp), iconSize = 22.dp)
+            AlbumArt(song?.artUri, Modifier.size(52.dp), rounded(14.dp), iconSize = 22.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(kindIcon(peer.kind)), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
@@ -493,7 +493,7 @@ internal fun PlayOnSheet(onDismiss: () -> Unit) {
 private fun GroupChoices(here: List<Peer>) {
     Text("Sync group", Modifier.padding(top = 18.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary)
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(role = Role.Switch) { Group.turn(!Group.on) }.padding(horizontal = 8.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().clip(rounded(20.dp)).clickable(role = Role.Switch) { Group.turn(!Group.on) }.padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(R.drawable.ms_sync), null, Modifier.size(24.dp), tint = if (Group.on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -514,7 +514,7 @@ private fun GroupChoices(here: List<Peer>) {
     for ((id, name) in devices) {
         val picked = Group.outputs?.let { id in it } != false
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(role = Role.Checkbox) { val now = Group.outputs ?: all; choose(if (picked) now - id else now + id) }
+            Modifier.fillMaxWidth().clip(rounded(20.dp)).clickable(role = Role.Checkbox) { val now = Group.outputs ?: all; choose(if (picked) now - id else now + id) }
                 .padding(start = 8.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -538,7 +538,7 @@ private fun GroupChoices(here: List<Peer>) {
 @Composable
 private fun Place(icon: Int, name: String, about: String?, selected: Boolean?, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(role = if (selected != null) Role.RadioButton else Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().clip(rounded(20.dp)).clickable(role = if (selected != null) Role.RadioButton else Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(icon), null, Modifier.size(24.dp), tint = if (selected == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)

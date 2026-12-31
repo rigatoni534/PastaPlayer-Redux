@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -24,7 +25,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -114,7 +114,7 @@ internal fun TvLibrary(peers: List<Peer>, shapes: Backdrop?, onPlayed: () -> Uni
     val c = MaterialTheme.colorScheme
     Column(
         Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 27.dp)
-            .frosted(shapes, RoundedCornerShape(38.dp), c.surfaceContainer, plain = if (shapes != null) 0.92f else 1f).padding(20.dp),
+            .frosted(shapes, rounded(38.dp), c.surfaceContainer, plain = if (shapes != null) 0.92f else 1f).padding(20.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Library", Modifier.padding(start = 8.dp, end = 12.dp), style = MaterialTheme.typography.headlineMediumEmphasized, fontWeight = FontWeight.SemiBold)
@@ -151,7 +151,7 @@ internal fun TvLibrary(peers: List<Peer>, shapes: Backdrop?, onPlayed: () -> Uni
                         val first = songs.first()
                         Pick({ album = songs }, Modifier) {
                             Column(Modifier.padding(8.dp)) {
-                                AlbumArt(remember(peer?.id, first.id) { peer?.let { itemOf(it, first) }?.mediaMetadata?.artworkUri }, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(18.dp), iconSize = 40.dp)
+                                AlbumArt(remember(peer?.id, first.id) { peer?.let { itemOf(it, first) }?.mediaMetadata?.artworkUri }, Modifier.fillMaxWidth().aspectRatio(1f), rounded(18.dp), iconSize = 40.dp)
                                 Text(first.key.album.ifBlank { "Unknown album" }, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(ArtistNames.display(first.albumArtist.ifBlank { first.key.artist }), style = MaterialTheme.typography.bodySmall, color = Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -187,7 +187,7 @@ internal fun Pick(onClick: () -> Unit, modifier: Modifier, content: @Composable 
     val focused by source.collectIsFocusedAsState()
     val grow by animateFloatAsState(if (focused) 1.03f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "pick")
     val fill by animateColorAsState(if (focused) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent, label = "fill")
-    val shape = RoundedCornerShape(24.dp)
+    val shape = rounded(24.dp)
     androidx.compose.foundation.layout.Box(
         modifier.scale(grow).background(fill, shape).picked(focused, shape).clip(shape).clickable(source, null, onClick = onClick),
     ) { content() }

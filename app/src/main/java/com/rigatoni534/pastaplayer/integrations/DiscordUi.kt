@@ -1,9 +1,9 @@
 package com.rigatoni534.pastaplayer.integrations
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
@@ -96,9 +96,9 @@ internal fun LazyListScope.discordPage() {
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(68.dp)) {
                         if (Discord.showsCover(song)) {
-                            AlbumArt(song.cover, Modifier.size(64.dp), RoundedCornerShape(10.dp))
+                            AlbumArt(song.cover, Modifier.size(64.dp), rounded(10.dp))
                             if (Discord.badge) AppIcon(Modifier.align(Alignment.BottomEnd).size(24.dp).clip(CircleShape))
-                        } else AppIcon(Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)))
+                        } else AppIcon(Modifier.size(64.dp).clip(rounded(10.dp)))
                     }
                     Spacer(Modifier.width(14.dp))
                     Column {

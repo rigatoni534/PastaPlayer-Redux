@@ -145,7 +145,7 @@ fun SmartBurstOverlay(modifier: Modifier = Modifier) {
         val grow = 1f + p * (2.4f * far / max(1f, minOf(r.width, r.height)))
         val w = r.width * (1f + (grow - 1f) * 0.55f)
         val h = r.height * grow
-        val corner = 24.dp.toPx() * (1f + p * 6f)
+        val corner = 24.dp.rounded().toPx() * (1f + p * 6f)
         drawRoundRect(
             color = burst.color.copy(alpha = (burst.color.alpha * (1f - p)).coerceIn(0f, 1f) * 0.9f),
             topLeft = Offset(r.center.x - w / 2, r.center.y - h / 2),

@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.playlists
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -91,7 +92,7 @@ internal fun FavoritesArt(modifier: Modifier, shape: Shape, iconSize: Dp = 24.dp
 internal fun androidx.compose.foundation.lazy.LazyListScope.favoritesRow(open: () -> Unit) {
     item(key = "favorites") {
         ListRow(onClick = open, modifier = expressiveItem()) {
-            FavoritesArt(Modifier.size(54.dp), androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+            FavoritesArt(Modifier.size(54.dp), rounded(14.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text("Favorites", style = MaterialTheme.typography.bodyLarge)

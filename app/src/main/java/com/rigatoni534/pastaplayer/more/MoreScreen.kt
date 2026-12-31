@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.more
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import com.rigatoni534.pastaplayer.ui.LocalWide
 import com.rigatoni534.pastaplayer.Device
 import androidx.compose.material3.LocalContentColor
@@ -282,7 +283,7 @@ private fun StatTile(count: Int, label: String, shape: RoundedPolygon, @Drawable
         delay(100L + index * 90L)
         pop.animateTo(1f, spatial)
     }
-    val tile = RoundedCornerShape(24.dp)
+    val tile = rounded(24.dp)
     val iconShape = shape.toShape()
     Surface(
         shape = tile,
@@ -317,7 +318,7 @@ private fun AboutCard(ready: LibraryState.Ready?) {
     val context = LocalContext.current
     val c = MaterialTheme.colorScheme
     val spin = rememberSpin(true, periodMillis = 40_000)
-    Surface(shape = RoundedCornerShape(32.dp), color = c.accentCard, contentColor = c.onAccentCard, modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+    Surface(shape = rounded(32.dp), color = c.accentCard, contentColor = c.onAccentCard, modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
         Column(Modifier.padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(96.dp).clip(MaterialShapes.Cookie12Sided.toShape()).graphicsLayer { rotationZ = spin.value }) {
@@ -364,7 +365,7 @@ private fun LinkTile(@DrawableRes icon: Int, label: String, shape: RoundedPolygo
     Column(
         modifier
             .pressSquish(press, 0.92f)
-            .clip(RoundedCornerShape(pressedCorner(press, 16.dp, 28.dp)))
+            .clip(rounded(pressedCorner(press, 16.dp, 28.dp)))
             .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onClick)
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

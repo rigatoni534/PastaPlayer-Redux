@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.ui.glass
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.compose.foundation.layout.WindowInsets
 import com.rigatoni534.pastaplayer.ui.LocalWide
 import com.rigatoni534.pastaplayer.ui.LocalPageSides
@@ -65,7 +66,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
@@ -490,7 +490,7 @@ fun Checkbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: 
     val source = remember { MutableInteractionSource() }
     val lift = pressLift(source, enabled && onCheckedChange != null)
     val on by animateFloatAsState(if (checked) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 600f), label = "check")
-    val shape = RoundedCornerShape(8.dp)
+    val shape = rounded(8.dp)
     Box(
         modifier
             .padding(8.dp)
@@ -637,7 +637,7 @@ fun OutlinedTextField(
         return
     }
     val c = MaterialTheme.colorScheme
-    val glassShape = RoundedCornerShape(20.dp)
+    val glassShape = rounded(20.dp)
     val clear = Color.Transparent
     // A pane of glass with no outline; the label floats inside it.
     Column(modifier) {
@@ -811,7 +811,7 @@ fun AlertDialog(
         icon = icon?.let { i -> { InDialog(i) } },
         title = title?.let { t -> { InDialog(t) } },
         text = text?.let { t -> { InDialog(t) } },
-        shape = RoundedCornerShape(34.dp),
+        shape = rounded(34.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
         tonalElevation = 0.dp,
     )
@@ -836,7 +836,7 @@ private fun GlassAlert(
     LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 420f)) }
     androidx.activity.compose.BackHandler(onBack = onDismissRequest)
     val c = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(34.dp)
+    val shape = rounded(34.dp)
     Box(
         Modifier.fillMaxSize()
             .drawBehind { drawRect(Color.Black.copy(alpha = 0.38f * appear.value.coerceIn(0f, 1f))) }
@@ -920,7 +920,7 @@ fun ModalBottomSheet(
     if (floated) return
     M3ModalBottomSheet(
         onDismissRequest = onDismissRequest, modifier = modifier, sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp),
+        shape = rounded(topStart = 34.dp, topEnd = 34.dp),
         // Nearly solid: the blur behind is off on some phones (and in battery saver), and lists
         // in a sheet mustn't mix with the text underneath.
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.93f),
@@ -993,7 +993,7 @@ private fun GlassSheet(onDismissRequest: () -> Unit, modifier: Modifier, content
             }
         }
     }
-    val shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
+    val shape = rounded(topStart = 34.dp, topEnd = 34.dp)
     // Without the blur (before Android 12) the glass is nearly solid, so lists stay readable.
     val tint = if (android.os.Build.VERSION.SDK_INT >= 31) 0.6f else 0.92f
     Box(
@@ -1059,7 +1059,7 @@ fun DropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modi
     }
     M3DropdownMenu(
         expanded = expanded, onDismissRequest = onDismissRequest, modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
+        shape = rounded(22.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
         tonalElevation = 0.dp,
     ) {
@@ -1093,7 +1093,7 @@ fun DatePickerDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = { InDialog { BlurBehindWindow(); confirmButton() } },
         dismissButton = dismissButton?.let { d -> { InDialog(d) } },
-        shape = RoundedCornerShape(34.dp),
+        shape = rounded(34.dp),
         tonalElevation = 0.dp,
         colors = androidx.compose.material3.DatePickerDefaults.colors(containerColor = translucent),
     ) {
@@ -1108,4 +1108,4 @@ fun glassMenuColor(): Color =
     if (glassActive()) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f) else androidx.compose.material3.MenuDefaults.containerColor
 
 @Composable
-fun glassMenuShape(): Shape = if (glassActive()) RoundedCornerShape(22.dp) else androidx.compose.material3.MenuDefaults.shape
+fun glassMenuShape(): Shape = if (glassActive()) rounded(22.dp) else androidx.compose.material3.MenuDefaults.shape

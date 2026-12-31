@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.player
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import com.kyant.backdrop.Backdrop
 import androidx.compose.ui.graphics.RectangleShape
 import com.rigatoni534.pastaplayer.ui.rememberFrost
@@ -54,7 +55,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -311,12 +311,12 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
         fun cornerPx(): Float {
             // With the lyrics open it's small, and a square's corners stay square.
             val front = when (prefs.coverShape) {
-                CoverShape.Rounded -> with(density) { round.value.toPx() }
+                CoverShape.Rounded -> with(density) { round.value.rounded().toPx() }
                 CoverShape.Circle -> coverRect().width / 2
-                CoverShape.Square -> with(density) { 6.dp.toPx() }
+                CoverShape.Square -> with(density) { 6.dp.rounded().toPx() }
             }
             val header = when (prefs.coverShape) {
-                CoverShape.Rounded -> with(density) { 22.dp.toPx() }
+                CoverShape.Rounded -> with(density) { 22.dp.rounded().toPx() }
                 CoverShape.Circle -> coverRect().width / 2
                 CoverShape.Square -> front
             }
@@ -412,10 +412,10 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
                             translationY = (1f - sheet.stage(0.4f, 1f)) * 40.dp.toPx()
                         }
                         .then(
-                            if (clearControls) Modifier.glassOver(behind, RoundedCornerShape(38.dp), c.surfaceContainer, tintAlpha = 0.42f, blur = 12.dp, refraction = 24.dp, sheen = true)
-                            else Modifier.frosted(frost, RoundedCornerShape(38.dp), c.surfaceContainer, plain = solidity, grain = frosty != null),
+                            if (clearControls) Modifier.glassOver(behind, rounded(38.dp), c.surfaceContainer, tintAlpha = 0.42f, blur = 12.dp, refraction = 24.dp, sheen = true)
+                            else Modifier.frosted(frost, rounded(38.dp), c.surfaceContainer, plain = solidity, grain = frosty != null),
                         )
-                        .clip(RoundedCornerShape(38.dp)),
+                        .clip(rounded(38.dp)),
                 ) { QueueList(Modifier.padding(top = 18.dp), small = true) }
             }
             Column(
@@ -431,12 +431,12 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
                     .then(
                         when {
                             clearControls -> Modifier.glassOver(
-                                behind, RoundedCornerShape(38.dp), c.surfaceContainer, tintAlpha = 0.42f, blur = 12.dp, refraction = 24.dp, sheen = true,
+                                behind, rounded(38.dp), c.surfaceContainer, tintAlpha = 0.42f, blur = 12.dp, refraction = 24.dp, sheen = true,
                             )
-                            else -> Modifier.frosted(frost, RoundedCornerShape(38.dp), c.surfaceContainer, plain = solidity, grain = frosty != null)
+                            else -> Modifier.frosted(frost, rounded(38.dp), c.surfaceContainer, plain = solidity, grain = frosty != null)
                         },
                     )
-                    .clip(RoundedCornerShape(38.dp))
+                    .clip(rounded(38.dp))
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -500,7 +500,7 @@ private fun TopBar(item: MediaItem, frost: Backdrop?, sheet: PlayerSheet, onOpen
                     layout(size.maxWidth, size.maxHeight) { p.place(-over, -over) }
                 }
                 .then(
-                    if (glass != null) Modifier.glassOver(glass, RoundedCornerShape(0.dp), c.surfaceContainer, tintAlpha = 0.34f, blur = 10.dp, refraction = 24.dp, highlight = Highlight(alpha = 0f))
+                    if (glass != null) Modifier.glassOver(glass, rounded(0.dp), c.surfaceContainer, tintAlpha = 0.34f, blur = 10.dp, refraction = 24.dp, highlight = Highlight(alpha = 0f))
                     else Modifier.frosted(frost, RectangleShape, c.surfaceContainer, plain = if (LocalFrost.current) FrostTint else 0.86f),
                 ),
         )
@@ -532,7 +532,7 @@ private fun TopBar(item: MediaItem, frost: Backdrop?, sheet: PlayerSheet, onOpen
                             name,
                             MaterialTheme.typography.titleSmall,
                             Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(rounded(8.dp))
                                 .clickable(enabled = item.albumId != null) { item.albumId?.let(onOpenAlbum) }
                                 .padding(horizontal = 6.dp),
                         )
@@ -632,7 +632,7 @@ private fun CoverArt(
             AlbumArt(
                 it.cover,
                 Modifier.fillMaxSize().graphicsLayer {
-                    shape = RoundedCornerShape(corner())
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(corner())
                     clip = true
                 },
                 androidx.compose.ui.graphics.RectangleShape,
@@ -642,7 +642,7 @@ private fun CoverArt(
         }
         Box(
             Modifier.fillMaxSize().graphicsLayer {
-                shape = RoundedCornerShape(corner())
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(corner())
                 clip = true
             },
             contentAlignment = Alignment.BottomCenter,

@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
@@ -27,7 +28,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -93,14 +93,14 @@ internal fun TvStats(onBack: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(Between),
     ) {
         ListeningTime(Modifier.width(TimeWidth).fillMaxHeight().padding(24.dp))
-        Leaderboards(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(32.dp)))
+        Leaderboards(Modifier.weight(1f).fillMaxHeight().clip(rounded(32.dp)))
     }
 }
 
 /** The two halves of the page. */
 private object SideBySide : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = with(density) {
-        val round = CornerRadius(32.dp.toPx())
+        val round = CornerRadius(32.dp.rounded().toPx())
         val left = TimeWidth.toPx()
         Outline.Generic(Path().apply {
             addRoundRect(RoundRect(Rect(0f, 0f, left, size.height), round))
@@ -141,7 +141,7 @@ private fun ListeningTime(modifier: Modifier) {
         // Left and right go from bar to bar, and past the last one on to the leaderboards.
         val source = remember { MutableInteractionSource() }
         val focused by source.collectIsFocusedAsState()
-        val shape = RoundedCornerShape(20.dp)
+        val shape = rounded(20.dp)
         Box(
             Modifier.fillMaxWidth()
                 .onFocusChanged {
@@ -174,7 +174,7 @@ private fun RowScope.RangeButton(label: String, on: Boolean, modifier: Modifier,
     val round by animateFloatAsState(if (on) 22f else 12f, spring, label = "corner")
     val fill by animateColorAsState(if (focused) c.primary else if (on) c.primaryContainer else c.secondaryContainer, label = "fill")
     val ink by animateColorAsState(if (focused) c.onPrimary else if (on) c.onPrimaryContainer else c.onSecondaryContainer, label = "ink")
-    val shape = RoundedCornerShape(round.coerceAtLeast(0f).dp)
+    val shape = rounded(round.coerceAtLeast(0f).dp)
     Box(
         Modifier.weight(wide.coerceAtLeast(0.1f)).height(44.dp).background(fill, shape).picked(focused, shape).clip(shape)
             .onFocusChanged { if (it.isFocused) onPick() }.then(modifier).clickable(source, null, onClick = onPick),
@@ -215,7 +215,7 @@ private fun Leaderboards(modifier: Modifier) {
             for ((i, s) in list.take(if (all) list.size else Few).withIndex()) item(key = "$b $i") {
                 val source = remember { MutableInteractionSource() }
                 val focused by source.collectIsFocusedAsState()
-                val shape = RoundedCornerShape(18.dp)
+                val shape = rounded(18.dp)
                 Box(
                     Modifier.fillMaxWidth().then(if (i == Few) Modifier.focusRequester(more[b]) else Modifier)
                         .background(Color.White.copy(alpha = if (focused) 0.1f else 0f), shape).picked(focused, shape).focusable(interactionSource = source).padding(horizontal = 8.dp),

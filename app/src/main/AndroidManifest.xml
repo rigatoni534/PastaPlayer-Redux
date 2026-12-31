@@ -13,6 +13,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- The little vibrations under your finger. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- Staying awake while the TV plays songs from this phone. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- And staying reachable while it's browsing them (the second is what that kind of service asks for). -->

@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.home
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -63,7 +64,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -252,7 +252,7 @@ private fun ListeningCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val stats = rememberListeningSummary()
     val press = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(pressedCorner(press, 28.dp, 40.dp))
+    val shape = rounded(pressedCorner(press, 28.dp, 40.dp))
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().pressSquish(press, 0.97f),
@@ -308,7 +308,7 @@ private fun ArtistRow(artists: List<Artist>, onOpen: (Artist) -> Unit) {
                 Modifier
                     .width(104.dp)
                     .pressSquish(press, 0.92f)
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(rounded(20.dp))
                     .smartTap(MaterialTheme.colorScheme.secondaryContainer)
                     .clickable(interactionSource = press, indication = LocalIndication.current) { onOpen(artist) }
                     .padding(vertical = 8.dp),
@@ -347,7 +347,7 @@ private fun ShuffleAllCard(count: Int, modifier: Modifier = Modifier, onClick: (
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().pressSquish(press, 0.97f),
-        shape = RoundedCornerShape(pressedCorner(press, 32.dp, 48.dp)),
+        shape = rounded(pressedCorner(press, 32.dp, 48.dp)),
         interactionSource = press,
         color = c.accentCard,
         contentColor = c.onAccentCard,

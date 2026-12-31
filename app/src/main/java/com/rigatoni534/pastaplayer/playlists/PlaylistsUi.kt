@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.playlists
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenuItem
@@ -118,7 +118,7 @@ internal fun LazyListScope.playlistList(playlists: List<Playlist>, library: Libr
     itemsIndexed(playlists, key = { _, p -> "playlist:${p.id}" }) { i, playlist ->
         ListRow(onClick = { open(playlist) }, modifier = expressiveItem(), index = i, count = playlists.size) {
             val songs = remember(playlist, library) { playlist.songs.mapNotNull(library::song) }
-            PlaylistArt(songs, Modifier.size(54.dp), RoundedCornerShape(14.dp))
+            PlaylistArt(songs, Modifier.size(54.dp), rounded(14.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(playlist.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -236,13 +236,13 @@ internal fun PlaylistPage(playlist: Playlist, library: LibraryState.Ready, onBac
                     Modifier
                         .fillMaxWidth()
                         .padding(bottom = 8.dp)
-                        .glassPane(RoundedCornerShape(32.dp))
+                        .glassPane(rounded(32.dp))
                         .then(if (glassActive()) Modifier.padding(16.dp) else Modifier),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val art = Modifier.fillMaxWidth(if (LocalWide.current) 1f else 0.6f).aspectRatio(1f)
-                    if (favorites) FavoritesArt(art, RoundedCornerShape(28.dp), iconSize = 96.dp)
-                    else PlaylistArt(songs, art, RoundedCornerShape(28.dp), iconSize = 64.dp)
+                    if (favorites) FavoritesArt(art, rounded(28.dp), iconSize = 96.dp)
+                    else PlaylistArt(songs, art, rounded(28.dp), iconSize = 64.dp)
                     if (songs.isNotEmpty()) PlayButtons(
                         onPlay = { PlayerController.play(songs) },
                         onShuffle = { PlayerController.play(songs, shuffled = true) },

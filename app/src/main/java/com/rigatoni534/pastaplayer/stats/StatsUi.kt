@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.stats
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import com.rigatoni534.pastaplayer.Device
 import com.rigatoni534.pastaplayer.sync.Sync
 import android.content.Context
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -229,7 +229,7 @@ internal fun BarChart(range: StatsRange, bars: List<Long>, picked: Int?, height:
                 val t = (grow.value * 1.5f - 0.5f * i / bars.size).coerceIn(0f, 1f)
                 val h = ((ground * v / most) * t).coerceAtLeast(3.dp.toPx())
                 val x = slot * i + (slot - w) / 2
-                val r = CornerRadius(minOf(4.dp.toPx(), w / 2))
+                val r = CornerRadius(minOf(4.dp.rounded().toPx(), w / 2))
                 val bar = Path().apply { addRoundRect(RoundRect(Rect(x, ground - h, x + w, ground), topLeft = r, topRight = r)) }
                 drawPath(bar, c.primary, alpha = if (picked == null || picked == i) 1f else 0.35f)
             }
@@ -294,7 +294,7 @@ internal fun RankRow(index: Int, s: SongStat, value: String, song: Song?) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(rounded(16.dp))
             .then(if (song != null) Modifier.clickable { PlayerController.play(listOf(song), 0) } else Modifier)
             .padding(top = 6.dp, bottom = 6.dp, end = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -318,7 +318,7 @@ internal fun RankRow(index: Int, s: SongStat, value: String, song: Song?) {
             )
         }
         Spacer(Modifier.width(10.dp))
-        AlbumArt(s.art(rememberLibrary()), Modifier.size(44.dp), RoundedCornerShape(12.dp), iconSize = 20.dp)
+        AlbumArt(s.art(rememberLibrary()), Modifier.size(44.dp), rounded(12.dp), iconSize = 20.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(s.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
+import com.rigatoni534.pastaplayer.ui.rounded
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.lerp
@@ -108,7 +110,7 @@ class PlayerSheet internal constructor(open: Boolean, private val scope: Corouti
             val t = p
             val from = mini.takeIf { it.width > 0f }
                 ?: with(density) { Rect(18f * this.density, size.height - 160f * this.density, size.width - 18f * this.density, size.height - 96f * this.density) }
-            val r = lerp(miniRadius, with(density) { 40f * this.density }, stage(0f, 0.3f)) * (1f - stage(0.7f, 1f))
+            val r = lerp(miniRadius, with(density) { 40.dp.rounded().toPx() }, stage(0f, 0.3f)) * (1f - stage(0.7f, 1f))
             return Outline.Rounded(RoundRect(lerp(from, Rect(0f, 0f, size.width, size.height), t), CornerRadius(r, r)))
         }
     }

@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.lyrics
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import android.content.ContentUris
 import android.provider.MediaStore
 import androidx.compose.foundation.LocalIndication
@@ -59,7 +60,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -693,7 +693,7 @@ private fun LyricLineText(
             },
     ) {
         // The ripple keeps to the line; the glow doesn't.
-        Box(Modifier.matchParentSize().clip(RoundedCornerShape(20.dp)).indication(press, LocalIndication.current))
+        Box(Modifier.matchParentSize().clip(rounded(20.dp)).indication(press, LocalIndication.current))
         val vocals = synced.timing.vocals[index]
         val behind = synced.timing.backing(index)
         // Backing vocals often carry on after the next line has started: they stay lit until they're done.

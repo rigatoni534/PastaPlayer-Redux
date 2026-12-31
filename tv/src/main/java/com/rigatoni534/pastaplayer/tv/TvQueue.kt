@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
@@ -33,7 +34,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -119,7 +119,7 @@ internal fun UpNext(item: MediaItem, there: Peer?, itemOf: (Peer, QueuedSong) ->
     }
 
     val c = MaterialTheme.colorScheme
-    val card = RoundedCornerShape(32.dp)
+    val card = rounded(32.dp)
     val tone = c.surfaceContainer
     val list = rememberLazyListState()
     val rows = remember { mutableMapOf<Int, FocusRequester>() }
@@ -166,7 +166,7 @@ private fun QueueRow(song: Coming, held: Boolean, focus: FocusRequester, onOk: (
     var long by remember { mutableStateOf(false) }
     val grow by animateFloatAsState(if (held) 1.04f else if (focused) 1.02f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "row")
     val fill by animateColorAsState(if (held) c.primaryContainer else if (focused) c.secondaryContainer else Color.Transparent, label = "fill")
-    val shape = RoundedCornerShape(12.dp)
+    val shape = rounded(12.dp)
     Row(
         Modifier.fillMaxWidth().scale(grow).focusRequester(focus)
             .onPreviewKeyEvent { e ->
@@ -197,7 +197,7 @@ private fun QueueRow(song: Coming, held: Boolean, focus: FocusRequester, onOk: (
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AlbumArt(song.art, Modifier.size(36.dp), RoundedCornerShape(8.dp), iconSize = 18.dp)
+        AlbumArt(song.art, Modifier.size(36.dp), rounded(8.dp), iconSize = 18.dp)
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Text(song.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(song.artist, style = MaterialTheme.typography.bodySmall, color = Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)

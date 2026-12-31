@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.settings
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -62,7 +63,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -1128,7 +1128,7 @@ private fun UltraCard(settings: AppSettings, onChange: SettingsChange, enabled: 
     Surface(
         onClick = { onToggle(!on) },
         enabled = enabled,
-        shape = RoundedCornerShape(28.dp),
+        shape = rounded(28.dp),
         color = if (on) colors.tertiaryContainer else colors.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f),
     ) {

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -53,7 +52,7 @@ fun ThemePresetRow(settings: AppSettings, onChange: ((AppSettings) -> AppSetting
             Column(
                 Modifier
                     .width(76.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(rounded(16.dp))
                     .clickable {
                         onChange {
                             it.copy(

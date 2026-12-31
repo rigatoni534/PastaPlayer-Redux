@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.integrations
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.DrawableRes
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -103,7 +103,7 @@ internal fun WidgetPreview(enabled: Boolean, prefs: LyricsPrefs) {
     val cover = item?.cover
     MaterialTheme(colorScheme = rememberCoverScheme(cover), typography = MaterialTheme.typography, motionScheme = MaterialTheme.motionScheme, shapes = MaterialTheme.shapes) {
         val c = MaterialTheme.colorScheme
-        Surface(shape = RoundedCornerShape(32.dp), color = c.surfaceContainerHigh, contentColor = c.onSurface, modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = rounded(32.dp), color = c.surfaceContainerHigh, contentColor = c.onSurface, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Record(cover)
@@ -241,7 +241,7 @@ private fun RowScope.PushButton(@DrawableRes icon: Int, label: String, share: Fl
         Modifier
             .weight(width.coerceAtLeast(0.1f))
             .fillMaxHeight()
-            .clip(RoundedCornerShape(round.coerceAtLeast(0f).dp))
+            .clip(rounded(round.coerceAtLeast(0f).dp))
             .background(color)
             .clickable(press, ripple(), onClick = onClick),
         contentAlignment = Alignment.Center,

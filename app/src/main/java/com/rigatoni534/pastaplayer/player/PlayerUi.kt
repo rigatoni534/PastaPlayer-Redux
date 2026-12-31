@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.player
 
+import com.rigatoni534.pastaplayer.ui.rounded
 import com.rigatoni534.pastaplayer.ui.LocalWide
 import com.rigatoni534.pastaplayer.VolumeBar
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +40,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -124,11 +124,11 @@ fun MiniPlayer(backdrop: Backdrop?, frost: Backdrop?, sheet: PlayerSheet, onOpen
     val item = PlayerController.current ?: return
     val c = MaterialTheme.colorScheme
     val press = remember { MutableInteractionSource() }
-    val shape = if (backdrop != null) CircleShape else RoundedCornerShape(pressedCorner(press, 20.dp, 32.dp))
+    val shape = if (backdrop != null) CircleShape else rounded(pressedCorner(press, 20.dp, 32.dp))
     val motion = MaterialTheme.motionScheme
     val spin = rememberSpin(PlayerController.isPlaying)
     sheet.miniSpin = { spin.value }
-    sheet.miniRadius = with(LocalDensity.current) { (if (backdrop != null) 32.dp else 20.dp).toPx() }
+    sheet.miniRadius = with(LocalDensity.current) { (if (backdrop != null) 32.dp else 20.dp.rounded()).toPx() }
     val screen = LocalWindowInfo.current.containerSize.height.toFloat()
     val surface = if (backdrop != null) {
         Modifier.glassOver(backdrop, shape, c.surfaceContainer, tintAlpha = 0.5f, blur = 8.dp, refraction = 18.dp, highlight = Highlight(alpha = 0.3f), keepHighlight = true)
@@ -279,7 +279,7 @@ internal fun QueueList(modifier: Modifier = Modifier, small: Boolean = false) {
 internal fun UpNextPanel(backdrop: Backdrop?, frost: Backdrop?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val item = PlayerController.current ?: return
     val c = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(28.dp)
+    val shape = rounded(28.dp)
     Column(
         modifier
             .then(
@@ -296,9 +296,9 @@ internal fun UpNextPanel(backdrop: Backdrop?, frost: Backdrop?, onOpen: () -> Un
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .pressSquish(press, 0.96f)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(rounded(20.dp))
                 .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onOpen),
-        ) { AlbumArt(it.cover, Modifier.fillMaxSize(), RoundedCornerShape(20.dp), iconSize = 64.dp) }
+        ) { AlbumArt(it.cover, Modifier.fillMaxSize(), rounded(20.dp), iconSize = 64.dp) }
         QueueList(Modifier.weight(1f), small = true)
     }
 }
@@ -310,11 +310,11 @@ private fun QueueRow(item: MediaItem, current: Boolean, played: Boolean, onClick
         onClick = onClick,
         // Songs already played are faded back.
         modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).graphicsLayer { alpha = if (played) 0.55f else 1f },
-        shape = RoundedCornerShape(16.dp),
+        shape = rounded(16.dp),
         color = if (current) c.secondaryContainer else Color.Transparent,
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            AlbumArt(item.cover, Modifier.size(44.dp), RoundedCornerShape(10.dp), iconSize = 20.dp)
+            AlbumArt(item.cover, Modifier.size(44.dp), rounded(10.dp), iconSize = 20.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
