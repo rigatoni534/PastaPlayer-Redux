@@ -56,6 +56,18 @@ object PcFiles {
     /** Closes the app. */
     var quit: () -> Unit = { kotlin.system.exitProcess(0) }
 
+    /** Asks for a file to open. */
+    fun chooseFile(): File? {
+        if (mac) {
+            val dialog = FileDialog(null as Frame?, "Open a file", FileDialog.LOAD).apply { isVisible = true }
+            val dir = dialog.directory
+            val name = dialog.file
+            return if (dir != null && name != null) File(dir, name).takeIf { it.isFile } else null
+        }
+        val chooser = JFileChooser(home).apply { dialogTitle = "Open a file" }
+        return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile?.takeIf { it.isFile } else null
+    }
+
     fun chooseFolder(start: File?): File? {
         if (mac) {
             val prev = System.getProperty("apple.awt.fileDialogForDirectories")

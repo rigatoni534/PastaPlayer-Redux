@@ -117,7 +117,7 @@ object MoreRequests {
 private enum class MorePage(val title: String) { Snow("Snow"), Stats("Statistics") }
 
 /** The More tab's blocks. Ones with a section get its name over them, and join into a group with their neighbours. */
-private object MoreLayout {
+internal object MoreLayout {
     val specs = listOf(
         BlockSpec("about", "About PastaPlayer", R.drawable.ms_info, listOf(BlockSize.Small, BlockSize.Normal)),
         BlockSpec("updates", "Updates", R.drawable.ms_download, canHide = false),

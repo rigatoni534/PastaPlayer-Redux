@@ -19,6 +19,23 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import com.rigatoni534.pastaplayer.playback.Equalizer
 import com.rigatoni534.pastaplayer.sync.Group
+import android.os.Build
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
+import com.rigatoni534.pastaplayer.AppChannel
+import com.rigatoni534.pastaplayer.settings.BuiltInPresets
+import com.rigatoni534.pastaplayer.settings.Control
+import com.rigatoni534.pastaplayer.settings.Here
+import com.rigatoni534.pastaplayer.settings.PageId
+import com.rigatoni534.pastaplayer.settings.Preset
+import com.rigatoni534.pastaplayer.settings.Presets
+import com.rigatoni534.pastaplayer.settings.SettingItem
+import com.rigatoni534.pastaplayer.settings.Where
+import com.rigatoni534.pastaplayer.settings.pagesFor
+import com.rigatoni534.pastaplayer.settings.sectionsOf
+import com.rigatoni534.pastaplayer.update.UpdateNotice
+import kotlinx.coroutines.launch
 import com.rigatoni534.pastaplayer.sync.Sync
 import kotlin.math.roundToInt
 import androidx.annotation.DrawableRes
@@ -71,36 +88,36 @@ import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.settings.SettingsChange
 import com.rigatoni534.pastaplayer.ui.frosted
 
-/** The pages of the settings, under the same headings as on the phone and the PC. */
-private enum class Page(val title: String, val heading: String, @param:DrawableRes val icon: Int) {
-    Look("Look & feel", "Appearance", R.drawable.ms_palette),
-    Snow("Snow", "Appearance", R.drawable.ms_ac_unit),
-    Lyrics("Lyrics", "Music", R.drawable.ms_lyrics),
-    Equalizer("Equalizer", "Music", R.drawable.ms_equalizer),
-    Sync("Sync group", "Connected", R.drawable.ms_sync),
-}
-
-/** Each page gets its own Material shape. */
+/** Each page gets its own Material shape, the same as on the phone and the PC where they're drawn. */
 @Composable
-private fun Page.shape(): Shape = when (this) {
-    Page.Look -> MaterialShapes.Cookie9Sided
-    Page.Snow -> MaterialShapes.Clover4Leaf
-    Page.Lyrics -> MaterialShapes.Puffy
-    Page.Equalizer -> MaterialShapes.Flower
-    Page.Sync -> MaterialShapes.Clover8Leaf
+private fun PageId.tvShape(): Shape = when (this) {
+    PageId.Look -> MaterialShapes.Cookie9Sided
+    PageId.Presets -> MaterialShapes.Sunny
+    PageId.Glass -> MaterialShapes.Clover4Leaf
+    PageId.Layouts -> MaterialShapes.Cookie4Sided
+    PageId.Snow -> MaterialShapes.SoftBurst
+    PageId.Player -> MaterialShapes.Cookie6Sided
+    PageId.Lyrics -> MaterialShapes.Puffy
+    PageId.Library -> MaterialShapes.Cookie12Sided
+    PageId.Sound -> MaterialShapes.Flower
+    PageId.Devices -> MaterialShapes.Clover8Leaf
+    PageId.Connections -> MaterialShapes.Pentagon
+    PageId.Notifications -> MaterialShapes.Cookie7Sided
+    PageId.About -> MaterialShapes.Gem
 }.toShape()
 
 /**
  * The TV's settings: the pages on the left, and the one the remote's on open beside them, as the
- * PC does it in a wide window. Right goes into a page, and back comes out of it.
+ * PC does it in a wide window. Right goes into a page, and back comes out of it. What's on the pages
+ * is the same list the phone and the PC show, with the parts a TV has no use for left out.
  */
 @Composable
 internal fun TvSettings(settings: AppSettings, change: SettingsChange, shapes: Backdrop?, onBack: () -> Unit) {
-    // Snow's only offered in season, as on the phone.
-    val pages = Page.entries.filter { it != Page.Snow || snowSeason() }
-    var page by remember { mutableStateOf(Page.Look) }
+    val here = Here(Where.Tv, "TV", season = snowSeason(), materialYou = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, discord = false)
+    val pages = pagesFor(settings, here)
+    var page by remember { mutableStateOf(PageId.Look) }
     var inside by remember { mutableStateOf(false) }
-    val rows = remember { Page.entries.associateWith { FocusRequester() } }
+    val rows = remember { PageId.entries.associateWith { FocusRequester() } }
     // Laying out a screen takes over until it's done.
     var editing by remember { mutableStateOf<ScreenId?>(null) }
     val laying = editing
@@ -123,33 +140,173 @@ internal fun TvSettings(settings: AppSettings, change: SettingsChange, shapes: B
         ) {
             Text("Settings", Modifier.padding(start = 10.dp, top = 4.dp), style = MaterialTheme.typography.headlineMediumEmphasized, fontWeight = FontWeight.SemiBold)
             pages.forEachIndexed { i, p ->
-                if (i == 0 || pages[i - 1].heading != p.heading) {
-                    Text(p.heading, Modifier.padding(start = 12.dp, top = 12.dp, bottom = 2.dp), style = MaterialTheme.typography.labelLarge, color = c.primary)
+                if (i == 0 || pages[i - 1].group != p.group) {
+                    Text(p.group.title, Modifier.padding(start = 12.dp, top = 12.dp, bottom = 2.dp), style = MaterialTheme.typography.labelLarge, color = c.primary)
                 }
                 Category(p, p == page, rows.getValue(p)) { page = p }
             }
         }
+        // Each page starts at its top.
+        val scroll = remember(page) { androidx.compose.foundation.ScrollState(0) }
         Column(
             Modifier.weight(1f).fillMaxHeight().frosted(shapes, card, c.surfaceContainer, plain = plain)
                 .onFocusChanged { inside = it.hasFocus }.focusGroup()
-                .verticalScroll(rememberScrollState()).padding(20.dp),
+                .verticalScroll(scroll).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(page.title, Modifier.padding(start = 12.dp, bottom = 6.dp), style = MaterialTheme.typography.headlineSmallEmphasized, fontWeight = FontWeight.SemiBold)
-            when (page) {
-                Page.Look -> LookPage(settings, change) { editing = it }
-                Page.Snow -> SnowPage(settings, change)
-                Page.Lyrics -> LyricsPage(settings, change)
-                Page.Equalizer -> EqualizerPage(settings, change)
-                Page.Sync -> SyncPage()
+            for (section in sectionsOf(page, settings, here)) {
+                section.title?.let { Text(it, Modifier.padding(start = 14.dp, top = 10.dp, bottom = 2.dp), style = MaterialTheme.typography.labelLarge, color = c.primary) }
+                for (item in section.items) {
+                    androidx.compose.runtime.key(item.id) { Item(item, settings, change, here) { editing = it } }
+                }
             }
         }
     }
 }
 
+/** One setting, with a row a remote can work. */
+@Composable
+private fun Item(item: SettingItem, settings: AppSettings, change: SettingsChange, here: Here, edit: (ScreenId) -> Unit) {
+    when (item.id) {
+        "presets.list" -> return PresetRows(settings, change)
+        "sound.equalizer" -> return EqualizerPage(settings, change)
+        "devices.sync" -> return SyncRows()
+        "about.updates" -> return UpdateRow()
+    }
+    val about = item.about(settings, here)
+    val enabled = item.enabled(settings, here)
+    when (val control = item.control) {
+        is Control.Toggle -> {
+            val on = control.get(settings)
+            Toggle(item.icon, item.title, about, on, enabled = enabled) { change { control.set(it, !on) } }
+        }
+        is Control.Slide -> {
+            val value = control.get(settings)
+            Slide(item.icon, item.title, control.says(value), value, control.range.start, control.tvTop, control.step, enabled) { v -> change { control.set(it, v) } }
+        }
+        is Control.Choice -> {
+            val names = control.names(settings)
+            val at = control.picked(settings)
+            Step(item.icon, item.title, about, names.getOrNull(at) ?: "Your own", enabled) { by ->
+                change { control.pick(it, if (at < 0) 0 else Math.floorMod(at + by, names.size)) }
+            }
+        }
+        is Control.Colour -> {
+            val now = control.get(settings)
+            val at = control.swatches.indexOf(now)
+            fun step(by: Int) = change { control.set(it, control.swatches[if (at < 0) 0 else Math.floorMod(at + by, control.swatches.size)]) }
+            Choice(item.icon, item.title, "Left and right to step through them", onClick = { if (enabled) step(1) }, modifier = Modifier.sideways(enabled, ::step), enabled = enabled) {
+                if (now == null) Text("‹  Usual  ›", style = MaterialTheme.typography.titleMedium)
+                else Box(Modifier.size(28.dp).background(Color(now), CircleShape))
+            }
+        }
+        is Control.Link -> {
+            val screen = when (item.id) {
+                "layouts.player" -> ScreenId.NowPlaying
+                "layouts.ready" -> ScreenId.Home
+                else -> return
+            }
+            Choice(item.icon, item.title, about, onClick = { edit(screen) }) { Icon(painterResource(R.drawable.ms_arrow_right), null) }
+        }
+        is Control.Note -> Note(about)
+        is Control.Reset -> Choice(item.icon, item.title, about, onClick = { change(control.apply) }) {}
+        is Control.Many, is Control.Custom -> Unit
+    }
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(text, Modifier.padding(start = 14.dp, top = 6.dp), style = MaterialTheme.typography.bodySmall, color = Soft)
+}
+
+/** Left and right on the remote, as steps back and on. */
+private fun Modifier.sideways(enabled: Boolean, step: (Int) -> Unit): Modifier = onPreviewKeyEvent { e ->
+    val by = when (e.key) {
+        Key.DirectionLeft -> -1
+        Key.DirectionRight -> 1
+        else -> return@onPreviewKeyEvent false
+    }
+    // Off, left still goes back to the list of pages.
+    if (!enabled) return@onPreviewKeyEvent false
+    if (e.type == KeyEventType.KeyDown) step(by)
+    true
+}
+
+/** One of several: left, right and OK step through them. */
+@Composable
+private fun Step(@DrawableRes icon: Int, title: String, text: String, now: String, enabled: Boolean = true, step: (Int) -> Unit) {
+    Choice(icon, title, text.ifEmpty { "Left and right to change it" }, onClick = { if (enabled) step(1) }, modifier = Modifier.sideways(enabled, step), enabled = enabled) {
+        Text("‹  $now  ›", style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** The presets to use. Saving, renaming and sharing them is for the phone and the PC, which have keyboards. */
+@Composable
+private fun PresetRows(settings: AppSettings, change: SettingsChange) {
+    val context = LocalContext.current
+    val saved by remember { Presets.list(context) }.collectAsState(emptyList())
+    var before by remember { mutableStateOf<Preset?>(null) }
+
+    @Composable
+    fun row(preset: Preset) {
+        val used = remember(preset, settings) { Presets.apply(preset, settings) == settings }
+        val seed = remember(preset) { Presets.apply(preset, AppSettings()).seedColor }
+        Choice(R.drawable.ms_auto_awesome, preset.name, if (used) "In use" else "Press OK to use it", onClick = {
+            before = Presets.of("Before", settings)
+            change { Presets.apply(preset, it) }
+        }) {
+            Box(Modifier.size(28.dp).background(Color(seed), CircleShape))
+        }
+    }
+    before?.let { old ->
+        Choice(R.drawable.ms_history, "Undo", "Back to how it looked", onClick = {
+            change { Presets.apply(old, it) }
+            before = null
+        }) {}
+    }
+    if (saved.isNotEmpty()) {
+        Note("Yours")
+        for (preset in saved) androidx.compose.runtime.key("mine", preset.name) { row(preset) }
+    }
+    Note("To start from")
+    for (preset in BuiltInPresets.all) androidx.compose.runtime.key("ours", preset.name) { row(preset) }
+}
+
+/** The version, and a newer one if there is one. */
+@Composable
+private fun UpdateRow() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var says by remember { mutableStateOf<String?>(null) }
+    val release = UpdateNotice.release
+    val progress = UpdateNotice.progress
+    val version = AppChannel.displayVersion
+    Choice(
+        R.drawable.ms_download, "Updates",
+        when {
+            progress != null -> "Downloading… ${(progress * 100).toInt()}%"
+            UpdateNotice.error != null -> UpdateNotice.error.orEmpty()
+            release != null -> "Version ${release.version} is here. Press OK to get it"
+            else -> says ?: "You're on $version. Press OK to check"
+        },
+        onClick = {
+            if (release != null) UpdateNotice.install(context, release)
+            else scope.launch {
+                says = "Checking for updates…"
+                says = when (UpdateNotice.checkNow(version)) {
+                    null -> "Couldn't check for updates. Check your connection."
+                    true -> null
+                    false -> "You're up to date ($version)"
+                }
+            }
+        },
+    ) {}
+}
+
 /** One page's row in the list. Just being on it opens the page. */
 @Composable
-private fun Category(page: Page, open: Boolean, focus: FocusRequester, onOpen: () -> Unit) {
+private fun Category(page: PageId, open: Boolean, focus: FocusRequester, onOpen: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
@@ -161,69 +318,20 @@ private fun Category(page: Page, open: Boolean, focus: FocusRequester, onOpen: (
             .clickable(source, null, onClick = onOpen).padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.padding(end = 12.dp).size(34.dp).background(c.primaryContainer, page.shape()), contentAlignment = Alignment.Center) {
+        Box(Modifier.padding(end = 12.dp).size(34.dp).background(c.primaryContainer, page.tvShape()), contentAlignment = Alignment.Center) {
             Icon(painterResource(page.icon), null, Modifier.size(18.dp), tint = c.onPrimaryContainer)
         }
         Text(page.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
-@Composable
-private fun LookPage(settings: AppSettings, change: SettingsChange, edit: (ScreenId) -> Unit) {
-    Toggle(R.drawable.ms_album, "Buttons on the cover", "Circles on the art, with Up next beside it", settings.tvCoverButtons) {
-        change { it.copy(tvCoverButtons = !it.tvCoverButtons) }
-    }
-    Toggle(R.drawable.ms_water_drop, "Frosted glass", "Off is solid, and lighter on the TV", settings.tvFrost) {
-        change { it.copy(tvFrost = !it.tvFrost) }
-    }
-    Toggle(R.drawable.ms_interests, "Bouncing shapes", "Shapes drift behind Now Playing too", settings.tvPlayerShapes) {
-        change { it.copy(tvPlayerShapes = !it.tvPlayerShapes) }
-    }
-    Choice(R.drawable.ms_edit, "Now Playing layout", "Move and hide what's on it", onClick = { edit(ScreenId.NowPlaying) }) {
-        Icon(painterResource(R.drawable.ms_arrow_right), null)
-    }
-    Choice(R.drawable.ms_home, "Ready screen layout", "What it shows, and on which side", onClick = { edit(ScreenId.Home) }) {
-        Icon(painterResource(R.drawable.ms_arrow_right), null)
-    }
-}
-
-/** The same settings as the phone's and the PC's, and shared with them. */
-@Composable
-private fun SnowPage(settings: AppSettings, change: SettingsChange) {
-    Toggle(R.drawable.ms_ac_unit, "Snow", "Falls over the screen. Also on your other devices", settings.snowfall) {
-        change { it.copy(snowfall = !it.snowfall) }
-    }
-    Toggle(R.drawable.ms_ac_unit, "Snow on the ground", "Collects along the bottom", settings.snowPile) {
-        change { it.copy(snowPile = !it.snowPile) }
-    }
-    // The TV draws no more than twice the usual, however much the others are set to.
-    Slide(R.drawable.ms_cloud, "How much falls", amount(settings.snowRate), settings.snowRate, 0.2f, 2f) { v -> change { it.copy(snowRate = v) } }
-    Slide(R.drawable.ms_timer, "How fast it falls", "${"%.1f".format(settings.snowSpeed)}×", settings.snowSpeed, 0.3f, 2.5f) { v -> change { it.copy(snowSpeed = v) } }
-}
-
-private fun amount(rate: Float) = when {
-    rate < 0.5f -> "A few flakes"
-    rate < 0.9f -> "Light"
-    rate < 1.3f -> "Normal"
-    rate < 1.7f -> "Heavy"
-    else -> "Blizzard"
-}
-
 /** A slider with a remote: left and right move it. */
 @Composable
-private fun Slide(@DrawableRes icon: Int, title: String, says: String, value: Float, from: Float, to: Float, set: (Float) -> Unit) {
+private fun Slide(@DrawableRes icon: Int, title: String, says: String, value: Float, from: Float, to: Float, step: Float, enabled: Boolean, set: (Float) -> Unit) {
     val c = MaterialTheme.colorScheme
     Choice(
-        icon, title, says, onClick = {},
-        modifier = Modifier.onPreviewKeyEvent { e ->
-            val by = when (e.key) {
-                Key.DirectionLeft -> -0.1f
-                Key.DirectionRight -> 0.1f
-                else -> return@onPreviewKeyEvent false
-            }
-            if (e.type == KeyEventType.KeyDown) set((((value + by) * 10).roundToInt() / 10f).coerceIn(from, to))
-            true
-        },
+        icon, title, says, onClick = {}, enabled = enabled,
+        modifier = Modifier.sideways(enabled) { by -> set((((value + by * step) / step).roundToInt() * step).coerceIn(from, to)) },
     ) {
         val at = ((value - from) / (to - from)).coerceIn(0f, 1f)
         Box(Modifier.width(150.dp).height(18.dp), contentAlignment = Alignment.CenterStart) {
@@ -235,21 +343,7 @@ private fun Slide(@DrawableRes icon: Int, title: String, says: String, value: Fl
 }
 
 @Composable
-private fun LyricsPage(settings: AppSettings, change: SettingsChange) {
-    Toggle(R.drawable.ms_light_mode, "Glow", "Words light up as they're sung", settings.lyricsGlow) {
-        change { it.copy(lyricsGlow = !it.lyricsGlow) }
-    }
-    Toggle(R.drawable.ms_visibility, "Blur other lines", "Only the line being sung is sharp", settings.lyricsBlur) {
-        change { it.copy(lyricsBlur = !it.lyricsBlur) }
-    }
-    Toggle(R.drawable.ms_auto_awesome, "Full screen effects", "Posters and scenery in full screen", settings.lyricsEffects) {
-        change { it.copy(lyricsEffects = !it.lyricsEffects) }
-    }
-    Text("These are the same on all your devices.", Modifier.padding(start = 14.dp, top = 6.dp), style = MaterialTheme.typography.bodySmall, color = Soft)
-}
-
-@Composable
-private fun SyncPage() {
+private fun SyncRows() {
     val peers by Sync.node.peers.collectAsState()
     Toggle(R.drawable.ms_sync, "Sync group", "One Now Playing with your other devices", Group.on) { Group.turn(!Group.on) }
     if (!Group.on) {
@@ -280,8 +374,8 @@ private fun SyncPage() {
 }
 
 @Composable
-private fun Toggle(@DrawableRes icon: Int, title: String, text: String, on: Boolean, first: Boolean = false, flip: () -> Unit) {
-    Choice(icon, title, text, onClick = flip, first = first) {
+private fun Toggle(@DrawableRes icon: Int, title: String, text: String, on: Boolean, first: Boolean = false, enabled: Boolean = true, flip: () -> Unit) {
+    Choice(icon, title, text, onClick = { if (enabled) flip() }, first = first, enabled = enabled) {
         // The row's what's pressed; this shows which way it is.
         Switch(on, onCheckedChange = null, Modifier.focusProperties { canFocus = false })
     }
@@ -290,7 +384,7 @@ private fun Toggle(@DrawableRes icon: Int, title: String, text: String, on: Bool
 /** A row of the settings, with [end] showing where it stands. */
 @Composable
 private fun Choice(
-    @DrawableRes icon: Int, title: String, text: String, onClick: () -> Unit, modifier: Modifier = Modifier, first: Boolean = false,
+    @DrawableRes icon: Int, title: String, text: String, onClick: () -> Unit, modifier: Modifier = Modifier, first: Boolean = false, enabled: Boolean = true,
     end: @Composable () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
@@ -303,7 +397,7 @@ private fun Choice(
     val shape = rounded(24.dp)
     Row(
         modifier.fillMaxWidth().scale(grow).focusRequester(focus).background(fill, shape).picked(focused, shape).clip(shape)
-            .clickable(source, null, onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
+            .clickable(source, null, onClick = onClick).alpha(if (enabled) 1f else 0.5f).padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.padding(end = 16.dp).size(40.dp).background(c.primaryContainer, MaterialShapes.Cookie9Sided.toShape()), contentAlignment = Alignment.Center) {
@@ -311,7 +405,7 @@ private fun Choice(
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(text, style = MaterialTheme.typography.bodySmall, color = Soft, maxLines = 1)
+            if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodySmall, color = Soft, maxLines = 2)
         }
         Box(Modifier.padding(start = 16.dp)) { end() }
     }

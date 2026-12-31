@@ -62,7 +62,7 @@ import com.rigatoni534.pastaplayer.ui.rememberHaptics
 import com.rigatoni534.pastaplayer.ui.rounded
 
 /** The Statistics page's blocks. */
-private object StatsLayout {
+internal object StatsLayout {
     private val short = listOf(BlockSize.Small, BlockSize.Normal)
 
     val specs = listOf(
@@ -167,7 +167,7 @@ fun StatsScreen(settings: AppSettings, onChange: SettingsChange, onBack: (() -> 
 
 /** The songs set to be heard less, each with a way back. */
 @Composable
-private fun HeardLess(songs: List<SongKey>, ready: LibraryState.Ready?) {
+internal fun HeardLess(songs: List<SongKey>, ready: LibraryState.Ready?) {
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val c = MaterialTheme.colorScheme

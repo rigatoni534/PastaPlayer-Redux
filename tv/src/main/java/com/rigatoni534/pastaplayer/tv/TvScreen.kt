@@ -238,6 +238,9 @@ fun TvScreen(settings: AppSettings, change: SettingsChange = {}, onAllow: () -> 
                         // Listening to a song takes its file, which isn't here.
                         listen = false,
                         effects = settings.lyricsEffects,
+                        align = settings.lyricsAlign, spacing = settings.lyricsSpacing, font = settings.lyricsFont, weight = settings.lyricsWeight,
+                        wordStyle = settings.lyricsWordStyle, sungColor = settings.lyricsSungColor, upcomingColor = settings.lyricsUpcomingColor,
+                        backingColor = settings.lyricsBackingColor,
                     )
                 }
                 if (item != null) GetNextReady(item, shown, prefs, itemOf)

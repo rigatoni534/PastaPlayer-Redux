@@ -209,7 +209,7 @@ fun LibraryScreen() {
     }
 }
 
-private val LibrarySpecs = listOf(
+internal val LibrarySpecs = listOf(
     BlockSpec("search", "Search bar", R.drawable.ms_search, canHide = false),
     BlockSpec("sections", "Sections", R.drawable.ms_interests, canHide = false),
     BlockSpec("recent", "Recently added", R.drawable.ms_history, sizes = BlockSize.entries),
@@ -218,7 +218,7 @@ private val LibrarySpecs = listOf(
     BlockSpec("songs", "Your music", R.drawable.ms_library_music, canHide = false),
 )
 
-private val LibraryDefault = ScreenLayout(
+internal val LibraryDefault = ScreenLayout(
     listOf(Block("search"), Block("sections"), Block("recent", on = false), Block("tools"), Block("play"), Block("songs")),
 )
 

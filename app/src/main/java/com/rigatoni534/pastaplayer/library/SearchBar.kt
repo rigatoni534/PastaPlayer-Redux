@@ -84,6 +84,7 @@ internal fun SearchBar(
     onSearch: () -> Unit,
     focus: FocusRequester,
     modifier: Modifier = Modifier,
+    hint: String = "Search your library",
 ) {
     val c = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
@@ -121,7 +122,7 @@ internal fun SearchBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) Text("Search your library", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (query.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     field()
                 }
                 if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(painterResource(R.drawable.ms_close), "Clear search", tint = c.onSurfaceVariant) }
