@@ -79,6 +79,8 @@ data class Playing(
     val holding: Boolean = false,
     val heldMs: Long = 0,
     val outputs: List<String>? = null,
+    /** It's putting this song on Discord itself, so the others in the group needn't. */
+    val discord: Boolean = false,
 )
 
 /** A file another device may have. */
@@ -123,6 +125,8 @@ class SyncNode(
     private val save: (String) -> Unit,
     private val ownPort: Int = SyncPort,
     private val addresses: () -> List<String> = ::ownAddresses,
+    /** Off, it says nothing that older versions didn't: for testing against them. */
+    private val extras: Boolean = true,
 ) {
     private val book = load?.let { runCatching { JSONObject(it) }.getOrNull() }
 
@@ -192,7 +196,8 @@ class SyncNode(
     /** Someone who says they're paired device [id] is at [address]. Worth a try, no more. */
     fun hint(id: String, address: String) {
         val p = peer(id) ?: return
-        if (address !in p.addresses) change(id) { it.copy(addresses = (it.addresses + address).takeLast(8)) }
+        // Behind the one that last worked, which stays in front.
+        if (address !in p.addresses) change(id) { it.copy(addresses = (it.addresses.take(1) + address + it.addresses.drop(1)).take(8)) }
     }
 
     // ---- The server ----
@@ -409,10 +414,13 @@ class SyncNode(
     private val routes = ConcurrentHashMap<String, Route>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** This device has moved to another network: where the others answered before may not work from here. */
+    fun moved() = routes.clear()
+
     /** Everywhere [peer] has ever been, all at once: the first place that proves it's that device is it. */
     private suspend fun find(peer: Peer): Route {
         val found = CompletableDeferred<Route>()
-        val tries: List<Job> = peer.addresses.map { address ->
+        val tries: List<Job> = (this.peer(peer.id) ?: peer).addresses.map { address ->
             scope.launch {
                 runCatching {
                     val to = addressOf(address) ?: return@runCatching
@@ -463,9 +471,11 @@ class SyncNode(
         val known = routes[peer.id]
         try {
             if (known != null) return@withContext askAt(known, peer, what, say)
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             // It may have moved.
             routes.remove(peer.id, known)
+            // It may have heard this and only its answer got lost: asked again, it could skip two songs.
+            if (what == "control" && e !is NotSent && e !is SyncProblem) throw SyncProblem("Lost ${peer.name} on the way")
         }
         try {
             askAt(find(peer), peer, what, say)
@@ -489,7 +499,17 @@ class SyncNode(
 
     /** Part of a [peer]'s file, from byte [from] on. Close it when done. Blocks. */
     internal fun file(peer: Peer, kind: String, number: Long, from: Long = 0): HttpAnswer {
-        val route = routes[peer.id] ?: runBlocking { find(peer) }
+        val known = routes[peer.id]
+        if (known != null) try {
+            return file(known, peer, kind, number, from)
+        } catch (_: IOException) {
+            // It may have moved, or only the connection broke: look for it and ask once more.
+            routes.remove(peer.id, known)
+        }
+        return file(runBlocking { find(peer) }, peer, kind, number, from)
+    }
+
+    private fun file(route: Route, peer: Peer, kind: String, number: Long, from: Long): HttpAnswer {
         val path = "/file/$kind/$number"
         val range = if (from > 0) "bytes=$from-" else ""
         repeat(2) {
@@ -531,8 +551,11 @@ class SyncNode(
         change(peer.id) { it.copy(synced = System.currentTimeMillis()) }
     }
 
-    /** What this device has: its statistics after number [from], and the rest whole. */
-    private suspend fun payload(peerId: String, from: Long): JSONObject = withContext(Dispatchers.IO) {
+    /** What each paired device last said it has, as a fingerprint of each list: the same as here needn't be sent. */
+    private val theyHave = ConcurrentHashMap<String, Map<String, String>>()
+
+    /** What this device has: its statistics after number [from], and whichever of the rest the other one hasn't got. */
+    internal suspend fun payload(peerId: String, from: Long): JSONObject = withContext(Dispatchers.IO) {
         val o = JSONObject().put("name", _name.value).put("addresses", JSONArray(port?.let { p -> addresses().map { "$it:$p" } } ?: emptyList<String>()))
         val wanted = data.wanted
         if (Shared.Statistics in wanted) {
@@ -541,16 +564,28 @@ class SyncNode(
             o.put("plays", JSONArray().also { a -> page.plays.forEach { a.put(it.json(id)) } })
             o.put("upTo", page.upTo).put("more", page.more).put("cleared", data.plays.cleared).put("after", peer(peerId)?.seen ?: 0L)
         }
-        if (Shared.Playlists in wanted) {
-            o.put("playlists", JSONArray().also { a -> data.playlists.all().forEach { a.put(it.json()) } })
-            o.put("favorites", JSONArray().also { a -> data.favorites.all().forEach { a.put(it.json()) } })
+        val have = JSONObject()
+        fun <T> whole(name: String, list: List<T>, print: (T) -> String, json: (T) -> JSONObject) {
+            val mine = fingerprint(list.map(print))
+            have.put(name, mine)
+            if (!extras || theyHave[peerId]?.get(name) != mine) o.put(name, JSONArray().also { a -> list.forEach { a.put(json(it)) } })
         }
-        if (Shared.Settings in wanted) o.put("settings", JSONArray().also { a -> data.settings.synced().filter { it.changed > 0 }.forEach { a.put(it.json()) } })
+        if (Shared.Playlists in wanted) {
+            whole("playlists", data.playlists.all(), { it.toString() }, { it.json() })
+            whole("favorites", data.favorites.all(), { it.toString() }, { it.json() })
+        }
+        if (Shared.Settings in wanted) whole("settings", data.settings.synced().filter { it.changed > 0 }, { it.toString() }, { it.json() })
+        if (extras) o.put("have", have)
         o
     }
 
-    private suspend fun take(peerId: String, o: JSONObject) = withContext(Dispatchers.IO) {
+    /** The same for the same things, in whatever order they come. */
+    private fun fingerprint(all: List<String>) = Secrets.hash(*all.sorted().map { it.toByteArray() }.toTypedArray()).hex()
+
+    internal suspend fun take(peerId: String, o: JSONObject) = withContext(Dispatchers.IO) {
         val wanted = data.wanted
+        val have = o.optJSONObject("have")
+        if (have == null) theyHave.remove(peerId) else theyHave[peerId] = have.keys().asSequence().associateWith { have.optString(it) }
         val news = HashSet<Shared>()
         if (Shared.Statistics in wanted && o.has("plays")) {
             if (data.plays.merge(o.getJSONArray("plays").objects().map { playOf(it, id) }, o.optLong("cleared"))) news += Shared.Statistics
@@ -561,7 +596,9 @@ class SyncNode(
         if (Shared.Playlists in wanted && o.has("favorites") && data.favorites.merge(o.getJSONArray("favorites").objects().map(::favoriteOf))) news += Shared.Playlists
         if (Shared.Settings in wanted && o.has("settings") && data.settings.merge(o.getJSONArray("settings").objects().map(::settingOf))) news += Shared.Settings
         change(peerId) { p ->
-            p.copy(name = o.optString("name").trim().take(60).ifEmpty { p.name }, addresses = (p.addresses + o.optJSONArray("addresses").strings().take(8)).distinct().take(8))
+            // The one that last worked, then what it says it has now: old ones drop off the end.
+            val said = o.optJSONArray("addresses").strings().take(8)
+            p.copy(name = o.optString("name").trim().take(60).ifEmpty { p.name }, addresses = (p.addresses.take(1) + said + p.addresses).distinct().take(8))
         }
         if (news.isNotEmpty()) data.changed(news)
     }
@@ -613,9 +650,10 @@ private fun queuedOf(o: JSONObject) = QueuedSong(keyOf(o), o.optLong("id", -1L))
 private fun Playing.json() = JSONObject().put("song", song.json()).put("position", positionMs).put("playing", playing).put("shuffle", shuffle).put("repeat", repeat)
     .put("queue", JSONArray().also { a -> queue.forEach { a.put(it.json()) } }).put("at", at)
     .put("group", group).put("holding", holding).put("held", heldMs).putOpt("outputs", outputs?.let { ids -> JSONArray().also { a -> ids.forEach { a.put(it) } } })
+    .apply { if (discord) put("discord", true) }
 
 private fun playingOf(o: JSONObject) = Playing(
     queuedOf(o.getJSONObject("song")), o.getLong("position"), o.getBoolean("playing"), o.optBoolean("shuffle"), o.optInt("repeat"),
     o.optJSONArray("queue").objects().map(::queuedOf), o.optInt("at"),
-    o.optBoolean("group"), o.optBoolean("holding"), o.optLong("held"), o.optJSONArray("outputs")?.strings(),
+    o.optBoolean("group"), o.optBoolean("holding"), o.optLong("held"), o.optJSONArray("outputs")?.strings(), o.optBoolean("discord"),
 )

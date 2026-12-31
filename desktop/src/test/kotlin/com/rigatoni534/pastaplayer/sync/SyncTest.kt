@@ -44,7 +44,9 @@ class SyncTest {
 
         var now: Playing? = null
         override suspend fun playing(queue: Boolean) = now ?: Playing(QueuedSong(song(1), 11), 5_000, playing = true, shuffle = false, repeat = 2, queue = if (queue) listOf(QueuedSong(song(1), 11), QueuedSong(song(2), 12)) else emptyList())
-        override suspend fun control(from: Peer, action: String, ms: Long, playing: Playing?): Boolean { controls += "${from.name}:$action:$ms"; return true }
+        /** How long this device takes to do as it's asked. */
+        var slowMs = 0L
+        override suspend fun control(from: Peer, action: String, ms: Long, playing: Playing?): Boolean { controls += "${from.name}:$action:$ms"; Thread.sleep(slowMs); return true }
         override fun file(kind: String, id: Long) = if (kind == "song" && id == 11L) SharedFile(song.size.toLong()) { song.inputStream() } else null
         override suspend fun lyrics(id: Long) = "[00:01.00]La".takeIf { id == 11L }
         override suspend fun changed(what: Set<Shared>) { news += what }
@@ -56,8 +58,9 @@ class SyncTest {
 
     private fun song(n: Int) = SongKey("Song $n", "Someone", "An album", n * 60_000L)
 
-    private inner class Device(name: String, var saved: String? = null, val data: Data = Data()) {
-        val node = SyncNode("pc", name, data, saved, { saved = it }, ownPort = 0, addresses = { emptyList() }).also { it.start(); open += it }
+    /** [old]: says nothing that versions up to 1.5.4 didn't. */
+    private inner class Device(name: String, var saved: String? = null, val data: Data = Data(), old: Boolean = false, own: List<String> = emptyList()) {
+        val node = SyncNode("pc", name, data, saved, { saved = it }, ownPort = 0, addresses = { own }, extras = !old).also { it.start(); open += it }
         val address get() = "127.0.0.1:${node.port}"
     }
 
@@ -299,6 +302,131 @@ class SyncTest {
         assertEquals(1, b.node.peers.value.size)
         assertNotEquals(null, port)
         assertTrue(assertFailsWith<SyncProblem> { b.node.sync(b.node.peers.value.single()) }.unpaired)
+    }
+
+    @Test fun onlyWhatsChangedIsSent() = runBlocking {
+        val a = Device("Phone")
+        val b = Device("PC")
+        a.data.playlists.create("Dinner", listOf(song(1)))
+        a.data.favorites.set(song(2), true, now = 100)
+        a.data.settings.update { it.copy(themeMode = ThemeMode.Dark) }
+        val peer = paired(a, b)
+        val lists = listOf("playlists", "favorites", "settings")
+        fun sent() = runBlocking { a.node.payload(peer.id, 0).let { o -> lists.filter(o::has) } }
+        assertEquals(lists, sent())
+        a.node.sync(peer)
+        // They have it all now, and said so.
+        assertTrue(sent().isEmpty())
+        assertTrue(runBlocking { b.node.payload(a.node.id, 0).let { o -> lists.none(o::has) } })
+        // A change here goes over, by itself.
+        a.data.favorites.set(song(3), true, now = 200)
+        assertEquals(listOf("favorites"), sent())
+        a.node.sync(peer)
+        assertEquals(a.data.favorites.all().toSet(), b.data.favorites.all().toSet())
+        // And one made there comes back, though this side sent nothing.
+        b.data.playlists.create("Lunch", listOf(song(4)))
+        a.node.sync(peer)
+        assertEquals(setOf("Dinner", "Lunch"), a.data.playlists.all().map { it.name }.toSet())
+        assertTrue(sent().isEmpty())
+    }
+
+    @Test fun oldAndNewVersionsSyncBothWays() = runBlocking {
+        for (oldAsks in listOf(true, false)) {
+            val new = Device("Phone")
+            val old = Device("PC", old = true)
+            val peer = paired(new, old)
+            val back = old.node.peers.value.single()
+            suspend fun sync() = if (oldAsks) old.node.sync(back) else new.node.sync(peer)
+            new.data.playlists.create("Dinner", listOf(song(1)))
+            old.data.playlists.create("Lunch", listOf(song(2)))
+            new.data.favorites.set(song(1), true, now = 100)
+            old.data.settings.update { it.copy(fontName = "Lexend") }
+            new.data.plays.write(new.data.entry("One", 100), null)
+            old.data.plays.write(old.data.entry("Two", 200), null)
+            // Again after each has heard of the other, which is when things get left out.
+            repeat(2) { sync() }
+            old.data.playlists.create("Supper", listOf(song(3)))
+            new.data.favorites.set(song(2), true, now = 300)
+            sync()
+            for (d in listOf(new, old)) {
+                assertEquals(setOf("Dinner", "Lunch", "Supper"), d.data.playlists.all().map { it.name }.toSet())
+                assertEquals(2, d.data.favorites.all().count { it.on })
+                assertEquals("Lexend", d.data.settings.flow.first().fontName)
+                assertEquals(listOf("One", "Two"), d.data.titles())
+            }
+            // An old version is still sent everything, every time.
+            assertTrue(new.node.payload(peer.id, 0).let { it.has("playlists") && it.has("favorites") && it.has("settings") })
+            // And says nothing of the new fields, about playing either.
+            assertFalse(old.node.payload(back.id, 0).has("have"))
+            assertFalse(new.node.playing(peer)!!.discord)
+        }
+    }
+
+    @Test fun whoPutsItOnDiscordComesOver() = runBlocking {
+        val a = Device("Phone")
+        val b = Device("PC")
+        val peer = paired(a, b)
+        b.data.now = b.data.playing(false).copy(group = true, holding = true, discord = true)
+        assertTrue(a.node.playing(peer)!!.discord)
+    }
+
+    @Test fun newAddressesAreKeptWhenTheListIsFull() = runBlocking {
+        val a = Device("Phone")
+        val b = Device("PC", own = listOf("192.168.50.7"))
+        val peer = paired(a, b)
+        for (i in 1..12) a.node.hint(peer.id, "10.0.0.$i:1")
+        // The one that worked stays in front.
+        assertEquals(b.address, a.node.peers.value.single().addresses.first())
+        a.node.sync(peer)
+        val kept = a.node.peers.value.single().addresses
+        assertEquals(b.address, kept.first())
+        assertEquals("192.168.50.7:${b.node.port}", kept[1])
+        assertEquals(8, kept.size)
+    }
+
+    @Test fun aLostAnswerDoesntSkipTwice() = runBlocking {
+        val a = Device("Phone")
+        val b = Device("PC")
+        val peer = paired(a, b)
+        a.node.sync(peer)
+        // It does it, but takes longer than anyone waits.
+        b.data.slowMs = 11_000
+        assertFailsWith<SyncProblem> { a.node.control(peer, "next") }
+        assertEquals(listOf("Phone:next:0"), b.data.controls.toList())
+    }
+
+    @Test fun filesComeFromWhereverItMovedTo() = runBlocking {
+        val a = Device("Phone")
+        val b = Device("PC")
+        val peer = paired(a, b)
+        a.node.sync(peer)
+        b.node.stop()
+        val moved = Device("ignored", b.saved, b.data)
+        a.node.hint(peer.id, moved.address)
+        a.node.file(peer, "song", 11, from = 100_000).use { assertContentEquals(b.data.song.copyOfRange(100_000, 200_000), it.bytes()) }
+    }
+
+    @Test fun triesAgainSoonThenLessOften() {
+        assertEquals(listOf(60_000L, 2_000L, 4_000L, 8_000L, 16_000L, 32_000L, 60_000L, 60_000L), (0..6).map(::retryMs) + retryMs(1_000))
+    }
+
+    @Test fun whenTheGroupNotificationGoes() {
+        val c = NoticeClock(lostMs = 30_000, pausedMs = 600_000)
+        fun look(now: Long, playing: Boolean?, inGroup: Boolean = true, here: Boolean = false) = c.look(now, inGroup, here, playing)
+        assertEquals(NoticeClock.Say.Show, look(0, true))
+        // A short gap keeps it, a long one doesn't.
+        assertEquals(NoticeClock.Say.Wait, look(1_000, null))
+        assertEquals(NoticeClock.Say.Show, look(20_000, true))
+        assertEquals(NoticeClock.Say.Wait, look(30_000, null))
+        assertEquals(NoticeClock.Say.Wait, look(59_000, null))
+        assertEquals(NoticeClock.Say.Gone, look(60_000, null))
+        // Paused for a while.
+        assertEquals(NoticeClock.Say.Show, look(100_000, false))
+        assertEquals(NoticeClock.Say.Show, look(699_000, false))
+        assertEquals(NoticeClock.Say.Gone, look(700_000, false))
+        // The group ending, or the music coming here, takes it right away.
+        assertEquals(NoticeClock.Say.Gone, look(800_000, true, inGroup = false))
+        assertEquals(NoticeClock.Say.Gone, look(800_000, true, here = true))
     }
 
     @Test fun addresses() {

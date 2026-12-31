@@ -51,3 +51,27 @@ class Followed(private val song: SongElsewhere) : PlayerController.Elsewhere {
     override fun previous() = Sync.control(song.peer, "previous")
     override fun seekTo(ms: Long) = Sync.control(song.peer, "seek", ms)
 }
+
+/**
+ * When the phone's notification for a sync group's song stays and when it goes (see GroupNotice).
+ * A short gap doesn't take it away: once gone, Android may not let it come back until the app's opened.
+ */
+class NoticeClock(private val lostMs: Long = 30_000, private val pausedMs: Long = 10 * 60_000L) {
+    enum class Say { Show, Wait, Gone }
+
+    private var lostAt: Long? = null
+    private var pausedAt: Long? = null
+
+    /**
+     * [inGroup]: sync and the group are on. [here]: the music is on this device itself, which has its
+     * own notification. [playing]: whether the group's song is, or null while its holder isn't heard from.
+     */
+    fun look(now: Long, inGroup: Boolean, here: Boolean, playing: Boolean?): Say {
+        if (!inGroup || here) return Say.Gone
+        if (playing == null) return if (now - (lostAt ?: now.also { lostAt = it }) >= lostMs) Say.Gone else Say.Wait
+        lostAt = null
+        if (playing) pausedAt = null
+        else if (now - (pausedAt ?: now.also { pausedAt = it }) >= pausedMs) return Say.Gone
+        return Say.Show
+    }
+}

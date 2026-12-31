@@ -51,6 +51,9 @@ private fun InputStream.headers(room: IntArray): Map<String, String> = buildMap 
     }
 }
 
+/** Nothing was sent: whatever was asked for can safely be asked again. */
+internal class NotSent(cause: Throwable) : IOException(cause.message, cause)
+
 internal fun InputStream.exactly(n: Int): ByteArray {
     val out = ByteArray(n)
     var at = 0
@@ -172,11 +175,13 @@ internal class HttpAnswer(val status: Int, val headers: Map<String, String>, val
 
 internal fun httpAsk(to: InetSocketAddress, method: String, path: String, headers: Map<String, String> = emptyMap(), body: ByteArray = ByteArray(0), connectMs: Int = 2_000): HttpAnswer {
     val socket = Socket()
+    var reached = false
     try {
         // A name is looked up now, not when it was written down.
         val at = if (to.isUnresolved) InetSocketAddress(to.hostString, to.port) else to
         if (at.address?.isNearby() != true) throw IOException("${to.hostString} isn't on this network")
         socket.connect(at, connectMs)
+        reached = true
         socket.soTimeout = Timeout
         socket.tcpNoDelay = true
         val out = socket.getOutputStream().buffered()
@@ -193,6 +198,6 @@ internal fun httpAsk(to: InetSocketAddress, method: String, path: String, header
         return HttpAnswer(status, input.headers(room), input, socket)
     } catch (e: Throwable) {
         runCatching { socket.close() }
-        throw if (e is IOException) e else IOException(e)
+        throw if (!reached) NotSent(e) else if (e is IOException) e else IOException(e)
     }
 }
