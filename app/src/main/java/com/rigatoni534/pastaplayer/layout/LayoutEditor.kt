@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.layout
 
+import com.rigatoni534.pastaplayer.ui.appears
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
@@ -114,6 +115,7 @@ fun LayoutEditor(
 
     Column(
         modifier
+            .appears(rise = 24.dp)
             .fillMaxSize()
             .background(solid)
             // Nothing underneath should get taps.

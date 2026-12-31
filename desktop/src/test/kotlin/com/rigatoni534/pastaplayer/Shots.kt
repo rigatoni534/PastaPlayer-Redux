@@ -91,6 +91,17 @@ object Shots {
             frame(600)
         }
 
+        /** A tap that doesn't wait for what follows, for pictures taken on the way. */
+        fun click(x: Float, y: Float) {
+            val at = androidx.compose.ui.geometry.Offset(x, y)
+            ui {
+                scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Move, at)
+                scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press, at, button = androidx.compose.ui.input.pointer.PointerButton.Primary)
+            }
+            frame(32)
+            ui { scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release, at, button = androidx.compose.ui.input.pointer.PointerButton.Primary) }
+        }
+
         /** A key pressed and let go. */
         @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
         fun press(key: androidx.compose.ui.input.key.Key) {

@@ -2,6 +2,10 @@
 
 package com.rigatoni534.pastaplayer.settings
 
+import androidx.compose.animation.core.tween
+import com.rigatoni534.pastaplayer.ui.travelAt
+import com.rigatoni534.pastaplayer.ui.isCalm
+import com.rigatoni534.pastaplayer.ui.LocalMotion
 import com.rigatoni534.pastaplayer.ui.rememberEntrance
 import com.rigatoni534.pastaplayer.ui.rounded
 import com.rigatoni534.pastaplayer.ui.glass.glassBackground
@@ -383,10 +387,11 @@ internal fun CategoryRow(
     val entrance = rememberEntrance()
     val appear = remember { Animatable(if (entrance.playing) 0f else 1f) }
     val spatial = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    val motion = LocalMotion.current
     LaunchedEffect(Unit) {
         if (appear.value < 1f) {
-            kotlinx.coroutines.delay(index * 45L)
-            appear.animateTo(1f, spatial)
+            kotlinx.coroutines.delay(if (isCalm(motion)) 0L else index * 45L)
+            appear.animateTo(1f, if (isCalm(motion)) tween(160) else spatial)
         }
     }
     val interaction = remember { MutableInteractionSource() }
@@ -418,10 +423,11 @@ internal fun CategoryRow(
         interactionSource = interaction,
         modifier = Modifier.fillMaxWidth().smartTap().graphicsLayer {
             val v = appear.value
+            val far = 1f - travelAt(motion) * (1f - v)
             alpha = v.coerceIn(0f, 1f)
-            translationY = (1f - v) * 32.dp.toPx()
-            scaleX = 0.94f + 0.06f * v
-            scaleY = 0.94f + 0.06f * v
+            translationY = (1f - far) * 32.dp.toPx()
+            scaleX = 0.94f + 0.06f * far
+            scaleY = 0.94f + 0.06f * far
         },
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {

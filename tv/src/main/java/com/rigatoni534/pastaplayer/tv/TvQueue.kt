@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import com.rigatoni534.pastaplayer.ui.appears
 import com.rigatoni534.pastaplayer.ui.rounded
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -136,6 +137,7 @@ internal fun UpNext(item: MediaItem, there: Peer?, itemOf: (Peer, QueuedSong) ->
     }
     Column(
         modifier
+            .appears()
             .then(if (settings.tvFrost) Modifier.background(tone.copy(alpha = FrostTint), card).frostFinish(card) else Modifier.background(tone, card))
             .padding(start = 8.dp, end = 8.dp, top = 12.dp),
     ) {

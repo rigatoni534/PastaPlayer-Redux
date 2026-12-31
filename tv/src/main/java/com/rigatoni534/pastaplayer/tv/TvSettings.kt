@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import com.rigatoni534.pastaplayer.ui.appears
 import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.height
@@ -151,7 +152,7 @@ internal fun TvSettings(settings: AppSettings, change: SettingsChange, shapes: B
         Column(
             Modifier.weight(1f).fillMaxHeight().frosted(shapes, card, c.surfaceContainer, plain = plain)
                 .onFocusChanged { inside = it.hasFocus }.focusGroup()
-                .verticalScroll(scroll).padding(20.dp),
+                .verticalScroll(scroll).appears(page, rise = 8.dp).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(page.title, Modifier.padding(start = 12.dp, bottom = 6.dp), style = MaterialTheme.typography.headlineSmallEmphasized, fontWeight = FontWeight.SemiBold)

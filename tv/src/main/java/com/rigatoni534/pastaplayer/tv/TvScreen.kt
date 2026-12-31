@@ -2,6 +2,9 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import com.rigatoni534.pastaplayer.ui.travelAt
+import com.rigatoni534.pastaplayer.ui.appears
+import com.rigatoni534.pastaplayer.ui.bouncy
 import com.rigatoni534.pastaplayer.ui.LocalMotion
 import com.rigatoni534.pastaplayer.ui.springIn
 import com.rigatoni534.pastaplayer.ui.rememberEntrance
@@ -17,7 +20,6 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -268,25 +270,25 @@ fun TvScreen(settings: AppSettings, change: SettingsChange = {}, onAllow: () -> 
                     if (floating) BouncingShapes(Modifier.fillMaxSize().graphicsLayer { alpha = if (reading) 0f else 1f }, config = ExpressiveConfig.Home, running = !reading)
                 }
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = visible }) { when {
-                    !allowed -> Message("Allow it to use your Wi-Fi", "PastaPlayer needs it to find your phone and your PC.") {
+                    !allowed -> Page { Message("Allow it to use your Wi-Fi", "PastaPlayer needs it to find your phone and your PC.") {
                         TvButton(R.drawable.ms_check, "Allow", first = true, onClick = onAllow)
-                    }
+                    } }
                     peers.isEmpty() || pairing -> {
                         BackHandler(enabled = peers.isNotEmpty()) { pairing = false }
-                        PairPage(peers, glass) { pairing = false }
+                        Page { PairPage(peers, glass) { pairing = false } }
                     }
-                    setting -> TvSettings(settings, change, glass) {
+                    setting -> Page { TvSettings(settings, change, glass) {
                         setting = false
                         wasSetting = true
-                    }
-                    browsing -> TvLibrary(peers, glass, onPlayed = { browsing = false; away = false }) { browsing = false }
-                    reading -> TvStats {
+                    } }
+                    browsing -> Page { TvLibrary(peers, glass, onPlayed = { browsing = false; away = false }) { browsing = false } }
+                    reading -> Page { TvStats {
                         reading = false
                         wasReading = true
-                    }
+                    } }
                     item != null && !resting && !away -> {
                         BackHandler { away = true }
-                        if (!LyricsMode.covering) TvPlayer(item, shown, peers, prefs, settings, itemOf, onHome = { away = true }, onSettings = { setting = true }, onLibrary = { browsing = true }) { pairing = true }
+                        if (!LyricsMode.covering) Page { TvPlayer(item, shown, peers, prefs, settings, itemOf, onHome = { away = true }, onSettings = { setting = true }, onLibrary = { browsing = true }) { pairing = true } }
                     }
                     else -> {
                         // The remote's back on the statistics after those, and on the button any other time.
@@ -951,8 +953,9 @@ private fun RowScope.BigButton(share: Float, corner: Dp, color: Color, ink: Colo
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val pressed by source.collectIsPressedAsState()
-    val spring = spring<Float>(dampingRatio = 0.58f, stiffness = 480f)
-    val wide by animateFloatAsState(share * if (pressed) 1.7f else if (focused) 1.35f else 1f, spring, label = "share")
+    val spring = bouncy<Float>(0.58f, 480f)
+    val far = travelAt(LocalMotion.current)
+    val wide by animateFloatAsState(share * if (pressed) 1f + 0.7f * far else if (focused) 1f + 0.35f * far else 1f, spring, label = "share")
     val round by animateFloatAsState(if (pressed) 12f * Corners.round else if (focused) 18f * Corners.round else corner.value, spring, label = "corner")
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(round.coerceAtLeast(0f).dp)
     Box(
@@ -1092,3 +1095,7 @@ private fun PairPage(peers: List<Peer>, shapes: Backdrop?, onBack: () -> Unit) {
         }
     }
 }
+
+/** A page of the TV, fading and rising in as it arrives. */
+@Composable
+private fun Page(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize().appears(rise = 12.dp)) { content() }

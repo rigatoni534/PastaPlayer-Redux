@@ -1,5 +1,7 @@
 package com.rigatoni534.pastaplayer.ui
 
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -456,10 +458,13 @@ fun GlassTabBar(
     // Where the pill is, in tabs (0 = first tab). Fractions while it slides.
     val pos = remember { Animatable(selected.toFloat()) }
     var dragging by remember { mutableStateOf(false) }
-    val settle = spring<Float>(dampingRatio = 0.6f, stiffness = 360f)
+    // Calm, the pill is just there.
+    val calm = isCalm(LocalMotion.current)
+    val settle: AnimationSpec<Float> = if (calm) snap() else bouncy(0.6f, 360f)
+    val caught: AnimationSpec<Float> = if (calm) snap() else bouncy(0.7f, 900f)
     LaunchedEffect(selected) { if (!dragging) pos.animateTo(selected.toFloat(), settle) }
     // Held: the pill swells up and bends more, like a lens lifted off the bar.
-    val lift by animateFloatAsState(if (dragging) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 500f), label = "pillLift")
+    val lift by animateFloatAsState(if (dragging) 1f else 0f, bouncy(0.5f, 500f), label = "pillLift")
     val shown = pos.value.roundToInt().coerceIn(0, count - 1)
     Box(if (vertical) modifier else modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
         BoxWithConstraints(
@@ -477,7 +482,7 @@ fun GlassTabBar(
                     fun grab(at: Float) {
                         dragging = true
                         // The pill jumps to your finger.
-                        scope.launch { pos.animateTo((at / tabPx - 0.5f).coerceIn(0f, count - 1f), spring(0.7f, 900f)) }
+                        scope.launch { pos.animateTo((at / tabPx - 0.5f).coerceIn(0f, count - 1f), caught) }
                     }
                     fun slide(by: Float) {
                         scope.launch { pos.snapTo((pos.value + by / tabPx).coerceIn(-0.25f, count - 0.75f)) }

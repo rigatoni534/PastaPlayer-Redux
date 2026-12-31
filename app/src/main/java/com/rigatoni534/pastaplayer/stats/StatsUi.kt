@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaplayer.stats
 
+import com.rigatoni534.pastaplayer.ui.LocalMotion
+import com.rigatoni534.pastaplayer.ui.isCalm
 import com.rigatoni534.pastaplayer.ui.rounded
 import com.rigatoni534.pastaplayer.Device
 import com.rigatoni534.pastaplayer.sync.Sync
@@ -177,8 +179,14 @@ private fun barLabel(range: StatsRange, i: Int): String? = when (range) {
 @Composable
 internal fun BarChart(range: StatsRange, bars: List<Long>, picked: Int?, height: Dp = 132.dp, onPick: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
-    val grow = remember(range) { Animatable(0f) }
-    LaunchedEffect(range, bars.sum() > 0) { grow.animateTo(1f, tween(600, easing = FastOutSlowInEasing)) }
+    val calm = isCalm(LocalMotion.current)
+    // They grow the first time a range is looked at here, not again on coming back to it.
+    var grown by rememberSaveable(range) { mutableStateOf(false) }
+    val grow = remember(range) { Animatable(if (grown || calm) 1f else 0f) }
+    LaunchedEffect(range, bars.sum() > 0) {
+        if (bars.sum() > 0) grown = true
+        grow.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
+    }
     val most = bars.max().coerceAtLeast(1L)
     val pick by androidx.compose.runtime.rememberUpdatedState(onPick)
     val current by androidx.compose.runtime.rememberUpdatedState(picked)

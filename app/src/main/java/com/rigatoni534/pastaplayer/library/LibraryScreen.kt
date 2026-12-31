@@ -2,6 +2,11 @@
 
 package com.rigatoni534.pastaplayer.library
 
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.hoverable
+import androidx.compose.animation.core.animateFloatAsState
+import com.rigatoni534.pastaplayer.ui.bouncy
+import com.rigatoni534.pastaplayer.ui.squeezeShare
 import com.rigatoni534.pastaplayer.ui.LocalMotion
 import com.rigatoni534.pastaplayer.ui.coverSource
 import com.rigatoni534.pastaplayer.ui.rememberCoverSource
@@ -614,13 +619,22 @@ fun PlayButtons(
     height: Dp = 52.dp,
     end: @Composable RowScope.() -> Unit = {},
 ) {
+    // Under a mouse, one grows and the other gives way, like the player's buttons.
+    val play = remember { MutableInteractionSource() }
+    val shuffle = remember { MutableInteractionSource() }
+    val overPlay by play.collectIsHoveredAsState()
+    val overShuffle by shuffle.collectIsHoveredAsState()
+    val held = if (overPlay) 0 else if (overShuffle) 1 else -1
+    val motion = LocalMotion.current
+    val playShare by animateFloatAsState(squeezeShare(0, held, motion), bouncy(0.58f, 480f), label = "playShare")
+    val shuffleShare by animateFloatAsState(squeezeShare(1, held, motion), bouncy(0.58f, 480f), label = "shuffleShare")
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Button(onClick = onPlay, modifier = Modifier.weight(1f).height(height)) {
+        Button(onClick = onPlay, modifier = Modifier.weight(playShare.coerceAtLeast(0.1f)).hoverable(play).height(height)) {
             Icon(painterResource(R.drawable.ms_play_arrow_fill), null)
             Spacer(Modifier.width(8.dp))
             Text("Play")
         }
-        FilledTonalButton(onClick = onShuffle, modifier = Modifier.weight(1f).height(height)) {
+        FilledTonalButton(onClick = onShuffle, modifier = Modifier.weight(shuffleShare.coerceAtLeast(0.1f)).hoverable(shuffle).height(height)) {
             Icon(painterResource(R.drawable.ms_shuffle), null)
             Spacer(Modifier.width(8.dp))
             Text("Shuffle")

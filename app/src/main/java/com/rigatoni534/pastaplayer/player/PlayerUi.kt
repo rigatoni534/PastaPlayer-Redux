@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.player
 
+import com.rigatoni534.pastaplayer.ui.leans
 import com.rigatoni534.pastaplayer.ui.LocalMotion
 import com.rigatoni534.pastaplayer.ui.rounded
 import com.rigatoni534.pastaplayer.ui.LocalWide
@@ -198,7 +199,7 @@ fun MiniPlayer(backdrop: Backdrop?, frost: Backdrop?, sheet: PlayerSheet, onOpen
                 FilledTonalIconButton(onClick = { haptics.tap(); PlayerController.toggle() }, modifier = Modifier.size(44.dp)) {
                     PlayPauseIcon(PlayerController.isPlaying, 24.dp)
                 }
-                IconButton(onClick = { haptics.tap(); PlayerController.next() }, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = { haptics.tap(); PlayerController.next() }, modifier = Modifier.leans(1).size(44.dp)) {
                     Icon(painterResource(R.drawable.ms_skip_next_fill), contentDescription = "Next song")
                 }
             }

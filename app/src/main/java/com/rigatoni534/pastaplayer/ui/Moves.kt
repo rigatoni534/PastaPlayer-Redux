@@ -1,11 +1,16 @@
 package com.rigatoni534.pastaplayer.ui
 
+import com.rigatoni534.pastaplayer.Device
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
@@ -27,8 +32,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filterIsInstance
 
 // The moves every screen shares. All of them follow the Motion slider: all the way down, things
 // only fade, and nothing travels or bounces. Each reads what it animates while drawing.
@@ -103,6 +106,8 @@ fun Modifier.appears(key: Any? = Unit, rise: Dp = 16.dp): Modifier {
     LaunchedEffect(shown) { shown.animateTo(1f, if (isCalm(motion)) tween(160) else springAt(motion, 0.8f, 380f)) }
     return graphicsLayer {
         val v = shown.value
+        // A TV is too slow to draw a whole page aside just to fade it.
+        if (Device.isTv) compositingStrategy = CompositingStrategy.ModulateAlpha
         alpha = v.coerceIn(0f, 1f)
         translationY = (1f - v) * rise.toPx() * travelAt(motion)
     }
@@ -128,19 +133,24 @@ fun Modifier.popWhen(key: Any?, pops: Boolean = true, from: Float = 0.6f): Modif
     }
 }
 
-/** Kicks the way it goes each time it's pressed: [direction] 1 is to the right, -1 to the left. */
+/** Kicks the way it goes each time it's touched or clicked: [direction] 1 is to the right, -1 to the left. */
 @Composable
-fun Modifier.leansOnPress(source: InteractionSource, direction: Int): Modifier {
+fun Modifier.leans(direction: Int): Modifier {
     val motion = LocalMotion.current
+    val kicks = remember { mutableIntStateOf(0) }
     val lean = remember { Animatable(0f) }
-    LaunchedEffect(source, motion) {
-        if (isCalm(motion)) lean.snapTo(0f)
-        else source.interactions.filterIsInstance<PressInteraction.Press>().collectLatest {
-            lean.animateTo(1f, spring(stiffness = 1500f))
-            lean.animateTo(0f, springAt(motion, 0.45f, 500f))
-        }
+    LaunchedEffect(kicks.intValue) {
+        if (kicks.intValue == 0 || isCalm(motion)) return@LaunchedEffect
+        lean.animateTo(1f, spring(stiffness = 1500f))
+        lean.animateTo(0f, springAt(motion, 0.45f, 500f))
     }
-    return graphicsLayer { translationX = lean.value * direction * 5.dp.toPx() * travelAt(motion) }
+    // It only watches: the press is still the button's.
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            kicks.intValue++
+        }
+    }.graphicsLayer { translationX = lean.value * direction * 5.dp.toPx() * travelAt(motion) }
 }
 
 /** Carries the cover that was tapped over to the page it opens. */

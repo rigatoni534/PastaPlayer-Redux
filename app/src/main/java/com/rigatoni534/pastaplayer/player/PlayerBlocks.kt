@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaplayer.player
 
+import com.rigatoni534.pastaplayer.ui.popWhen
+import com.rigatoni534.pastaplayer.ui.leans
 import android.content.ContentUris
 import android.content.Context
 import android.provider.MediaStore
@@ -226,12 +228,17 @@ private fun RowButton(b: PlayerButton, item: MediaItem, look: ButtonsLook) {
         else -> b.label
     }
     val icon = if (b == PlayerButton.Repeat && PlayerController.repeat == Player.REPEAT_MODE_ONE) R.drawable.ms_repeat_one else iconOf(b)
-    val content = @Composable { Icon(painterResource(icon), label, Modifier.size(18.dp * look.scale), tint = if (on) c.primary else muted) }
-    if (look.plain) {
+    val content = @Composable { Icon(painterResource(icon), label, Modifier.size(18.dp * look.scale).popWhen(if (on) icon else 0, pops = on), tint = if (on) c.primary else muted) }
+    val kick = when (b) {
+        PlayerButton.Previous -> Modifier.leans(-1)
+        PlayerButton.Next -> Modifier.leans(1)
+        else -> Modifier
+    }
+    Box(kick) { if (look.plain) {
         Box(Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable(onClickLabel = label, onClick = click).size(48.dp, 40.dp), contentAlignment = Alignment.Center) { content() }
     } else {
         ShapedButton(look.shape, 44.dp * look.scale, click, label = label, icon = content)
-    }
+    } }
 }
 
 /** The ones there's no room for. */

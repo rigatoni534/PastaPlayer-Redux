@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.more
 
+import com.rigatoni534.pastaplayer.ui.isCalm
 import com.rigatoni534.pastaplayer.ui.LocalMotion
 import com.rigatoni534.pastaplayer.ui.springIn
 import com.rigatoni534.pastaplayer.ui.rememberEntrance
@@ -342,8 +343,16 @@ internal fun LibraryStats(ready: LibraryState.Ready) {
 /** A number that counts up from zero when it first shows, then rolls to each new value. */
 @Composable
 private fun rememberCountUp(target: Int, delayMillis: Long): Int {
-    val value = remember { Animatable(0f) }
+    val calm = isCalm(LocalMotion.current)
+    // Counted up the first time only; coming back, the number is just there.
+    var counted by rememberSaveable { mutableStateOf(false) }
+    val value = remember { Animatable(if (counted) target.toFloat() else 0f) }
     LaunchedEffect(target) {
+        if (target > 0) counted = true
+        if (calm) {
+            value.snapTo(target.toFloat())
+            return@LaunchedEffect
+        }
         if (value.value == 0f && delayMillis > 0) delay(delayMillis)
         value.animateTo(target.toFloat(), tween(900, easing = FastOutSlowInEasing))
     }

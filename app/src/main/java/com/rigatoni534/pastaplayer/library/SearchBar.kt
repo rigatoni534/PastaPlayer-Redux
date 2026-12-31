@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaplayer.library
 
+import com.rigatoni534.pastaplayer.ui.appears
 import android.content.Context
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -125,7 +126,7 @@ internal fun SearchBar(
                     if (query.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     field()
                 }
-                if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(painterResource(R.drawable.ms_close), "Clear search", tint = c.onSurfaceVariant) }
+                if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }, modifier = Modifier.appears(rise = 0.dp)) { Icon(painterResource(R.drawable.ms_close), "Clear search", tint = c.onSurfaceVariant) }
             }
         },
     )

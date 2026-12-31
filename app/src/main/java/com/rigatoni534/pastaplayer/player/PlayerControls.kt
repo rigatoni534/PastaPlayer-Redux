@@ -2,12 +2,16 @@
 
 package com.rigatoni534.pastaplayer.player
 
+import com.rigatoni534.pastaplayer.ui.travelAt
+import com.rigatoni534.pastaplayer.ui.LocalMotion
+import com.rigatoni534.pastaplayer.ui.popWhen
+import com.rigatoni534.pastaplayer.ui.leans
+import com.rigatoni534.pastaplayer.ui.bouncy
 import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.InteractionSource
@@ -87,7 +91,8 @@ internal fun rememberHeld(source: InteractionSource): State<Boolean> {
 }
 
 /** How the three buttons move when pressed: quick to answer, with a little give at the end. */
-private fun <T> pressSpring() = spring<T>(dampingRatio = 0.58f, stiffness = 480f)
+@Composable
+private fun <T> pressSpring() = bouncy<T>(0.58f, 480f)
 
 /**
  * Previous, play and next, sharing one row. The one you press grows long and its corners tighten,
@@ -112,9 +117,11 @@ internal fun PlaybackControls(
     val over = order.map { key(it) { sources.getValue(it).collectIsHoveredAsState() } }
     // These keep to their own width; the others share the row out between them.
     val even = shape == ButtonShape.Circle || shape == ButtonShape.Square || shape == ButtonShape.Cookie
+    // Calm, they stay the width they are.
+    val far = travelAt(LocalMotion.current)
     val shares = order.mapIndexed { i, b ->
         val rest = if (b == PlayerButton.Play) 1.28f else 1f
-        key(b) { animateFloatAsState(rest * if (held[i].value) 1.6f else if (over[i].value) 1.35f else 1f, pressSpring(), label = "share") }
+        key(b) { animateFloatAsState(rest * if (held[i].value) 1f + 0.6f * far else if (over[i].value) 1f + 0.35f * far else 1f, pressSpring(), label = "share") }
     }
     val c = MaterialTheme.colorScheme
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -162,6 +169,12 @@ internal fun PlaybackControls(
                         if (play) c.primary else c.secondaryContainer, if (play) 0.82f else 0.6f, if (play) c.onPrimary else c.onSecondaryContainer,
                         if (shape == ButtonShape.Cookie) pickedShape(shape, down, height) else null,
                         click,
+                        // The skip buttons kick the way they go.
+                        when (b) {
+                            PlayerButton.Previous -> Modifier.leans(-1)
+                            PlayerButton.Next -> Modifier.leans(1)
+                            else -> Modifier
+                        },
                     ) {
                         when (b) {
                             PlayerButton.Previous -> Icon(painterResource(R.drawable.ms_skip_previous_fill), "Previous song", Modifier.size(32.dp * scale))
@@ -189,12 +202,13 @@ private fun RowScope.SquishButton(
     /** A shape of its own instead of the rounded one. */
     other: Shape?,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     icon: @Composable () -> Unit,
 ) {
     val round by animateDpAsState(if (held) pressedCorner else corner, pressSpring(), label = "corner")
     val shape = other ?: androidx.compose.foundation.shape.RoundedCornerShape(round.coerceAtLeast(0.dp))
     Box(
-        Modifier
+        modifier
             .requiredWidth(width)
             .height(height)
             .then(if (glassActive()) Modifier.glassFill(shape, color, strength, refraction = 14.dp) else Modifier.background(color, shape))
@@ -254,7 +268,7 @@ internal fun GlassModeButton(
                 onClick()
             },
         contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(icon), label, Modifier.size(24.dp * scale), tint = tint) }
+    ) { Icon(painterResource(icon), label, Modifier.size(24.dp * scale).popWhen(if (on) icon else 0, pops = on), tint = tint) }
 }
 
 @Composable

@@ -1,5 +1,7 @@
 package com.rigatoni534.pastaplayer
 
+import com.rigatoni534.pastaplayer.ui.springAt
+import com.rigatoni534.pastaplayer.ui.isCalm
 import com.rigatoni534.pastaplayer.ui.LocalMotion
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -532,10 +534,11 @@ private fun GlassTab(t: Tab, selected: Boolean, named: Boolean, select: (Tab) ->
 @Composable
 private fun TabIcon(t: Tab, selected: Boolean, tint: androidx.compose.ui.graphics.Color?, /** Its name, when it isn't written under it. */ said: String? = null) {
     val pop = remember { Animatable(1f) }
+    val motion = LocalMotion.current
     LaunchedEffect(selected) {
-        if (selected) {
+        if (selected && !isCalm(motion)) {
             pop.snapTo(0.78f)
-            pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 500f))
+            pop.animateTo(1f, springAt(motion, 0.4f, 500f))
         }
     }
     val painter = painterResource(if (selected) t.iconFilled else t.icon)

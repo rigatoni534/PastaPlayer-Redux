@@ -2,12 +2,12 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import com.rigatoni534.pastaplayer.ui.bouncy
 import com.rigatoni534.pastaplayer.ui.rounded
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -169,7 +169,7 @@ private fun RowScope.RangeButton(label: String, on: Boolean, modifier: Modifier,
     val c = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    val spring = spring<Float>(dampingRatio = 0.58f, stiffness = 480f)
+    val spring = bouncy<Float>(0.58f, 480f)
     val wide by animateFloatAsState(if (focused) 1.3f else 1f, spring, label = "share")
     val round by animateFloatAsState(if (on) 22f else 12f, spring, label = "corner")
     val fill by animateColorAsState(if (focused) c.primary else if (on) c.primaryContainer else c.secondaryContainer, label = "fill")

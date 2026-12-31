@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.ui.glass
 
+import com.rigatoni534.pastaplayer.ui.bouncy
 import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.compose.foundation.layout.WindowInsets
 import com.rigatoni534.pastaplayer.ui.LocalWide
@@ -195,7 +196,7 @@ fun Modifier.glassFill(
 private fun pressLift(source: MutableInteractionSource, enabled: Boolean = true): Float {
     val pressed by source.collectIsPressedAsState()
     val dragged by source.collectIsDraggedAsState()
-    val lift by animateFloatAsState(if (enabled && (pressed || dragged)) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = 600f), label = "glassLift")
+    val lift by animateFloatAsState(if (enabled && (pressed || dragged)) 1f else 0f, bouncy(0.45f, 600f), label = "glassLift")
     return lift
 }
 
@@ -430,7 +431,7 @@ fun Switch(
     val c = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val lift = pressLift(source, enabled && onCheckedChange != null)
-    val on by animateFloatAsState(if (checked) 1f else 0f, spring(dampingRatio = 0.62f, stiffness = 520f), label = "switch")
+    val on by animateFloatAsState(if (checked) 1f else 0f, bouncy(0.62f, 520f), label = "switch")
     val dim = if (enabled) 1f else 0.4f
     // Pressed, the knob stretches into a clear lens, like iOS.
     val knobW = 26.dp + 12.dp * lift
@@ -467,7 +468,7 @@ fun RadioButton(selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier = 
     val c = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val lift = pressLift(source, enabled && onClick != null)
-    val on by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 600f), label = "radio")
+    val on by animateFloatAsState(if (selected) 1f else 0f, bouncy(0.5f, 600f), label = "radio")
     Box(
         modifier
             .padding(8.dp)
@@ -489,7 +490,7 @@ fun Checkbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: 
     val c = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val lift = pressLift(source, enabled && onCheckedChange != null)
-    val on by animateFloatAsState(if (checked) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 600f), label = "check")
+    val on by animateFloatAsState(if (checked) 1f else 0f, bouncy(0.5f, 600f), label = "check")
     val shape = rounded(8.dp)
     Box(
         modifier
@@ -833,7 +834,8 @@ private fun GlassAlert(
 ) {
     val app = com.rigatoni534.pastaplayer.ui.LocalAppBackdrop.current ?: return
     val appear = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 420f)) }
+    val motion = com.rigatoni534.pastaplayer.ui.LocalMotion.current
+    LaunchedEffect(Unit) { appear.animateTo(1f, com.rigatoni534.pastaplayer.ui.springAt(motion, 0.72f, 420f)) }
     androidx.activity.compose.BackHandler(onBack = onDismissRequest)
     val c = MaterialTheme.colorScheme
     val shape = rounded(34.dp)
@@ -960,9 +962,10 @@ private fun GlassSheet(onDismissRequest: () -> Unit, modifier: Modifier, content
             onDismissRequest()
         }
     }
+    val back = bouncy<Float>(0.8f, 500f)
     fun settle(velocity: Float) {
         val far = drag.value > height * 0.3f || velocity > with(density) { 900.dp.toPx() }
-        if (far) close() else scope.launch { drag.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) }
+        if (far) close() else scope.launch { drag.animateTo(0f, back) }
     }
     androidx.activity.compose.BackHandler(onBack = ::close)
     // Pulling down at the top of the sheet's list moves the whole sheet instead.

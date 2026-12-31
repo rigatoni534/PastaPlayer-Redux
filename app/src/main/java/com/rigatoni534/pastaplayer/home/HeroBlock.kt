@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.home
 
+import com.rigatoni534.pastaplayer.ui.leans
 import android.net.Uri
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -75,7 +76,7 @@ internal fun HeroBlock(block: Block, recent: List<Song>, onShuffle: () -> Unit, 
                 AlbumArt(art, Modifier.size(72.dp), rounded(24.dp), iconSize = 28.dp)
                 Names(title, artist, Modifier.weight(1f).padding(horizontal = 14.dp))
                 PlayButton(small = true)
-                IconButton(onClick = { haptics.tap(); PlayerController.next() }) { Icon(painterResource(R.drawable.ms_skip_next_fill), "Next song") }
+                IconButton(onClick = { haptics.tap(); PlayerController.next() }, modifier = Modifier.leans(1)) { Icon(painterResource(R.drawable.ms_skip_next_fill), "Next song") }
             }
             else -> Column(Modifier.padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -130,11 +131,11 @@ private fun Seek() {
 private fun Controls() {
     val haptics = rememberHaptics()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { haptics.tap(); PlayerController.previous() }, modifier = Modifier.size(52.dp)) {
+        IconButton(onClick = { haptics.tap(); PlayerController.previous() }, modifier = Modifier.leans(-1).size(52.dp)) {
             Icon(painterResource(R.drawable.ms_skip_previous_fill), "Previous song", Modifier.size(30.dp))
         }
         PlayButton(small = false)
-        IconButton(onClick = { haptics.tap(); PlayerController.next() }, modifier = Modifier.size(52.dp)) {
+        IconButton(onClick = { haptics.tap(); PlayerController.next() }, modifier = Modifier.leans(1).size(52.dp)) {
             Icon(painterResource(R.drawable.ms_skip_next_fill), "Next song", Modifier.size(30.dp))
         }
     }
