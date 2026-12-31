@@ -344,7 +344,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                 covered = sheet.covering,
             )
         }
-        val lyricsPrefs = LyricsPrefs(settings.lyricsOnline, settings.lyricsBlur, settings.lyricsGlow, settings.lyricsSize, settings.lyricsFolder, settings.lyricsOnCover, settings.lyricsListen, settings.lyricsEffects)
+        val lyricsPrefs = LyricsPrefs(settings.lyricsOnline, settings.lyricsBlur, settings.lyricsGlow, settings.lyricsSize, settings.lyricsFolder, settings.lyricsOnCover, settings.lyricsListen, settings.lyricsEffects, settings.lyricsAlign, settings.lyricsSpacing, settings.lyricsFont, settings.lyricsWeight, settings.lyricsWordStyle, settings.lyricsSungColor, settings.lyricsUpcomingColor, settings.lyricsBackingColor)
         NowPlayingScreen(
             sheet = sheet,
             onOpenAlbum = ::openAlbum,
@@ -356,6 +356,8 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                 coverShape = settings.coverShape,
                 wavy = settings.wavySeek,
                 volume = settings.playerVolume,
+                settings = settings,
+                change = change,
             ),
             onLyricsFolder = { folder -> change { it.copy(lyricsFolder = folder) } },
         )
