@@ -25,7 +25,7 @@ class HomeShots {
     private val edited = settings.withLayout(
         ScreenId.Home,
         HomeLayout.default.let { start ->
-            var l = start.change("hero") { it.copy(size = BlockSize.Normal, options = mapOf("look" to "shape")) }
+            var l = start.change("hero") { it.copy(on = true, size = BlockSize.Normal) }
             l = l.change("greeting") { it.copy(on = true) }
             l = l.change("sleep") { it.copy(on = true, options = mapOf(WidthOption to HalfWidth)) }
             l = l.change("favorites") { it.copy(on = true, options = mapOf("look" to "list")) }

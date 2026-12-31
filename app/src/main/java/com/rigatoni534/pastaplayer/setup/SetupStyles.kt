@@ -43,12 +43,12 @@ private fun only(vararg on: PlayerButton): List<ButtonChoice> = DefaultButtons.m
 /** The starting styles of the screens the setup asks about. The first of each is the app as it comes. */
 internal val StartingStyles: Map<ScreenId, List<StartStyle>> = mapOf(
     ScreenId.Home to listOf(
-        StartStyle("classic", "Classic", listOf(Sketch.Title, Sketch.Card, Sketch.Covers, Sketch.Songs)),
+        StartStyle("classic", "Classic", listOf(Sketch.Title, Sketch.Halves, Sketch.Covers, Sketch.Songs)),
         StartStyle(
             "songs", "Songs first", listOf(Sketch.Title, Sketch.Halves, Sketch.Songs, Sketch.Covers),
             layout = ScreenLayout(
                 listOf(
-                    Block("devices"), Block("hero", size = BlockSize.Small), half("shuffle"), half("favShuffle"), Block("picks", size = BlockSize.Large),
+                    Block("devices"), half("shuffle"), half("favShuffle"), Block("picks", size = BlockSize.Large),
                     Block("recentPlayed"), Block("suggestions"), Block("favorites"), half("stats"), half("mostPlayed"), Block("playlists"), Block("artists"),
                     Block("recentAdded", on = false), Block("rediscover", on = false),
                 ),
@@ -59,7 +59,7 @@ internal val StartingStyles: Map<ScreenId, List<StartStyle>> = mapOf(
             "albums", "Albums", listOf(Sketch.Title, Sketch.BigCovers, Sketch.Circles, Sketch.Covers),
             layout = ScreenLayout(
                 listOf(
-                    Block("devices"), Block("hero"), Block("recentAdded", size = BlockSize.Large), Block("rediscover", size = BlockSize.Large), Block("artists"),
+                    Block("devices"), Block("recentAdded", size = BlockSize.Large), Block("rediscover", size = BlockSize.Large), Block("artists"),
                     Block("shuffle"), Block("playlists"), Block("favShuffle", on = false), Block("suggestions", on = false), Block("recentPlayed", on = false),
                     Block("stats", on = false), Block("mostPlayed", on = false), Block("picks", on = false),
                 ),

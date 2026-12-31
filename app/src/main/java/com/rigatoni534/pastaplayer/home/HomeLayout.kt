@@ -12,7 +12,6 @@ import com.rigatoni534.pastaplayer.layout.WidthOption
 
 /** Home's blocks, and how they're set out to start with. */
 internal object HomeLayout {
-    val HeroLook = BlockChoice("look", "Look", listOf("cover" to "Big cover", "shape" to "Shape"), "cover")
     val PlayedLook = BlockChoice("look", "Look", listOf("tiles" to "Tiles", "list" to "List", "row" to "Covers"), "tiles")
     val AddedLook = BlockChoice("look", "Look", listOf("row" to "Row", "grid" to "Grid"), "row")
     val PlaylistLook = BlockChoice("look", "Look", listOf("grid" to "Grid", "row" to "Row"), "grid")
@@ -24,7 +23,7 @@ internal object HomeLayout {
     val specs = listOf(
         BlockSpec("devices", "Other devices", R.drawable.ms_devices),
         BlockSpec("greeting", "Today", R.drawable.ms_light_mode, half = true),
-        BlockSpec("hero", "Now playing", R.drawable.ms_play_arrow_fill, sizes, choices = listOf(HeroLook)),
+        BlockSpec("hero", "Now playing", R.drawable.ms_play_arrow_fill, sizes),
         BlockSpec("shuffle", "Shuffle all", R.drawable.ms_shuffle, two, half = true),
         BlockSpec("favShuffle", "Shuffle favorites", R.drawable.ms_favorite, two, half = true),
         BlockSpec("suggestions", "Suggestions", R.drawable.ms_auto_awesome),
@@ -46,9 +45,9 @@ internal object HomeLayout {
         listOf(
             Block("devices"),
             Block("greeting", on = false),
-            Block("hero", size = BlockSize.Large),
             half("shuffle"),
             half("favShuffle"),
+            Block("hero", size = BlockSize.Small, on = false),
             Block("suggestions"),
             Block("recentPlayed"),
             Block("recentAdded", size = BlockSize.Large),

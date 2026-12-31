@@ -617,7 +617,7 @@ private fun about() = listOf(
     section(null, item("about.updates", "Updates", R.drawable.ms_download, Control.Custom, "The version you have, and newer ones", words = "version check new about")),
     section(
         "Setup",
-        item("about.setup", "See the setup again", R.drawable.ms_auto_awesome, Control.Link, "Go through the first-time screens once more",
+        item("about.setup", "Redo setup", R.drawable.ms_auto_awesome, Control.Link, "Go through the setup again. Your music and playlists stay as they are",
             on = NotTv, words = "welcome onboarding first run"),
     ),
 )

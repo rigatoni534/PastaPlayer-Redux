@@ -4,13 +4,11 @@ package com.rigatoni534.pastaplayer.home
 
 import android.net.Uri
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,9 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,7 +52,7 @@ import com.rigatoni534.pastaplayer.ui.rememberHaptics
 import com.rigatoni534.pastaplayer.ui.rememberSpin
 import com.rigatoni534.pastaplayer.ui.rounded
 
-/** What's on, big, with its controls; with nothing on, the way back into what was on last. */
+/** What's on, with its controls (off to start with: the mini player says the same); with nothing on, the way back into what was on last. */
 @Composable
 internal fun HeroBlock(block: Block, recent: List<Song>, onShuffle: () -> Unit, modifier: Modifier = Modifier) {
     val item = PlayerController.current
@@ -82,7 +77,7 @@ internal fun HeroBlock(block: Block, recent: List<Song>, onShuffle: () -> Unit, 
                 PlayButton(small = true)
                 IconButton(onClick = { haptics.tap(); PlayerController.next() }) { Icon(painterResource(R.drawable.ms_skip_next_fill), "Next song") }
             }
-            block.option(HomeLayout.HeroLook) == "shape" -> Column(Modifier.padding(20.dp)) {
+            else -> Column(Modifier.padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SpinningCover(art, if (block.size == BlockSize.Large) 148 else 108)
                     Spacer(Modifier.width(18.dp))
@@ -91,21 +86,6 @@ internal fun HeroBlock(block: Block, recent: List<Song>, onShuffle: () -> Unit, 
                 Spacer(Modifier.height(8.dp))
                 Seek()
                 Controls()
-            }
-            else -> Column {
-                Box(Modifier.fillMaxWidth().height(if (block.size == BlockSize.Large) 300.dp else 200.dp)) {
-                    AlbumArt(art, Modifier.fillMaxSize(), rounded(36.dp), iconSize = 72.dp)
-                    // Dark at the foot, so the names read over any cover.
-                    Box(Modifier.fillMaxSize().clip(rounded(36.dp)).background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.78f))))
-                    Column(Modifier.align(Alignment.BottomStart).padding(22.dp)) {
-                        Text(title, style = MaterialTheme.typography.headlineMediumEmphasized, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(artist, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
-                    Seek()
-                    Controls()
-                }
             }
         }
     }
