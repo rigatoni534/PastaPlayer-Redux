@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaplayer.sync
 
+import com.rigatoni534.pastaplayer.player.playingOnArtShape
+import com.rigatoni534.pastaplayer.player.playingOnShape
 import com.rigatoni534.pastaplayer.ui.rounded
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
@@ -400,7 +402,7 @@ fun ElsewhereCards(modifier: Modifier = Modifier) {
     val elsewhere = rememberElsewhere().filter { it.second.playing?.playing == true || PlayerController.current == null }
     if (elsewhere.isEmpty()) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for ((peer, now) in elsewhere) Surface(shape = rounded(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) { OnAnother(peer, now, Modifier.padding(14.dp)) }
+        for ((peer, now) in elsewhere) Surface(shape = playingOnShape(), color = MaterialTheme.colorScheme.surfaceContainer) { OnAnother(peer, now, Modifier.padding(14.dp)) }
     }
 }
 
@@ -413,7 +415,7 @@ private fun OnAnother(peer: Peer, now: Around, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AlbumArt(song?.artUri, Modifier.size(52.dp), rounded(14.dp), iconSize = 22.dp)
+            AlbumArt(song?.artUri, Modifier.size(52.dp), playingOnArtShape(), iconSize = 22.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(kindIcon(peer.kind)), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)

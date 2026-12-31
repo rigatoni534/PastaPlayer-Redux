@@ -73,6 +73,8 @@ import com.kyant.backdrop.highlight.Highlight
 import com.rigatoni534.pastaplayer.R
 import com.rigatoni534.pastaplayer.music.AlbumArt
 import com.rigatoni534.pastaplayer.playback.PlayerController
+import com.rigatoni534.pastaplayer.playlists.FavoriteButton
+import com.rigatoni534.pastaplayer.ui.rememberHaptics
 import com.rigatoni534.pastaplayer.ui.glass.FilledTonalIconButton
 import com.rigatoni534.pastaplayer.ui.glass.IconButton
 import com.rigatoni534.pastaplayer.ui.glass.ModalBottomSheet
@@ -125,6 +127,7 @@ fun MiniPlayer(backdrop: Backdrop?, frost: Backdrop?, sheet: PlayerSheet, onOpen
     val c = MaterialTheme.colorScheme
     val press = remember { MutableInteractionSource() }
     val shape = if (backdrop != null) CircleShape else rounded(pressedCorner(press, 20.dp, 32.dp))
+    val haptics = rememberHaptics()
     val motion = MaterialTheme.motionScheme
     val spin = rememberSpin(PlayerController.isPlaying)
     sheet.miniSpin = { spin.value }
@@ -190,10 +193,11 @@ fun MiniPlayer(backdrop: Backdrop?, frost: Backdrop?, sheet: PlayerSheet, onOpen
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (LocalWide.current) VolumeBar(Modifier.padding(end = 6.dp), small = true)
-                FilledTonalIconButton(onClick = PlayerController::toggle, modifier = Modifier.size(44.dp)) {
+                if (PlayerLook.favorite) FavoriteButton(item, c.onSurfaceVariant, iconSize = 22.dp, width = 40.dp, height = 44.dp)
+                FilledTonalIconButton(onClick = { haptics.tap(); PlayerController.toggle() }, modifier = Modifier.size(44.dp)) {
                     PlayPauseIcon(PlayerController.isPlaying, 24.dp)
                 }
-                IconButton(onClick = PlayerController::next, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = { haptics.tap(); PlayerController.next() }, modifier = Modifier.size(44.dp)) {
                     Icon(painterResource(R.drawable.ms_skip_next_fill), contentDescription = "Next song")
                 }
             }
