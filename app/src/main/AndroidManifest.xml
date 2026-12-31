@@ -85,6 +85,12 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 
+        <!-- A sync group's song in the notification and Now Bar while it plays on other devices only. -->
+        <service
+            android:name=".sync.GroupService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <!-- Hands a picture or video made for sharing to the app that's picked. -->
         <provider
             android:name="androidx.core.content.FileProvider"

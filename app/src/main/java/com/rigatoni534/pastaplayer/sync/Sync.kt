@@ -15,6 +15,8 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.rigatoni534.pastaplayer.Device
+import com.rigatoni534.pastaplayer.integrations.Discord
+import com.rigatoni534.pastaplayer.integrations.DiscordDoor
 import com.rigatoni534.pastaplayer.lyrics.LyricsRepository
 import com.rigatoni534.pastaplayer.music.FullCover
 import com.rigatoni534.pastaplayer.music.LibraryState
@@ -27,6 +29,7 @@ import com.rigatoni534.pastaplayer.playlists.Favorites
 import com.rigatoni534.pastaplayer.playlists.Playlists
 import com.rigatoni534.pastaplayer.settings.SettingsRepository
 import com.rigatoni534.pastaplayer.stats.ListeningStats
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -169,6 +172,8 @@ object Sync {
             announce()
             launch { watchPeers() }
             launch { Group.run() }
+            launch { watchNetwork() }
+            launch { GroupNotice.watch(app) }
             // Things often change several at a time.
             while (true) {
                 nudges.receive()
@@ -192,28 +197,61 @@ object Sync {
         }
     }
 
+    /** Another Wi-Fi, or a new address: announce again and try everyone right away, not in a minute. */
+    private suspend fun watchNetwork() {
+        var last = withContext(Dispatchers.IO) { ownAddresses() }
+        var looked = SystemClock.elapsedRealtime()
+        while (true) {
+            delay(10_000)
+            val now = withContext(Dispatchers.IO) { ownAddresses() }
+            // Looking for devices can stall by itself: start over now and then while one's missing.
+            val stale = SystemClock.elapsedRealtime() - looked > 5 * 60_000L && node.peers.value.any { around[it.id]?.here != true }
+            if (now != last) node.moved()
+            if (now != last || stale) {
+                looked = SystemClock.elapsedRealtime()
+                announce()
+            }
+            if (now != last) wake.values.forEach { it.trySend(Unit) }
+            last = now
+        }
+    }
+
+    /** Cuts short the wait before the next try with a device. */
+    private val wake = HashMap<String, Channel<Unit>>()
+
     /** Looks after each paired device for as long as it's paired. */
     private suspend fun watchPeers() = coroutineScope {
         val jobs = HashMap<String, Job>()
         node.peers.collectLatestIds { ids ->
-            (jobs.keys - ids).forEach { jobs.remove(it)?.cancel(); around.remove(it) }
+            (jobs.keys - ids).forEach { jobs.remove(it)?.cancel(); around.remove(it); wake.remove(it); misses.remove(it) }
             for (id in ids - jobs.keys) {
                 nearby.remove(id)
                 jobs[id] = this@coroutineScope.launch {
+                    val woken = Channel<Unit>(Channel.CONFLATED).also { wake[id] = it }
                     launch {
+                        var failed = 0
                         while (true) {
-                            syncWith(id)
-                            delay(60_000)
+                            failed = if (syncWith(id)) 0 else failed + 1
+                            if (withTimeoutOrNull(retryMs(failed)) { woken.receive() } != null) failed = 0
                         }
                     }
                     while (true) {
                         // Only while someone's looking.
                         if (lookers > 0 && Shared.Song in wanted && around[id]?.here == true) listen(id)
-                        delay(if (Device.isTv || Group.on) 1_000 else 4_000)
+                        delay(listenMs(id))
                     }
                 }
             }
         }
+    }
+
+    /** How often to ask a device what's playing. */
+    private fun listenMs(id: String): Long = when {
+        Device.isTv -> 1_000
+        !Group.on -> 4_000
+        // Only the phone's notification is watching, and nothing sounds here: easy on the battery.
+        lookers == 1 && !Device.isPc && !Group.sounds -> if (id == Group.host) 2_000 else 8_000
+        else -> 1_000
     }
 
     private suspend fun kotlinx.coroutines.flow.StateFlow<List<Peer>>.collectLatestIds(use: (Set<String>) -> Unit) {
@@ -227,13 +265,27 @@ object Sync {
         }
     }
 
-    private val busy = HashSet<String>()
+    /** The syncs under way, and how each goes. */
+    private val busy = HashMap<String, CompletableDeferred<Boolean>>()
+    /** Asked for while a sync was under way, which may have been too late to be in it. */
+    private val again = HashSet<String>()
 
-    suspend fun syncWith(id: String) {
-        val peer = node.peer(id) ?: return
-        if (!busy.add(id)) return
+    /** False if it didn't work. */
+    suspend fun syncWith(id: String): Boolean {
+        val peer = node.peer(id) ?: return true
+        busy[id]?.let {
+            again += id
+            return it.await()
+        }
+        val done = CompletableDeferred<Boolean>().also { busy[id] = it }
+        var worked = false
         try {
-            node.sync(peer)
+            do {
+                again -= id
+                node.sync(node.peer(id) ?: peer)
+            } while (id in again)
+            worked = true
+            misses.remove(id)
             around[id] = (around[id] ?: Around()).copy(here = true, problem = null)
         } catch (e: SyncProblem) {
             around[id] = Around(problem = e.message)
@@ -242,10 +294,32 @@ object Sync {
         } catch (e: org.json.JSONException) {
             Log.w("Sync", "Didn't understand ${peer.name}", e)
             around[id] = Around(problem = "${peer.name} has another version of PastaPlayer. Update both.")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Anything else would take the whole app down.
+            Log.w("Sync", "Syncing with ${peer.name} failed", e)
+            around[id] = Around(problem = "Couldn't sync with ${peer.name}")
         } finally {
             busy -= id
+            again -= id
+            done.complete(worked)
         }
         if (lookers > 0) listen(id)
+        return worked
+    }
+
+    /** How many times in a row each device hasn't answered. */
+    private val misses = HashMap<String, Int>()
+
+    /** One lost answer is nothing on Wi-Fi. A few in a row and it's gone, and tried again soon. */
+    private fun missed(id: String, e: IOException) {
+        val n = (misses[id] ?: 0) + 1
+        misses[id] = n
+        if (n < 3 && (e as? SyncProblem)?.unpaired != true) return
+        misses.remove(id)
+        around[id] = Around(problem = e.message)
+        wake[id]?.trySend(Unit)
     }
 
     private suspend fun listen(id: String) {
@@ -255,9 +329,10 @@ object Sync {
             val asked = SystemClock.elapsedRealtime()
             val playing = node.playing(peer)
             // It was so about halfway between asking and hearing.
+            misses.remove(id)
             around[id] = Around(here = true, playing = playing, heardAt = (asked + SystemClock.elapsedRealtime()) / 2)
-        } catch (e: java.io.IOException) {
-            around[id] = Around(problem = e.message)
+        } catch (e: IOException) {
+            missed(id, e)
         }
     }
 
@@ -291,8 +366,8 @@ object Sync {
         try {
             node.control(peer, action, ms)
             listen(peer.id)
-        } catch (e: java.io.IOException) {
-            around[peer.id] = Around(problem = e.message)
+        } catch (e: IOException) {
+            missed(peer.id, e)
         }
     }
 
@@ -394,6 +469,7 @@ object Sync {
                 queued(item, p.duration.takeIf { it != C.TIME_UNSET && it > 0 }), p.currentPosition, p.isPlaying, p.shuffleModeEnabled, p.repeatMode,
                 order.map { queued(p.getMediaItemAt(it)) }, order.indexOf(p.currentMediaItemIndex).coerceAtLeast(0),
                 Group.on, Group.holding, Group.heldMs(), Group.outputs?.toList(),
+                DiscordDoor.isThere && Discord.sharing,
             )
         }
 
@@ -485,6 +561,11 @@ object Sync {
                 Favorites.load(app)
             }
             if (Shared.Statistics in what) ListeningStats.changed()
+            // Pass it on: the device it came from has it, but another may only hear it from here.
+            nudge()
         }
     }
 }
+
+/** How long to wait before trying a device again, after [failed] tries in a row: soon at first, then less and less often. */
+internal fun retryMs(failed: Int): Long = if (failed == 0) 60_000L else (1_000L shl failed.coerceAtMost(6)).coerceAtMost(60_000L)

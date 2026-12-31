@@ -12,10 +12,13 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.rigatoni534.pastaplayer.music.ArtistNames
+import com.rigatoni534.pastaplayer.music.LibraryState
+import com.rigatoni534.pastaplayer.music.MusicLibrary
 import com.rigatoni534.pastaplayer.music.MusicSource
 import com.rigatoni534.pastaplayer.player.artist
 import com.rigatoni534.pastaplayer.player.cover
 import com.rigatoni534.pastaplayer.player.title
+import com.rigatoni534.pastaplayer.sync.Around
 import org.json.JSONObject
 import java.io.Closeable
 import java.io.IOException
@@ -251,6 +254,13 @@ object Discord {
 
     private var link: DiscordLink? = null
     private var letGo: (() -> Unit)? = null
+    private var player: Player? = null
+    /** A sync group's song held by another device is what's on: it's told about instead of this player. */
+    private var followed = false
+    private var groupSong: DiscordSong? = null
+
+    /** Whether the song is getting to Discord from here: said to the rest of a sync group (see Group). */
+    internal val sharing: Boolean get() = available && on && state == State.Connected
 
     fun turn(to: Boolean) {
         on = to
@@ -280,44 +290,94 @@ object Discord {
         return url
     }
 
-    internal fun attach(player: Player) {
-        if (!available) return
-        detach()
+    private fun now(): DiscordSong? = if (followed) groupSong else player?.let(::song)
+
+    private fun open() {
+        if (link != null) return
         val l = DiscordLink(retry = DiscordDoor.Retry, open = { DiscordDoor.open(id) }, cover = ::cover, showBadge = { badge }) { s -> main.post { state = if (on) s else State.Off } }
         link = l
-        val ear = object : Player.Listener {
-            override fun onEvents(player: Player, events: Player.Events) = l.show(song(player))
-        }
-        player.addListener(ear)
-        retell = { l.show(song(player)) }
-        letGo = { player.removeListener(ear) }
-        l.show(song(player))
+        retell = { l.show(now()) }
+        l.show(now())
         l.turn(on)
     }
 
-    /** The player is going away: hangs up, which takes the song off the profile. */
-    internal fun detach() {
+    private fun close() {
         retell = null
-        letGo?.invoke()
-        letGo = null
         link?.close()
         link = null
         state = if (on) State.Looking else State.Off
     }
 
+    internal fun attach(player: Player) {
+        if (!available) return
+        detach()
+        this.player = player
+        val ear = object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                link?.show(now())
+            }
+        }
+        player.addListener(ear)
+        letGo = { player.removeListener(ear) }
+        open()
+        link?.show(now())
+    }
+
+    /** The player is going away: hangs up, which takes the song off the profile (unless a sync group's is on). */
+    internal fun detach() {
+        letGo?.invoke()
+        letGo = null
+        player = null
+        if (followed) link?.show(now()) else close()
+    }
+
+    /**
+     * What a sync group says is on, now and then (see Group): [there] while [following] another device.
+     * If that one puts it on Discord itself ([hostShares]), this one says nothing, so the two don't
+     * take turns. This device's own Discord switch still decides.
+     */
+    internal fun follow(there: Around?, hostShares: Boolean, following: Boolean) {
+        if (!DiscordDoor.isThere || !following && !followed || !available) return
+        followed = following
+        groupSong = there?.takeIf { following && it.playing?.playing == true && !hostShares }?.let(::song)
+        if (!following && player == null) return close()
+        if (following) open()
+        link?.show(now())
+    }
+
     /** What's on, or null while nothing is: a paused song isn't being listened to. */
     private fun song(player: Player): DiscordSong? {
         val item = player.currentMediaItem?.takeIf { player.isPlaying } ?: return null
+        return song(item, player.currentPosition, player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L)
+    }
+
+    /** The song on another device, with this device's own copy's cover if it has one. */
+    private fun song(there: Around): DiscordSong? {
+        val key = there.playing?.song?.key ?: return null
+        val here = (MusicLibrary.state.value as? LibraryState.Ready)?.song(key)
+        val artist = ArtistNames.display(key.artist)
         return DiscordSong(
-            item.title, ArtistNames.display(item.artist), item.album,
-            startedAt = System.currentTimeMillis() - player.currentPosition,
-            lengthMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L,
-            lead = ArtistNames.parse(item.artist).firstOrNull().orEmpty(),
-            coverUri = item.cover?.toString(),
-            songId = item.mediaId.toLongOrNull(),
+            key.title, artist, key.album,
+            startedAt = System.currentTimeMillis() - there.positionMs(),
+            lengthMs = key.durationMs,
+            lead = ArtistNames.parse(artist).firstOrNull().orEmpty(),
+            coverUri = here?.artUri?.toString(),
+            songId = here?.id,
             says = says,
             progress = progress,
             showAlbum = showAlbum,
         )
     }
+
+    private fun song(item: MediaItem, positionMs: Long, lengthMs: Long) = DiscordSong(
+        item.title, ArtistNames.display(item.artist), item.album,
+        startedAt = System.currentTimeMillis() - positionMs,
+        lengthMs = lengthMs,
+        lead = ArtistNames.parse(item.artist).firstOrNull().orEmpty(),
+        coverUri = item.cover?.toString(),
+        songId = item.mediaId.toLongOrNull(),
+        says = says,
+        progress = progress,
+        showAlbum = showAlbum,
+    )
 }

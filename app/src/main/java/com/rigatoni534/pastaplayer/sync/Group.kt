@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import com.rigatoni534.pastaplayer.integrations.Discord
+import com.rigatoni534.pastaplayer.integrations.DiscordDoor
 import com.rigatoni534.pastaplayer.music.LibraryState
 import com.rigatoni534.pastaplayer.music.MusicLibrary
 import com.rigatoni534.pastaplayer.music.SongKey
@@ -153,12 +155,26 @@ object Group {
                     }
                 }
                 if (on && Shared.Song in Sync.wanted) tick()
+                tellDiscord()
                 delay(500)
             }
         } finally {
             if (looking) Sync.stopLooking()
             leave()
+            tellDiscord()
         }
+    }
+
+    private var toldDiscord = false
+
+    /** While this device follows another, Discord hears of the group's song, sounding here or not. */
+    private fun tellDiscord() {
+        val following = host != null
+        // Not on the TV, or a build without it: there's nothing there to even ask.
+        if (!DiscordDoor.isThere || !following && !toldDiscord) return
+        toldDiscord = following
+        val there = host?.let { Sync.around[it] }
+        Discord.follow(there, hostShares = there?.playing?.discord == true, following = following)
     }
 
     private fun leave() {
