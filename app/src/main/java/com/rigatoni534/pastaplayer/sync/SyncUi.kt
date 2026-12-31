@@ -160,14 +160,14 @@ private fun SharingNotice() {
 
 /** From Android 17 on, using the network at home has to be allowed: asked as soon as sync goes on. */
 @Composable
-private fun AskWhenOn() {
+internal fun AskWhenOn() {
     val context = LocalContext.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Sync.update() }
     LaunchedEffect(Sync.on) { if (Sync.on && !Nearby.allowed(context)) ask.launch(Nearby.permission) }
 }
 
 @Composable
-private fun Trouble() {
+internal fun Trouble() {
     val context = LocalContext.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
         if (!yes) Toast.makeText(context, "Allow Nearby devices for PastaPlayer in Android's settings", Toast.LENGTH_LONG).show()
@@ -206,7 +206,7 @@ private fun ago(at: Long): String = when (System.currentTimeMillis() - at) {
 }
 
 @Composable
-private fun Paired() {
+internal fun Paired() {
     val peers by Sync.node.peers.collectAsState()
     val scope = rememberCoroutineScope()
     var leaving by remember { mutableStateOf<Peer?>(null) }
@@ -254,7 +254,7 @@ private fun Paired() {
 }
 
 @Composable
-private fun PairAnother() {
+internal fun PairAnother() {
     var showing by remember { mutableStateOf(false) }
     /** The device to type a code for: its address and name, or an empty address to type that too. */
     var typing by remember { mutableStateOf<Pair<String, String>?>(null) }
