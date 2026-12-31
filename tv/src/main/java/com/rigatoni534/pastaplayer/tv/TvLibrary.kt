@@ -409,7 +409,7 @@ internal fun TvLibrary(peers: List<Peer>, shapes: Backdrop?, onPlayed: () -> Uni
                     val top = remember { FocusRequester() }
                     if (opened != null) LaunchedEffect(Unit) { runCatching { top.requestFocus() } }
                     LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp), contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        itemsIndexed(shown, key = { _, song -> song.from }) { i, song ->
+                        itemsIndexed(shown, key = { _, song -> song.from + song.key }) { i, song ->
                             val own = remember { FocusRequester() }
                             val focus = if (i == 0) top else own
                             Pick({ play(shown, i) }, Modifier.focusRequester(focus), onHold = { songMenu(shown, i, focus) }) {
