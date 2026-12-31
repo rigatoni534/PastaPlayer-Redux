@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -92,7 +93,9 @@ import com.rigatoni534.pastaplayer.player.rememberStageScheme
 import com.rigatoni534.pastaplayer.ui.LocalLiquidGlass
 import com.rigatoni534.pastaplayer.ui.WavySeekBar
 import com.rigatoni534.pastaplayer.ui.WholeScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * The lyrics with the whole screen to themselves (the phone on its side, a PC's window filling its
@@ -235,9 +238,16 @@ private fun Words(item: MediaItem, synced: CarbonaraLyrics, position: State<Long
         val stage = remember(synced, constraints, density, family, side, prefs) {
             Stage(
                 synced, item.title, item.artist, measurer, family, density, note, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(),
-                with(density) { side.toPx() }, prefs,
+                with(density) { side.toPx() }, prefs, script = signatureFont,
             )
         }
+        // The cover, for the song's name to show it through. Read once, out of the way.
+        val context = LocalContext.current
+        val art by produceState<Art?>(null, item.mediaId, item.cover) {
+            val size = if (Device.isTv) 1_024 else 1_440
+            value = withContext(Dispatchers.Default) { stageCover(context, item.mediaId.toLongOrNull(), item.cover, size)?.let(::Art) }
+        }
+        SideEffect { stage.art = art }
         // The next line is made ready while this one's sung, so it's there when it's needed.
         val turn by remember(stage) { derivedStateOf { stage.turnAt(position.value) } }
         LaunchedEffect(stage, turn) {

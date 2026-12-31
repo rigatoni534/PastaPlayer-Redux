@@ -76,6 +76,15 @@ internal enum class Style {
 
     /** One word at a time, as big as the screen. */
     Punch,
+
+    /** Words build up out of nothing, each as it's sung. */
+    Build,
+
+    /** The word being sung comes forward, and the ones before fall back. */
+    Depth,
+
+    /** Each word shoves the others as it lands. */
+    Push,
 }
 
 /**
@@ -84,15 +93,20 @@ internal enum class Style {
  */
 internal fun styleOf(move: Move, index: Int, words: Int, seconds: Float, seed: Int): Style {
     val choices = when (move) {
-        Move.Drift -> listOf(Style.Poster, Style.Wave, Style.Stairs)
-        Move.Flow -> listOf(Style.Poster, Style.Sides, Style.Wave, Style.Flip, Style.Stairs, Style.Drop)
-        Move.Slam -> listOf(Style.Drop, Style.Punch, Style.Spin, Style.Poster, Style.Sides, Style.Flip)
+        Move.Drift -> listOf(Style.Poster, Style.Wave, Style.Depth, Style.Stairs, Style.Build)
+        Move.Flow -> listOf(Style.Poster, Style.Sides, Style.Wave, Style.Build, Style.Flip, Style.Depth, Style.Stairs, Style.Push, Style.Drop)
+        Move.Slam -> listOf(Style.Drop, Style.Punch, Style.Push, Style.Spin, Style.Poster, Style.Sides, Style.Depth, Style.Flip, Style.Build)
     }
-    val at = (Math.floorMod(seed, choices.size) + index) % choices.size
+    // Each song goes through them in steps of its own.
+    var step = 1 + Math.floorMod(seed / 11, choices.size - 1)
+    while (commonest(step, choices.size) != 1) step = step % (choices.size - 1) + 1
+    val at = Math.floorMod(seed + index.toLong() * step, choices.size.toLong()).toInt()
     val style = choices[at]
     // One at a time takes a short line, with time to see each word.
     return if (style == Style.Punch && (words !in 2..6 || seconds / words < 0.25f)) Style.Spin else style
 }
+
+private fun commonest(a: Int, b: Int): Int = if (b == 0) a else commonest(b, a % b)
 
 /** What's going on behind the words. */
 internal enum class Scenery { Rays, Rings, Shapes, Bars, Bubbles, Warp }
@@ -329,13 +343,36 @@ internal class Pose {
                 turn = -9f * hop
             }
             Style.Punch -> {
-                val gone = ease((now - next) / 150f)
+                // The one before flies on through the camera.
+                val gone = ease((now - next) / 280f)
                 val over = if (on) exp(-11f * age) * cos(15f * age) else 0f
                 x = 0f
                 y = 0f
-                scale = (1f + 0.45f * over + 0.04f * loud) * (1f + 0.7f * gone)
-                turn = lean * (2.5f + 9f * over)
+                scale = (1f + 0.45f * over + 0.04f * loud) * (1f + 1.5f * gone * gone)
+                turn = lean * (2.5f + 9f * over + 7f * gone)
                 alpha = seen * (1f - gone)
+                soft = 0f
+            }
+            Style.Build -> {
+                // Barely there until it's sung, then it springs up from nothing.
+                if (on) {
+                    scale *= 0.2f + 0.8f * k
+                    y = 0.3f * (1f - k)
+                    alpha *= seen
+                } else alpha *= 0.55f
+                soft = 0f
+            }
+            Style.Depth -> {
+                val back = ease((now - next) / 320f)
+                val near = k * (1f - back)
+                scale *= 0.9f + 0.17f * near
+                dim = max(dim, back)
+                y = -0.05f * near
+                soft = 0.18f * back
+            }
+            // The shoving takes the other words into account, so it's done where they're known.
+            Style.Push -> if (on) {
+                scale *= 1f + 0.3f * exp(-10f * age) * cos(12f * age)
                 soft = 0f
             }
         }
