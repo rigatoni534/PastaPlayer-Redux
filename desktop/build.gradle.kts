@@ -41,6 +41,7 @@ val androidOnly = listOf(
     "sync/RemoteSongs.kt",
     "update/Updater.kt",
     "share/ShareExport.kt",
+    "stats/DeleteSong.kt",
 )
 
 val appVersion = Regex("""val appVersion = "(.*)"""").find(rootProject.file("app/build.gradle.kts").readText())!!.groupValues[1]
