@@ -55,7 +55,7 @@ class LibraryShots {
         Shots.ui { prefs().edit().clear().apply() }
         for ((mode, theme) in listOf("dark" to ThemeMode.Dark, "light" to ThemeMode.Light)) {
             val s = base.copy(themeMode = theme)
-            for (section in listOf("Songs", "Albums", "Artists", "Playlists")) shot("library-$mode-$section", s, section)
+            for (section in listOf("Songs", "Albums", "Artists", "Playlists", "Favorites")) shot("library-$mode-$section", s, section)
             shot("library-$mode-glass", s.copy(liquidGlass = true))
             shot("search-$mode", s, search = "a")
             shot("search-$mode-none", s, search = "qqqzzz")
