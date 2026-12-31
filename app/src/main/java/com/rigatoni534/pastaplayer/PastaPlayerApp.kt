@@ -22,6 +22,26 @@ import com.rigatoni534.pastaplayer.ui.isWideWindow
 import com.rigatoni534.pastaplayer.ui.LocalPageSides
 import com.rigatoni534.pastaplayer.ui.LocalWide
 import androidx.annotation.DrawableRes
+import com.rigatoni534.pastaplayer.ui.TabPage
+import com.rigatoni534.pastaplayer.stats.statsPage
+import com.rigatoni534.pastaplayer.settings.shownTabs
+import com.rigatoni534.pastaplayer.settings.openTab
+import com.rigatoni534.pastaplayer.settings.AppTab
+import com.rigatoni534.pastaplayer.playlists.PlaylistsScreen
+import com.rigatoni534.pastaplayer.playlists.FavoritesScreen
+import com.rigatoni534.pastaplayer.library.tabStep
+import com.rigatoni534.pastaplayer.library.tabLabels
+import com.rigatoni534.pastaplayer.library.repairTab
+import com.rigatoni534.pastaplayer.library.barTabs
+import com.rigatoni534.pastaplayer.library.TabLabels
+import com.rigatoni534.pastaplayer.library.SwipeNoticeHost
+import com.rigatoni534.pastaplayer.library.ProvideLibrary
+import com.rigatoni534.pastaplayer.library.LibrarySearch
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -118,12 +138,31 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
-private enum class Tab(val label: String, @param:DrawableRes val icon: Int, @param:DrawableRes val iconFilled: Int) {
-    Home("Home", R.drawable.ms_home, R.drawable.ms_home_fill),
-    Library("Library", R.drawable.ms_library_music, R.drawable.ms_library_music_fill),
-    Settings("Settings", R.drawable.ms_settings, R.drawable.ms_settings_fill),
-    More("More", R.drawable.ms_more_horiz, R.drawable.ms_more_horiz_fill),
-}
+private typealias Tab = AppTab
+
+@get:DrawableRes
+private val AppTab.icon: Int
+    get() = when (this) {
+        AppTab.Home -> R.drawable.ms_home
+        AppTab.Library -> R.drawable.ms_library_music
+        AppTab.Favorites -> R.drawable.ms_favorite
+        AppTab.Playlists -> R.drawable.ms_queue_music_outline
+        AppTab.Stats -> R.drawable.ms_bar_chart_outline
+        AppTab.Settings -> R.drawable.ms_settings
+        AppTab.More -> R.drawable.ms_more_horiz
+    }
+
+@get:DrawableRes
+private val AppTab.iconFilled: Int
+    get() = when (this) {
+        AppTab.Home -> R.drawable.ms_home_fill
+        AppTab.Library -> R.drawable.ms_library_music_fill
+        AppTab.Favorites -> R.drawable.ms_favorite_fill
+        AppTab.Playlists -> R.drawable.ms_queue_music
+        AppTab.Stats -> R.drawable.ms_bar_chart
+        AppTab.Settings -> R.drawable.ms_settings_fill
+        AppTab.More -> R.drawable.ms_more_horiz_fill
+    }
 
 /** Asks the tabs to open the full player (from the notification or the Now Bar). */
 object PlayerRequests {
@@ -184,7 +223,7 @@ fun PastaPlayerApp(settings: AppSettings, change: SettingsChange) {
                             CompositionLocalProvider(
                                 LocalWide provides wide,
                                 LocalPageSides provides if (wide) widePageSides() else LocalPageSides.current,
-                            ) { com.rigatoni534.pastaplayer.setup.SetupGate(settings, change) { MainTabs(settings, change) } }
+                            ) { com.rigatoni534.pastaplayer.setup.SetupGate(settings, change) { ProvideLibrary(settings, change) { MainTabs(settings, change) } } }
                         }
                     }
                 }
@@ -195,7 +234,13 @@ fun PastaPlayerApp(settings: AppSettings, change: SettingsChange) {
 
 @Composable
 private fun MainTabs(settings: AppSettings, change: SettingsChange) {
-    var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    var tab by rememberSaveable { mutableStateOf(settings.openTab) }
+    val shown = settings.shownTabs
+    // A hidden tab can still be asked for (Home opening an album with Library hidden): it's on the bar
+    // while you're there. One that's hidden while you're on it gives way to the first tab.
+    var visiting by rememberSaveable { mutableStateOf<AppTab?>(null) }
+    LaunchedEffect(shown) { if (tab != visiting) tab = repairTab(tab, shown) }
+    val bar = barTabs(tab, shown)
     val sheet = rememberPlayerSheet(MaterialTheme.motionScheme.defaultSpatialSpec())
     // Tapping the notification or the Now Bar opens the player.
     val openRequest = PlayerRequests.open
@@ -227,9 +272,14 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
         }
     }
     val wide = LocalWide.current
-    fun select(t: Tab) {
+    fun select(asked: Tab) {
+        // Home's statistics card goes to their own tab, when there is one.
+        val stats = asked == Tab.More && MoreRequests.stats && Tab.Stats in shown
+        if (stats) MoreRequests.stats = false
+        val t = if (stats) Tab.Stats else asked
+        visiting = t.takeIf { it !in shown }
         if (t != tab) {
-            val step = (t.ordinal - tab.ordinal).toFloat().coerceIn(-3f, 3f)
+            val step = tabStep(tab, t, shown).toFloat().coerceIn(-3f, 3f)
             val amount = 540f * step
             // Wide windows have a vertical rail (shove up/down with a touch of horizontal drift);
             // phones have a bottom bar (shove left/right).
@@ -248,6 +298,13 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
         LibraryRequests.artist(name)
         sheet.close()
         select(Tab.Library)
+    }
+    // Ctrl+F or / on a PC: the search bar is in the Library.
+    LaunchedEffect(LibrarySearch.asked) {
+        if (LibrarySearch.asked != null) {
+            sheet.close()
+            select(Tab.Library)
+        }
     }
     // Every time the app opens (or comes back to the front), look for a newer release.
     val context = LocalContext.current
@@ -277,7 +334,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                     val place = if (wide) (if (glassPage != null) 18.dp else 10.dp).let { Modifier.padding(start = sides.start - it, end = sides.end - it, bottom = 10.dp) } else Modifier
                     MiniPlayer(glassPage, frost, sheet, onOpen = { sheet.open() }, modifier = place)
                 }
-                if (!wide) TabBar(glassPage, frost, tab, ::select)
+                if (!wide) TabBar(glassPage, frost, bar, tab, ::select)
               }
             },
         ) { padding ->
@@ -286,12 +343,15 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
             val panel = wide && PlayerController.current != null && tab != Tab.Settings && roomForPanel()
             val panelRoom by animateDpAsState(if (panel) PanelWidth + 20.dp else 0.dp, motion.defaultSpatialSpec(), label = "panel")
             CompositionLocalProvider(LocalPageSides provides if (wide) sides.copy(end = (sides.end + panelRoom).coerceAtLeast(16.dp)) else sides) {
-                // Predictive back: on any tab but Home, swiping back shows Home underneath.
+                // Predictive back: on any tab but the one the app opens on, swiping back shows that one underneath.
                 PredictiveBackHost(
                     current = tab,
-                    backTarget = Tab.Home,
-                    enabled = tab != Tab.Home,
-                    onBack = { tab = Tab.Home },
+                    backTarget = settings.openTab,
+                    enabled = tab != settings.openTab,
+                    onBack = {
+                        visiting = null
+                        tab = settings.openTab
+                    },
                     modifier = if (pageLayer != null) {
                         // The page runs under the bars, which show it through; lists leave room at the end.
                         Modifier.fillMaxSize().layerBackdrop(pageLayer).pageFloor()
@@ -306,7 +366,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                     forget = false,
                     // The tabs sit side by side: picking one slides over to it.
                     transitionSpec = {
-                        with(SmartMotion) { smartTransform(true, motion) } ?: screenSlide(targetState.ordinal > initialState.ordinal, motion)
+                        with(SmartMotion) { smartTransform(true, motion) } ?: screenSlide(tabStep(initialState, targetState, shown) > 0, motion)
                     },
                 ) { t ->
                     CompositionLocalProvider(
@@ -321,6 +381,9 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                                     select(Tab.More)
                                 }, pastaboard = settings.coolNowPlaying)
                                 Tab.Library -> LibraryScreen()
+                                Tab.Favorites -> FavoritesScreen()
+                                Tab.Playlists -> PlaylistsScreen()
+                                Tab.Stats -> StatsTab()
                                 Tab.More -> MoreScreen(settings, change)
                                 Tab.Settings -> SettingsScreen(settings, change)
                             }
@@ -337,7 +400,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                 ) { UpNextPanel(glassPage, frost, onOpen = { sheet.open() }, modifier = Modifier.width(PanelWidth).fillMaxHeight()) }
             }
         }
-        if (wide) TabRail(glassPage, frost, tab, ::select)
+        if (wide) TabRail(glassPage, frost, bar, tab, ::select)
         val snowing = settings.snowfall && snowSeason()
         // Over the pages, but under the player, which has snow of its own (behind its controls).
         if (snowing) {
@@ -368,31 +431,49 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
             onLyricsFolder = { folder -> change { it.copy(lyricsFolder = folder) } },
         )
         FullLyrics(sheet.open, lyricsPrefs, onLyricsFolder = { folder -> change { it.copy(lyricsFolder = folder) } })
+        // What a swipe just did, over the mini player.
+        SwipeNoticeHost(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = if (wide) 108.dp else 168.dp))
         WindowButtons(Modifier.align(Alignment.TopCenter))
         SmartBurstOverlay()
         UpdatePopup()
     }
 }
 
+/** The statistics on a tab of their own. */
+@Composable
+private fun StatsTab() {
+    TabPage("Stats") { statsPage() }
+}
+
 /** The tabs along the bottom: a floating capsule of glass over the page, or the usual navigation bar. */
 @Composable
-private fun TabBar(glassPage: Backdrop?, frost: Backdrop?, tab: Tab, select: (Tab) -> Unit) {
+private fun TabBar(glassPage: Backdrop?, frost: Backdrop?, tabs: List<Tab>, tab: Tab, select: (Tab) -> Unit) {
+    // With many tabs on a narrow phone only the picked one has room for its name.
+    val labels = tabLabels(tabs.size, with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }.value)
+    fun named(t: Tab) = labels == TabLabels.All || labels == TabLabels.Selected && t == tab
     if (glassPage != null) {
-        GlassTabBar(glassPage, Tab.entries.size, tab.ordinal, onSelect = { select(Tab.entries[it]) }) { i, selected -> GlassTab(Tab.entries[i], selected, select) }
+        // Made again when the tabs change: the bar holds on to what it was first given.
+        key(tabs) {
+            GlassTabBar(glassPage, tabs.size, tabs.indexOf(tab).coerceAtLeast(0), onSelect = { select(tabs[it]) }) { i, selected ->
+                GlassTab(tabs[i], selected, named(tabs[i]), select)
+            }
+        }
     } else {
         val color = ShortNavigationBarDefaults.containerColor
         ShortNavigationBar(
             if (frost != null) Modifier.frosted(frost, RectangleShape, color) else Modifier,
             containerColor = if (frost != null) Color.Transparent else color,
         ) {
-            Tab.entries.forEach { t ->
+            tabs.forEach { t ->
                 val selected = t == tab
                 ShortNavigationBarItem(
                     selected = selected,
                     onClick = { select(t) },
                     modifier = Modifier.smartTap(MaterialTheme.colorScheme.secondaryContainer),
-                    icon = { TabIcon(t, selected, null) },
-                    label = { Text(t.label) },
+                    icon = { TabIcon(t, selected, null, if (named(t)) null else t.label) },
+                    label = if (named(t)) {
+                        { TabName(t) }
+                    } else null,
                 )
             }
         }
@@ -401,11 +482,13 @@ private fun TabBar(glassPage: Backdrop?, frost: Backdrop?, tab: Tab, select: (Ta
 
 /** The same tabs down the side, in a wide window. */
 @Composable
-private fun TabRail(glassPage: Backdrop?, frost: Backdrop?, tab: Tab, select: (Tab) -> Unit) {
+private fun TabRail(glassPage: Backdrop?, frost: Backdrop?, tabs: List<Tab>, tab: Tab, select: (Tab) -> Unit) {
     if (glassPage != null) {
         Box(Modifier.width(RailWidth + 16.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            GlassTabBar(glassPage, Tab.entries.size, tab.ordinal, onSelect = { select(Tab.entries[it]) }, vertical = true) { i, selected ->
-                GlassTab(Tab.entries[i], selected, select)
+            key(tabs) {
+                GlassTabBar(glassPage, tabs.size, tabs.indexOf(tab).coerceAtLeast(0), onSelect = { select(tabs[it]) }, vertical = true) { i, selected ->
+                    GlassTab(tabs[i], selected, true, select)
+                }
             }
         }
     } else {
@@ -414,7 +497,7 @@ private fun TabRail(glassPage: Backdrop?, frost: Backdrop?, tab: Tab, select: (T
             colors = WideNavigationRailDefaults.colors(containerColor = if (frost != null) Color.Transparent else ShortNavigationBarDefaults.containerColor),
             arrangement = Arrangement.Center,
         ) {
-            Tab.entries.forEach { t ->
+            tabs.forEach { t ->
                 val selected = t == tab
                 WideNavigationRailItem(
                     railExpanded = false,
@@ -422,7 +505,7 @@ private fun TabRail(glassPage: Backdrop?, frost: Backdrop?, tab: Tab, select: (T
                     onClick = { select(t) },
                     modifier = Modifier.smartTap(MaterialTheme.colorScheme.secondaryContainer),
                     icon = { TabIcon(t, selected, null) },
-                    label = { Text(t.label) },
+                    label = { TabName(t) },
                 )
             }
         }
@@ -430,7 +513,12 @@ private fun TabRail(glassPage: Backdrop?, frost: Backdrop?, tab: Tab, select: (T
 }
 
 @Composable
-private fun GlassTab(t: Tab, selected: Boolean, select: (Tab) -> Unit) {
+private fun TabName(t: Tab) {
+    Text(t.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
+}
+
+@Composable
+private fun GlassTab(t: Tab, selected: Boolean, named: Boolean, select: (Tab) -> Unit) {
     val tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
     Column(
         Modifier
@@ -440,14 +528,14 @@ private fun GlassTab(t: Tab, selected: Boolean, select: (Tab) -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        TabIcon(t, selected, tint)
-        Text(t.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
+        TabIcon(t, selected, tint, if (named) null else t.label)
+        if (named) Text(t.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
     }
 }
 
 /** A tab's icon: filled when picked, with a quick squash-and-bounce, and drawn into the snow. */
 @Composable
-private fun TabIcon(t: Tab, selected: Boolean, tint: androidx.compose.ui.graphics.Color?) {
+private fun TabIcon(t: Tab, selected: Boolean, tint: androidx.compose.ui.graphics.Color?, /** Its name, when it isn't written under it. */ said: String? = null) {
     val pop = remember { Animatable(1f) }
     LaunchedEffect(selected) {
         if (selected) {
@@ -460,6 +548,6 @@ private fun TabIcon(t: Tab, selected: Boolean, tint: androidx.compose.ui.graphic
         scaleX = pop.value
         scaleY = pop.value
     }
-    if (tint != null) Icon(painter, contentDescription = null, tint = tint, modifier = modifier)
-    else Icon(painter, contentDescription = null, modifier = modifier)
+    if (tint != null) Icon(painter, contentDescription = said, tint = tint, modifier = modifier)
+    else Icon(painter, contentDescription = said, modifier = modifier)
 }

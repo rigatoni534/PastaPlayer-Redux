@@ -60,6 +60,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.rigatoni534.pastaplayer.R
+import com.rigatoni534.pastaplayer.library.LocalLibrary
+import com.rigatoni534.pastaplayer.library.SwipeSong
+import com.rigatoni534.pastaplayer.library.playKey
+import com.rigatoni534.pastaplayer.settings.LibraryDensity
+import com.rigatoni534.pastaplayer.settings.RowPart
+import com.rigatoni534.pastaplayer.ui.rememberHaptics
 import com.rigatoni534.pastaplayer.playback.PlayerController
 import com.rigatoni534.pastaplayer.playlists.AddToPlaylist
 import com.rigatoni534.pastaplayer.playlists.Favorites
@@ -130,6 +136,7 @@ fun AlbumArt(
  * A song in a list: cover (or track number), title, artist and length, with a menu for
  * Play next and Add to queue. The song that's on is drawn in the accent colour.
  * In glass mode it's a pane of glass, grouped with its neighbours ([index] of [count]).
+ * What else it shows, how tightly it's packed and what swiping it does are picked in the library's view options.
  */
 @Composable
 fun SongRow(
@@ -148,61 +155,108 @@ fun SongRow(
 ) {
     val playing = PlayerController.currentSongId == song.id
     val accent = MaterialTheme.colorScheme.primary
-    ListRow(onClick, modifier, index, count) {
-        if (showArt) {
-            Box(contentAlignment = Alignment.Center) {
-                AlbumArt(song.artUri, Modifier.size(48.dp))
-                // The song that's on gets little dancing bars over its cover.
-                if (playing) {
-                    Box(Modifier.size(48.dp).clip(rounded(12.dp)).background(Color.Black.copy(alpha = 0.38f)), contentAlignment = Alignment.Center) {
-                        PlayingBars(PlayerController.isPlaying, Color.White, Modifier.size(20.dp))
+    val host = LocalLibrary.current
+    val shows = host.settings.rowShows
+    val density = host.settings.libraryDensity
+    val cover = when (density) {
+        LibraryDensity.Compact -> 40.dp
+        LibraryDensity.Normal -> 48.dp
+        LibraryDensity.Roomy -> 56.dp
+    }
+    // Room for the album too in a wide window (unless it's that album's page, or already there).
+    val column = showArt && LocalWide.current && RowPart.AlbumColumn in shows && subtitle != song.album
+    val details = listOfNotNull(
+        subtitle?.takeIf { it != song.artistText || RowPart.Artist in shows },
+        song.album.takeIf { RowPart.Album in shows && subtitle != song.album && !column },
+        formatDuration(song.durationMs).takeIf { RowPart.Length in shows },
+        if (RowPart.Plays in shows) (host.plays[playKey(song.title, song.artist)] ?: 0).let { if (it == 1) "1 play" else "$it plays" } else null,
+    ).joinToString(" · ")
+    SwipeSong(song, modifier) { swiped ->
+        ListRow(onClick, swiped, index, count, rowPadding(density)) {
+            if (showArt && RowPart.Cover in shows) {
+                Box(contentAlignment = Alignment.Center) {
+                    AlbumArt(song.artUri, Modifier.size(cover))
+                    // The song that's on gets little dancing bars over its cover.
+                    if (playing) {
+                        Box(Modifier.size(cover).clip(rounded(12.dp)).background(Color.Black.copy(alpha = 0.38f)), contentAlignment = Alignment.Center) {
+                            PlayingBars(PlayerController.isPlaying, Color.White, Modifier.size(20.dp))
+                        }
                     }
                 }
-            }
-        } else {
-            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                if (playing) {
-                    PlayingBars(PlayerController.isPlaying, accent, Modifier.size(18.dp))
-                } else {
-                    Text(
-                        if (song.track > 0) song.track.toString() else "–",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Spacer(Modifier.width(14.dp))
+            } else if (!showArt || playing) {
+                Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                    if (playing) {
+                        PlayingBars(PlayerController.isPlaying, accent, Modifier.size(18.dp))
+                    } else {
+                        Text(
+                            if (song.track > 0) song.track.toString() else "–",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
+                Spacer(Modifier.width(14.dp))
+            } else {
+                Spacer(Modifier.width(4.dp))
             }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    song.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (playing) FontWeight.SemiBold else null,
+                    color = if (playing) accent else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (details.isNotEmpty()) Text(
+                    details,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (column) {
+                Text(
+                    song.album,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(0.7f).padding(horizontal = 16.dp),
+                )
+            }
+            if (RowPart.Favorite in shows) RowHeart(song)
+            SongMenu(song, onRemove)
+            end()
         }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                song.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (playing) FontWeight.SemiBold else null,
-                color = if (playing) accent else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                listOfNotNull(subtitle, formatDuration(song.durationMs)).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        // Room for the album too in a wide window (unless it's that album's page, or already there).
-        if (showArt && LocalWide.current && subtitle != song.album) {
-            Text(
-                song.album,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(0.7f).padding(horizontal = 16.dp),
-            )
-        }
-        SongMenu(song, onRemove)
-        end()
+    }
+}
+
+/** How much room a row has above and below what's in it. */
+internal fun rowPadding(density: LibraryDensity): Dp = when (density) {
+    LibraryDensity.Compact -> 3.dp
+    LibraryDensity.Normal -> 8.dp
+    LibraryDensity.Roomy -> 13.dp
+}
+
+/** The favorite button in a song's row. */
+@Composable
+private fun RowHeart(song: Song) {
+    val context = LocalContext.current
+    val haptics = rememberHaptics()
+    val favorite = remember(song.id, Favorites.songs) { song.key in Favorites }
+    IconButton(onClick = {
+        haptics.tap()
+        Favorites.set(context, song.key, !favorite)
+    }) {
+        Icon(
+            painterResource(if (favorite) R.drawable.ms_favorite_fill else R.drawable.ms_favorite),
+            contentDescription = if (favorite) "Remove ${song.title} from favorites" else "Add ${song.title} to favorites",
+            tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 
@@ -216,6 +270,8 @@ fun ListRow(
     modifier: Modifier = Modifier,
     index: Int = 0,
     count: Int = 1,
+    /** Room above and below, see [rowPadding]. */
+    padding: Dp = 8.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
     val glass = glassActive()
@@ -232,14 +288,14 @@ fun ListRow(
             .clip(shape)
             .smartTap(MaterialTheme.colorScheme.secondaryContainer)
             .clickable(interactionSource = press, indication = LocalIndication.current, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = padding),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
 }
 
 @Composable
-private fun SongMenu(song: Song, onRemove: (() -> Unit)?) {
+internal fun SongMenu(song: Song, onRemove: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     val context = LocalContext.current

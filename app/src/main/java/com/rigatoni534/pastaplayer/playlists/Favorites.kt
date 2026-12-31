@@ -4,9 +4,11 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.rigatoni534.pastaplayer.music.SongFinder
 import com.rigatoni534.pastaplayer.music.SongKey
 import com.rigatoni534.pastaplayer.sync.Sync
 import kotlinx.coroutines.CoroutineScope
@@ -123,7 +125,10 @@ object Favorites {
 
     fun store(context: Context): FavoriteStore = store ?: synchronized(this) { store ?: FavoriteStore(context).also { store = it } }
 
-    operator fun contains(song: SongKey) = songs.any { it.matches(song) }
+    // Looked up by name, so a long list of hearts costs no more than a short one.
+    private val finder by derivedStateOf { SongFinder(songs) { it } }
+
+    operator fun contains(song: SongKey) = finder.find(song) != null
 
     /** As its page shows it: like a playlist. */
     fun asPlaylist() = Playlist(Id, "Favorites", songs, changed = 0)
@@ -132,6 +137,12 @@ object Favorites {
     fun load(context: Context) = edit(context, tell = false) { }
 
     fun set(context: Context, song: SongKey, on: Boolean) = edit(context) { it.set(song, on) }
+
+    /** A whole album at once. The first of [all] comes first on the favorites' page. */
+    fun setAll(context: Context, all: List<SongKey>, on: Boolean) = edit(context) { s ->
+        val now = System.currentTimeMillis()
+        all.asReversed().forEachIndexed { i, song -> s.set(song, on, now + i) }
+    }
 
     private fun edit(context: Context, tell: Boolean = true, how: (FavoriteStore) -> Unit) {
         val app = context.applicationContext

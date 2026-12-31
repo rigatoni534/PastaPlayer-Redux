@@ -155,3 +155,16 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.favoritesRow(open: (
         }
     }
 }
+
+/** Favorites above a grid of playlists. */
+@Composable
+internal fun FavoritesCard(open: () -> Unit) {
+    ListRow(onClick = open) {
+        FavoritesArt(Modifier.size(54.dp), rounded(14.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Favorites", style = MaterialTheme.typography.bodyLarge)
+            Text(countText(Favorites.songs.size, "song"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
