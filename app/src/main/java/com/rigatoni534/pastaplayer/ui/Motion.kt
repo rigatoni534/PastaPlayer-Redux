@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaplayer.ui
 
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
@@ -37,17 +39,37 @@ fun <T> springAt(motion: Float, dampingRatio: Float, stiffness: Float, visibilit
 fun <T> bouncy(dampingRatio: Float, stiffness: Float, visibilityThreshold: T? = null): SpringSpec<T> =
     springAt(LocalMotion.current, dampingRatio, stiffness, visibilityThreshold)
 
-private fun <T> FiniteAnimationSpec<T>.at(motion: Float): FiniteAnimationSpec<T> =
-    if (this is SpringSpec<T>) springAt(motion, dampingRatio, stiffness, visibilityThreshold) else this
-
 /** The theme's motion at [motion]. Only what moves changes: colours and fading never overshoot. At 1 it's itself. */
-fun MotionScheme.at(motion: Float): MotionScheme {
-    if (motion == 1f) return this
+fun MotionScheme.at(motion: Float): MotionScheme = if (motion == 1f) this else moved { springAt(motion, it.dampingRatio, it.stiffness, it.visibilityThreshold) }
+
+/** The motion the lyrics keep at 0: without bounce, but still gliding rather than [at] once. */
+fun MotionScheme.gliding(): MotionScheme =
+    moved { spring(motionDamping(it.dampingRatio, 0f), it.stiffness * 0.8f, it.visibilityThreshold) }
+
+/** The lyrics' own scheme while the theme's is all but instant, else null. */
+internal val LocalLyricsScheme = staticCompositionLocalOf<MotionScheme?> { null }
+
+/** Puts the lyrics in [content] on the motion they've always had, whatever the rest of the app does at 0. */
+@Composable
+fun LyricsMotion(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = MaterialTheme.colorScheme,
+        motionScheme = LocalLyricsScheme.current ?: MaterialTheme.motionScheme,
+        shapes = MaterialTheme.shapes,
+        typography = MaterialTheme.typography,
+        content = content,
+    )
+}
+
+private fun MotionScheme.moved(spatial: (SpringSpec<Any?>) -> SpringSpec<Any?>): MotionScheme {
     val base = this
+    @Suppress("UNCHECKED_CAST")
+    fun <T> FiniteAnimationSpec<T>.changed(): FiniteAnimationSpec<T> =
+        if (this is SpringSpec<T>) spatial(this as SpringSpec<Any?>) as SpringSpec<T> else this
     return object : MotionScheme {
-        override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = base.defaultSpatialSpec<T>().at(motion)
-        override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = base.fastSpatialSpec<T>().at(motion)
-        override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = base.slowSpatialSpec<T>().at(motion)
+        override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = base.defaultSpatialSpec<T>().changed()
+        override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = base.fastSpatialSpec<T>().changed()
+        override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = base.slowSpatialSpec<T>().changed()
         override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = base.defaultEffectsSpec()
         override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = base.fastEffectsSpec()
         override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = base.slowEffectsSpec()

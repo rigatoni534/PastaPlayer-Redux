@@ -1,5 +1,7 @@
 package com.rigatoni534.pastaplayer.ui.theme
 
+import com.rigatoni534.pastaplayer.ui.LocalLyricsScheme
+import com.rigatoni534.pastaplayer.ui.gliding
 import androidx.compose.ui.graphics.luminance
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -97,6 +99,7 @@ fun PastaPlayerTheme(
         else -> MotionScheme.expressive()
     }
     val motionScheme = remember(baseMotion, settings.motion) { baseMotion.at(settings.motion) }
+    val lyrics = remember(baseMotion, settings.motion) { if (com.rigatoni534.pastaplayer.ui.isCalm(settings.motion)) baseMotion.gliding() else null }
     // As designed, the theme's own shapes are left alone.
     val shapes = remember(roundness) { if (roundness == 1f) null else Shapes().scaled(roundness) }
     // Faithful Liquid Glass: Apple's "regular" glass, always the same, no rainbow fringes.
@@ -120,7 +123,7 @@ fun PastaPlayerTheme(
         else ->
             com.rigatoni534.pastaplayer.ui.GlassStyle(settings.glassClarity, settings.glassBlur, settings.glassBend, settings.glassRainbow, shapes = settings.glassShapes, popups = settings.glassPopups, highlights = settings.glassHighlights, hqBlur = settings.hqBlur)
     }
-    CompositionLocalProvider(LocalUltraExpressive provides ultra, LocalUltraMax provides ultraMax, LocalMotion provides settings.motion) {
+    CompositionLocalProvider(LocalUltraExpressive provides ultra, LocalUltraMax provides ultraMax, LocalMotion provides settings.motion, LocalLyricsScheme provides lyrics) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = motionScheme,

@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.tv
 
+import com.rigatoni534.pastaplayer.ui.LyricsMotion
 import com.rigatoni534.pastaplayer.ui.focusPop
 import com.rigatoni534.pastaplayer.ui.grows
 import com.rigatoni534.pastaplayer.ui.travelAt
@@ -317,7 +318,7 @@ fun TvScreen(settings: AppSettings, change: SettingsChange = {}, onAllow: () -> 
                     pileUp = settings.snowPile, speed = settings.snowSpeed, rate = settings.snowRate.coerceAtMost(2f),
                     saveKey = "tv", scale = 0.6f, covered = LyricsMode.covering, deepest = 22f,
                 )
-                FullLyrics(playerOpen = onShow, prefs) {}
+                LyricsMotion { FullLyrics(playerOpen = onShow, prefs) {} }
                 UpdatePopup()
             }
         }
@@ -535,7 +536,7 @@ private fun TvPlayer(
                 // Going over to them with the remote gives them the whole screen.
                 Modifier.weight(1f).fillMaxHeight().focusProperties { onEnter = { LyricsMode.full = true; cancelFocusChange() } },
             ) {
-                LyricsPane(loader, prefs, remember(item.mediaId, settings.tvCoverButtons) { LyricsStage(side = if (settings.tvCoverButtons) 40.dp else 68.dp) }, top = 40.dp, cover = 0.dp, bottom = 40.dp, behindControls = false, modifier = Modifier.fillMaxSize())
+                LyricsMotion { LyricsPane(loader, prefs, remember(item.mediaId, settings.tvCoverButtons) { LyricsStage(side = if (settings.tvCoverButtons) 40.dp else 68.dp) }, top = 40.dp, cover = 0.dp, bottom = 40.dp, behindControls = false, modifier = Modifier.fillMaxSize()) }
             }
             if (words && right) {
                 Words()

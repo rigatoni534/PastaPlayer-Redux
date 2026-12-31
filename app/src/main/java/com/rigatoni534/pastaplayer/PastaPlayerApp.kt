@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaplayer
 
+import com.rigatoni534.pastaplayer.ui.LyricsMotion
 import com.rigatoni534.pastaplayer.ui.notesTouches
 import com.rigatoni534.pastaplayer.ui.CoverFlightOverlay
 import com.rigatoni534.pastaplayer.ui.springAt
@@ -435,7 +436,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
             ),
             onLyricsFolder = { folder -> change { it.copy(lyricsFolder = folder) } },
         )
-        FullLyrics(sheet.open, lyricsPrefs, onLyricsFolder = { folder -> change { it.copy(lyricsFolder = folder) } })
+        LyricsMotion { FullLyrics(sheet.open, lyricsPrefs, onLyricsFolder = { folder -> change { it.copy(lyricsFolder = folder) } }) }
         // What a swipe just did, over the mini player.
         SwipeNoticeHost(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = if (wide) 108.dp else 168.dp))
         WindowButtons(Modifier.align(Alignment.TopCenter))

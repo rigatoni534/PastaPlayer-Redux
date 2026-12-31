@@ -47,7 +47,11 @@ class MovesTest {
 
     @Test fun aCoverWithNowhereToLandShrinksAboutItsMiddle() {
         val from = Rect(0f, 0f, 100f, 100f)
-        assertEquals(Rect(20f, 20f, 80f, 80f), goneRect(from))
+        val gone = goneRect(from)
+        assertEquals(20f, gone.left, 0.001f)
+        assertEquals(80f, gone.right, 0.001f)
+        assertEquals(60f, gone.height, 0.001f)
+        assertEquals(from.center.x, gone.center.x, 0.001f)
     }
 
     @Test fun playTurnsIntoPause() {

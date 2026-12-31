@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.player
 
+import com.rigatoni534.pastaplayer.ui.LyricsMotion
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -493,10 +494,12 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
                 corner = { cornerPx() / (coverRect().width / big.width).coerceAtLeast(0.01f) },
             ) {
                 if (prefs.lyrics.onCover && !lyricsOpen && lineBlock.on && lineBlock.option(LinePlace) == "cover") {
-                    CoverLyric(
-                        loader, prefs.lyrics,
-                        Modifier.fillMaxWidth().graphicsLayer { alpha = (sheet.stage(0.7f, 1f) * (1f - turn.value * 2)).coerceIn(0f, 1f) },
-                    )
+                    LyricsMotion {
+                        CoverLyric(
+                            loader, prefs.lyrics,
+                            Modifier.fillMaxWidth().graphicsLayer { alpha = (sheet.stage(0.7f, 1f) * (1f - turn.value * 2)).coerceIn(0f, 1f) },
+                        )
+                    }
                 }
             }
             if (snow != null) CoverDrift(snow, { if (measured) coverRect() else null }, ::cornerPx, { sheet.stage(0.8f, 1f) })
@@ -507,24 +510,26 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
                 val synced = lyricsLayout.blocks.first { it.kind == "synced" }
                 // Sung from across the room: there's space for bigger words next to the cover.
                 CompositionLocalProvider(LocalDensity provides if (wide) Density(density.density, density.fontScale * 1.3f) else density) {
-                    LyricsPane(
-                        loader, prefs.lyrics, stage,
-                        // While the phone turns, the screen has its new size before anything has its new place.
-                        top = with(density) { freeTop.coerceAtLeast(0).toDp() },
-                        // On their own side there's no cover above the first line, but it starts further down.
-                        cover = if (across) with(density) { (screenH * 0.22f).toDp() } else if (smallShown) smallDp + 36.dp else 24.dp,
-                        bottom = if (across) 0.dp else with(density) { (screenH - cardTop).coerceAtLeast(0).toDp() },
-                        behindControls = clearControls || across || frost != null,
-                        modifier = Modifier.fillMaxSize().padding(
-                            start = if (across) with(density) { (beside.center.x + card / 2).toDp() } else 0.dp,
-                        ).graphicsLayer {
-                            val t = turn.value.coerceIn(0f, 1f)
-                            alpha = t * sheet.stage(0.35f, 0.9f)
-                            translationY = (1f - t) * 90.dp.toPx()
-                        },
-                        onPickFolder = onLyricsFolder,
-                        findSynced = synced.on && synced.option(SyncedPlace) == "lyrics",
-                    )
+                    LyricsMotion {
+                        LyricsPane(
+                            loader, prefs.lyrics, stage,
+                            // While the phone turns, the screen has its new size before anything has its new place.
+                            top = with(density) { freeTop.coerceAtLeast(0).toDp() },
+                            // On their own side there's no cover above the first line, but it starts further down.
+                            cover = if (across) with(density) { (screenH * 0.22f).toDp() } else if (smallShown) smallDp + 36.dp else 24.dp,
+                            bottom = if (across) 0.dp else with(density) { (screenH - cardTop).coerceAtLeast(0).toDp() },
+                            behindControls = clearControls || across || frost != null,
+                            modifier = Modifier.fillMaxSize().padding(
+                                start = if (across) with(density) { (beside.center.x + card / 2).toDp() } else 0.dp,
+                            ).graphicsLayer {
+                                val t = turn.value.coerceIn(0f, 1f)
+                                alpha = t * sheet.stage(0.35f, 0.9f)
+                                translationY = (1f - t) * 90.dp.toPx()
+                            },
+                            onPickFolder = onLyricsFolder,
+                            findSynced = synced.on && synced.option(SyncedPlace) == "lyrics",
+                        )
+                    }
                 }
             }
         }
@@ -589,8 +594,8 @@ private fun PlayerContent(item: MediaItem, sheet: PlayerSheet, onOpenAlbum: (Lon
                         compact = fit.compact || b.size == BlockSize.Small,
                     )
                     "volume" -> VolumeBar(Modifier.fillMaxWidth())
-                    "lyric" -> LineBlock(loader, prefs.lyrics)
-                    "synced" -> FindSyncedBlock(loader)
+                    "lyric" -> LyricsMotion { LineBlock(loader, prefs.lyrics) }
+                    "synced" -> LyricsMotion { FindSyncedBlock(loader) }
                     "upnext" -> UpNextBlock { showQueue = true }
                     "output" -> PlayingOnBlock { showOutput = true }
                     "details" -> DetailsBlock(item)
