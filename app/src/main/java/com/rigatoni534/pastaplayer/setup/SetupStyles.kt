@@ -47,7 +47,11 @@ internal val StartingStyles: Map<ScreenId, List<StartStyle>> = mapOf(
         StartStyle(
             "songs", "Songs first", listOf(Sketch.Title, Sketch.Halves, Sketch.Songs, Sketch.Covers),
             layout = ScreenLayout(
-                listOf(half("shuffle"), half("listening"), Block("picks", size = BlockSize.Large), Block("recent"), Block("artists"), Block("rediscover", on = false)),
+                listOf(
+                    Block("devices"), Block("hero", size = BlockSize.Small), half("shuffle"), half("favShuffle"), Block("picks", size = BlockSize.Large),
+                    Block("recentPlayed"), Block("suggestions"), Block("favorites"), half("stats"), half("mostPlayed"), Block("playlists"), Block("artists"),
+                    Block("recentAdded", on = false), Block("rediscover", on = false),
+                ),
             ),
             tabs = tabs(AppTab.Home, AppTab.Favorites, AppTab.Library, AppTab.Settings, AppTab.More),
         ),
@@ -55,8 +59,9 @@ internal val StartingStyles: Map<ScreenId, List<StartStyle>> = mapOf(
             "albums", "Albums", listOf(Sketch.Title, Sketch.BigCovers, Sketch.Circles, Sketch.Covers),
             layout = ScreenLayout(
                 listOf(
-                    Block("recent", size = BlockSize.Large), Block("rediscover"), Block("artists"), Block("shuffle"),
-                    Block("listening", on = false), Block("picks", on = false),
+                    Block("devices"), Block("hero"), Block("recentAdded", size = BlockSize.Large), Block("rediscover", size = BlockSize.Large), Block("artists"),
+                    Block("shuffle"), Block("playlists"), Block("favShuffle", on = false), Block("suggestions", on = false), Block("recentPlayed", on = false),
+                    Block("stats", on = false), Block("mostPlayed", on = false), Block("picks", on = false),
                 ),
             ),
         ),

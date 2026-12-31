@@ -22,8 +22,7 @@ import com.rigatoni534.pastaplayer.ui.isWideWindow
 import com.rigatoni534.pastaplayer.ui.LocalPageSides
 import com.rigatoni534.pastaplayer.ui.LocalWide
 import androidx.annotation.DrawableRes
-import com.rigatoni534.pastaplayer.ui.TabPage
-import com.rigatoni534.pastaplayer.stats.statsPage
+import com.rigatoni534.pastaplayer.stats.StatsScreen
 import com.rigatoni534.pastaplayer.settings.shownTabs
 import com.rigatoni534.pastaplayer.settings.openTab
 import com.rigatoni534.pastaplayer.settings.AppTab
@@ -383,7 +382,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                                 Tab.Library -> LibraryScreen()
                                 Tab.Favorites -> FavoritesScreen()
                                 Tab.Playlists -> PlaylistsScreen()
-                                Tab.Stats -> StatsTab()
+                                Tab.Stats -> StatsScreen(settings, change)
                                 Tab.More -> MoreScreen(settings, change)
                                 Tab.Settings -> SettingsScreen(settings, change)
                             }
@@ -437,12 +436,6 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
         SmartBurstOverlay()
         UpdatePopup()
     }
-}
-
-/** The statistics on a tab of their own. */
-@Composable
-private fun StatsTab() {
-    TabPage("Stats") { statsPage() }
 }
 
 /** The tabs along the bottom: a floating capsule of glass over the page, or the usual navigation bar. */

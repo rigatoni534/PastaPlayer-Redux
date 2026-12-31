@@ -41,8 +41,8 @@ import com.rigatoni534.pastaplayer.stats.ListeningStats
 import com.rigatoni534.pastaplayer.stats.Suggestion
 import com.rigatoni534.pastaplayer.stats.SuggestionKind
 import com.rigatoni534.pastaplayer.stats.SuggestionRules
-import com.rigatoni534.pastaplayer.stats.canDeleteSongs
-import com.rigatoni534.pastaplayer.stats.rememberDeleteSong
+import com.rigatoni534.pastaplayer.music.rememberDeleteSong
+import com.rigatoni534.pastaplayer.Device
 import com.rigatoni534.pastaplayer.ui.glass.FilledTonalButton
 import com.rigatoni534.pastaplayer.ui.glass.IconButton
 import com.rigatoni534.pastaplayer.ui.glass.Surface
@@ -121,7 +121,7 @@ internal fun SuggestionsBlock(settings: AppSettings, found: List<Pair<Suggestion
                                 HearLess.set(context, song.key, true)
                                 onUndo(song)
                             }) { Text("Hear it less") }
-                            if (canDeleteSongs) TextButton(onClick = { haptics.tap(); delete(song) }) {
+                            if (!Device.isTv) TextButton(onClick = { haptics.tap(); delete(song) }) {
                                 Icon(painterResource(R.drawable.ms_delete), null, Modifier.padding(end = 8.dp).size(18.dp))
                                 Text("Delete")
                             }
