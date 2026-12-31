@@ -16,12 +16,10 @@ import com.rigatoni534.pastaplayer.settings.SettingsPageScaffold
 import com.rigatoni534.pastaplayer.settings.snowPage
 import com.rigatoni534.pastaplayer.stats.listeningTime
 import com.rigatoni534.pastaplayer.stats.rememberListeningSummary
-import com.rigatoni534.pastaplayer.stats.statsPage
 import com.rigatoni534.pastaplayer.ui.PredictiveBackHost
 import com.rigatoni534.pastaplayer.ui.SmartMotion
 import com.rigatoni534.pastaplayer.ui.screenSlide
 import com.rigatoni534.pastaplayer.update.UpdateCard
-import androidx.compose.material3.Surface
 import com.rigatoni534.pastaplayer.lyrics.LyricsSync
 import com.rigatoni534.pastaplayer.settings.springIn
 import com.rigatoni534.pastaplayer.settings.rememberEntrance
@@ -91,6 +89,22 @@ import com.rigatoni534.pastaplayer.settings.SectionHeader
 import com.rigatoni534.pastaplayer.ui.TabPage
 import com.rigatoni534.pastaplayer.ui.rememberSpin
 import kotlinx.coroutines.delay
+import androidx.compose.ui.text.style.TextOverflow
+import com.rigatoni534.pastaplayer.layout.Block
+import com.rigatoni534.pastaplayer.layout.BlockSize
+import com.rigatoni534.pastaplayer.layout.BlockSpec
+import com.rigatoni534.pastaplayer.layout.EditLayoutButton
+import com.rigatoni534.pastaplayer.layout.HalfRow
+import com.rigatoni534.pastaplayer.layout.ScreenEditor
+import com.rigatoni534.pastaplayer.layout.ScreenId
+import com.rigatoni534.pastaplayer.layout.ScreenLayout
+import com.rigatoni534.pastaplayer.layout.Sketch
+import com.rigatoni534.pastaplayer.layout.layout
+import com.rigatoni534.pastaplayer.stats.StatsScreen
+import com.rigatoni534.pastaplayer.ui.glass.Surface as GlassSurface
+import androidx.compose.material3.Surface
+import com.rigatoni534.pastaplayer.ui.glass.TextButton
+import com.rigatoni534.pastaplayer.ui.rememberHaptics
 
 private const val Website = "https://rigatoni534.github.io/PastaPlayer-Redux/"
 private const val GitHub = "https://github.com/rigatoni534/PastaPlayer-Redux"
@@ -102,127 +116,165 @@ object MoreRequests {
 
 private enum class MorePage(val title: String) { Snow("Snow"), Stats("Statistics") }
 
+/** The More tab's blocks. Ones with a section get its name over them, and join into a group with their neighbours. */
+private object MoreLayout {
+    val specs = listOf(
+        BlockSpec("about", "About PastaPlayer", R.drawable.ms_info, listOf(BlockSize.Small, BlockSize.Normal)),
+        BlockSpec("updates", "Updates", R.drawable.ms_download, canHide = false),
+        BlockSpec("snow", "Snow", R.drawable.ms_ac_unit, half = true),
+        BlockSpec("lyricsSync", "Get synced lyrics", R.drawable.ms_lyrics, half = true),
+        BlockSpec("rescan", "Look for music", R.drawable.ms_sync, half = true),
+        BlockSpec("stats", "Your listening", R.drawable.ms_bar_chart, half = true),
+        BlockSpec("library", "Your library", R.drawable.ms_library_music),
+    )
+
+    val default = ScreenLayout(
+        listOf(Block("about"), Block("updates"), Block("snow"), Block("lyricsSync"), Block("rescan"), Block("stats"), Block("library", on = false)),
+    )
+
+    fun section(kind: String): String? = when (kind) {
+        "snow" -> "Extras"
+        "lyricsSync", "rescan" -> "Music management"
+        "stats" -> "Statistics"
+        else -> null
+    }
+
+    /** The column a block goes in, in a wide window: the app and its extras on the left, the tools on the right. */
+    fun left(kind: String) = kind == "about" || kind == "snow" || kind == "library"
+
+    fun sketch(block: Block): Sketch = when (block.kind) {
+        "about" -> if (block.size == BlockSize.Small) Sketch.Card else Sketch.Hero
+        "library" -> Sketch.Tiles
+        else -> Sketch.Card
+    }
+}
+
 /** More: about the app and its updates, then the extras, tools for your music, and your statistics. */
 @Composable
 fun MoreScreen(settings: AppSettings, onChange: SettingsChange) {
     var pageName by rememberSaveable { mutableStateOf<String?>(null) }
+    var editing by rememberSaveable { mutableStateOf(false) }
     val page = MorePage.entries.firstOrNull { it.name == pageName }
     val motion = MaterialTheme.motionScheme
+    val layout = settings.layout(ScreenId.More, MoreLayout.specs, MoreLayout.default)
     val asked = MoreRequests.stats
     LaunchedEffect(asked) {
         if (asked) {
+            editing = false
             pageName = MorePage.Stats.name
             MoreRequests.stats = false
         }
     }
-    PredictiveBackHost(
-        current = page,
-        backTarget = null,
-        enabled = page != null,
-        onBack = { pageName = null },
-        label = "morePage",
-        transitionSpec = {
-            val forward = targetState != null
-            with(SmartMotion) { smartTransform(forward, motion) } ?: screenSlide(forward, motion)
-        },
-    ) { p ->
-        if (p == null) MoreHome(settings) {
-            SmartMotion.open()
-            pageName = it.name
-        } else SettingsPageScaffold(p.title, onBack = { pageName = null }) {
+    Box(Modifier.fillMaxSize()) {
+        PredictiveBackHost(
+            current = page,
+            backTarget = null,
+            enabled = page != null,
+            onBack = { pageName = null },
+            modifier = Modifier.fillMaxSize(),
+            label = "morePage",
+            transitionSpec = {
+                val forward = targetState != null
+                with(SmartMotion) { smartTransform(forward, motion) } ?: screenSlide(forward, motion)
+            },
+        ) { p ->
             when (p) {
-                MorePage.Snow -> snowPage(settings, onChange)
-                MorePage.Stats -> {
-                    statsPage()
-                    item { SectionHeader("Your library") }
-                    item { (rememberLibrary() as? LibraryState.Ready)?.let { LibraryStats(it) } }
+                null -> MoreHome(settings, layout, onEdit = { editing = true }) {
+                    SmartMotion.open()
+                    pageName = it.name
                 }
+                MorePage.Snow -> SettingsPageScaffold(MorePage.Snow.title, onBack = { pageName = null }) { snowPage(settings, onChange) }
+                MorePage.Stats -> StatsScreen(settings, onChange, onBack = { pageName = null })
             }
         }
+        if (editing && page == null) ScreenEditor(ScreenId.More, layout, MoreLayout.specs, onChange, { editing = false }, "Your More page", MoreLayout::sketch)
     }
 }
 
 @Composable
-private fun MoreHome(settings: AppSettings, onOpen: (MorePage) -> Unit) {
+private fun MoreHome(settings: AppSettings, layout: ScreenLayout, onEdit: () -> Unit, onOpen: (MorePage) -> Unit) {
     val library = rememberLibrary()
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val entrance = rememberEntrance()
     val ready = (library as? LibraryState.Ready)?.takeIf { it.songs.isNotEmpty() }
     val listening = rememberListeningSummary()
-    val snow = @Composable {
-        CategoryRow(
-            position = GroupPosition.Single,
-            icon = R.drawable.ms_ac_unit,
-            shape = MaterialShapes.Flower,
-            title = "Snow",
-            summary = when {
-                !snowSeason() -> "Comes back on December 1"
-                settings.snowfall -> "It's snowing, over the app and the player"
-                else -> "Seasonal snowfall over the app"
-            },
-            index = 1,
-        ) { onOpen(MorePage.Snow) }
+    // Without music there are no lyrics to get.
+    val rows = ScreenLayout(layout.blocks.filter { ready != null || it.kind != "lyricsSync" && it.kind != "library" }).rows()
+
+    /** A row, or half as wide, a tile. */
+    @Composable
+    fun Tool(block: Block, position: GroupPosition, @DrawableRes icon: Int, shape: RoundedPolygon, title: String, summary: String, index: Int, onClick: () -> Unit) {
+        val press = { haptics.tap(); onClick() }
+        if (block.isHalf) ToolTile(icon, shape, title, summary, press)
+        else CategoryRow(position, icon, shape, title, summary, index = index, onClick = press)
     }
-    val rescan = @Composable {
-        CategoryRow(
-            position = GroupPosition.Last,
-            icon = R.drawable.ms_sync,
-            shape = MaterialShapes.Clover4Leaf,
-            title = "Look for music",
-            summary = "PastaPlayer notices new songs by itself, but you can check now",
-            index = 4,
-        ) {
-            MusicLibrary.refresh(context)
-            Toast.makeText(context, "Looking for new music", Toast.LENGTH_SHORT).show()
+
+    @Composable
+    fun Content(block: Block, position: GroupPosition) {
+        when (block.kind) {
+            "about" -> AboutCard(ready, small = block.size == BlockSize.Small)
+            "updates" -> UpdateCard(AppChannel.displayVersion)
+            "snow" -> Tool(
+                block, position, R.drawable.ms_ac_unit, MaterialShapes.Flower, "Snow",
+                when {
+                    !snowSeason() -> "Comes back on December 1"
+                    settings.snowfall -> "It's snowing, over the app and the player"
+                    else -> "Seasonal snowfall over the app"
+                },
+                1,
+            ) { onOpen(MorePage.Snow) }
+            "lyricsSync" -> ready?.let { SyncLyrics(it) { title, summary, onClick -> Tool(block, position, R.drawable.ms_lyrics, MaterialShapes.Sunny, title, summary, 3, onClick) } }
+            "rescan" -> Tool(
+                block, position, R.drawable.ms_sync, MaterialShapes.Clover4Leaf, "Look for music",
+                "PastaPlayer notices new songs by itself, but you can check now", 4,
+            ) {
+                MusicLibrary.refresh(context)
+                Toast.makeText(context, "Looking for new music", Toast.LENGTH_SHORT).show()
+            }
+            "stats" -> Tool(
+                block, position, R.drawable.ms_bar_chart, MaterialShapes.Cookie12Sided, "Your listening",
+                listening?.takeIf { it.allMs > 0 }?.let { "${listeningTime(it.allMs)} so far. See your top songs and more" } ?: "Top songs, listening time and skips",
+                5,
+            ) { onOpen(MorePage.Stats) }
+            "library" -> ready?.let { LibraryStats(it) }
         }
     }
-    val stats = @Composable {
-        CategoryRow(
-            position = GroupPosition.Single,
-            icon = R.drawable.ms_bar_chart,
-            shape = MaterialShapes.Cookie12Sided,
-            title = "Your listening",
-            summary = listening?.takeIf { it.allMs > 0 }?.let { "${listeningTime(it.allMs)} so far. See your top songs and more" }
-                ?: "Top songs, listening time and skips",
-            index = 5,
-        ) { onOpen(MorePage.Stats) }
-    }
-    val wide = LocalWide.current
-    TabPage("More", "Tools and the little extras") {
-        if (wide) item(key = "wide") {
-            // Two columns: the app and its extras, and the tools.
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Box(Modifier.springIn(entrance, 0)) { AboutCard(ready) }
-                    Box(Modifier.springIn(entrance, 2)) { SectionHeader("Extras") }
-                    Box(Modifier.springIn(entrance, 3)) { snow() }
+
+    /** Some of the rows, with each section's name where it begins. */
+    @Composable
+    fun Rows(part: List<List<Block>>) {
+        part.forEachIndexed { i, row ->
+            androidx.compose.runtime.key(row[0].kind) {
+                val section = MoreLayout.section(row[0].kind)
+                val before = i > 0 && MoreLayout.section(part[i - 1][0].kind) == section && section != null
+                val after = i < part.lastIndex && MoreLayout.section(part[i + 1][0].kind) == section && section != null
+                val position = when {
+                    before && after -> GroupPosition.Middle
+                    before -> GroupPosition.Last
+                    after -> GroupPosition.First
+                    else -> GroupPosition.Single
                 }
-                Column(Modifier.weight(1f)) {
-                    Box(Modifier.springIn(entrance, 1)) { UpdateCard(AppChannel.displayVersion) }
-                    Box(Modifier.springIn(entrance, 4)) { SectionHeader("Music management") }
-                    if (ready != null) Box(Modifier.springIn(entrance, 5)) { SyncLyricsRow(ready, GroupPosition.First) }
-                    Box(Modifier.springIn(entrance, 6)) { rescan() }
-                    Box(Modifier.springIn(entrance, 7)) { SectionHeader("Statistics") }
-                    Box(Modifier.springIn(entrance, 8)) { stats() }
+                Column(Modifier.springIn(entrance, i)) {
+                    if (!before) {
+                        if (section != null) SectionHeader(section) else if (i > 0) Spacer(Modifier.height(8.dp))
+                    }
+                    if (row.size == 1) Content(row[0], position)
+                    else HalfRow(row) { Content(it, GroupPosition.Single) }
                 }
             }
-        } else {
-            item(key = "about") { Box(Modifier.springIn(entrance, 0)) { AboutCard(ready) } }
-            item(key = "updates") { Box(Modifier.springIn(entrance, 1)) { UpdateCard(AppChannel.displayVersion) } }
-            item(key = "extras") { Box(Modifier.springIn(entrance, 2)) { SectionHeader("Extras") } }
-            item(key = "snow") { Box(Modifier.springIn(entrance, 3)) {
-                snow()
-            } }
-            item(key = "music") { Box(Modifier.springIn(entrance, 4)) { SectionHeader("Music management") } }
-            if (ready != null) item(key = "lyricsSync") { Box(Modifier.springIn(entrance, 6)) { SyncLyricsRow(ready, GroupPosition.First) } }
-            item(key = "rescan") { Box(Modifier.springIn(entrance, 7)) {
-                rescan()
-            } }
-            item(key = "statistics") { Box(Modifier.springIn(entrance, 8)) { SectionHeader("Statistics") } }
-            item(key = "stats") { Box(Modifier.springIn(entrance, 9)) {
-                stats()
-            } }
         }
+    }
+
+    val wide = LocalWide.current
+    TabPage("More", "Tools and the little extras", actions = { if (!Device.isTv) EditLayoutButton({ haptics.tap(); onEdit() }) }) {
+        val (left, right) = rows.partition { MoreLayout.left(it[0].kind) }
+        if (wide && left.isNotEmpty() && right.isNotEmpty()) item(key = "wide") {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f)) { Rows(left) }
+                Column(Modifier.weight(1f)) { Rows(right) }
+            }
+        } else item(key = "rows") { Column { Rows(rows) } }
         item(key = "footer") {
             Text(
                 "Best with rigatoni carbonara.",
@@ -235,12 +287,36 @@ private fun MoreHome(settings: AppSettings, onOpen: (MorePage) -> Unit) {
     }
 }
 
+/** A tool as a squarish card, for half a row. */
+@Composable
+private fun ToolTile(@DrawableRes icon: Int, shape: RoundedPolygon, title: String, summary: String, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val press = remember { MutableInteractionSource() }
+    GlassSurface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp).pressSquish(press, 0.96f),
+        shape = rounded(pressedCorner(press, 28.dp, 44.dp)),
+        interactionSource = press,
+        color = c.surfaceContainer,
+    ) {
+        Column(Modifier.height(168.dp).padding(16.dp)) {
+            val badge = shape.toShape()
+            Box(Modifier.size(44.dp).clip(badge).background(c.primaryContainer), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), null, Modifier.size(22.dp), tint = c.onPrimaryContainer)
+            }
+            Spacer(Modifier.weight(1f))
+            Text(title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 2)
+            Text(summary, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
 /**
  * Songs, albums and artists as three tiles (like Pastaboard's typing stats): the numbers count up
  * and each shape pops in with a little turn. Under them, the total time.
  */
 @Composable
-private fun LibraryStats(ready: LibraryState.Ready) {
+internal fun LibraryStats(ready: LibraryState.Ready) {
     val hours = ready.songs.sumOf { it.durationMs } / 3_600_000.0
     Column {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -314,12 +390,18 @@ private fun StatTile(count: Int, label: String, shape: RoundedPolygon, @Drawable
 
 /** The app itself: its icon turning slowly, what version this is, and where to find more. */
 @Composable
-private fun AboutCard(ready: LibraryState.Ready?) {
+private fun AboutCard(ready: LibraryState.Ready?, small: Boolean) {
     val context = LocalContext.current
     val c = MaterialTheme.colorScheme
     val spin = rememberSpin(true, periodMillis = 40_000)
     Surface(shape = rounded(32.dp), color = c.accentCard, contentColor = c.onAccentCard, modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-        Column(Modifier.padding(24.dp)) {
+        if (small) Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("PastaPlayer", style = MaterialTheme.typography.titleLargeEmphasized)
+                Text("Version " + AppChannel.displayVersion + " · by rigatoni534", style = MaterialTheme.typography.bodyMedium)
+            }
+            TextButton(onClick = { open(context, "$GitHub/releases") }) { Text("What's new") }
+        } else Column(Modifier.padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(96.dp).clip(MaterialShapes.Cookie12Sided.toShape()).graphicsLayer { rotationZ = spin.value }) {
                     Image(painterResource(R.mipmap.ic_launcher_background), null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f })
@@ -387,11 +469,11 @@ private fun open(context: Context, url: String) {
 }
 
 /**
- * Fetches synced lyrics for every song that doesn't have them. While it runs the row shows how far
- * it's got, and tapping it stops.
+ * Fetches synced lyrics for every song that doesn't have them. While it runs, what [show] draws says
+ * how far it's got, and tapping it stops.
  */
 @Composable
-private fun SyncLyricsRow(ready: LibraryState.Ready, position: GroupPosition) {
+private fun SyncLyrics(ready: LibraryState.Ready, show: @Composable (title: String, summary: String, onClick: () -> Unit) -> Unit) {
     val context = LocalContext.current
     val p = LyricsSync.progress
     val summary = when {
@@ -399,14 +481,7 @@ private fun SyncLyricsRow(ready: LibraryState.Ready, position: GroupPosition) {
         p.running -> "Song ${p.done} of ${p.total} · ${p.synced} synced. Tap to stop"
         else -> "${p.synced} of ${p.total} songs have synced lyrics. Tap to check again"
     }
-    CategoryRow(
-        position = position,
-        icon = R.drawable.ms_lyrics,
-        shape = MaterialShapes.Sunny,
-        title = if (p?.running == true) "Getting synced lyrics…" else "Get synced lyrics",
-        summary = summary,
-        index = 3,
-    ) {
+    show(if (p?.running == true) "Getting synced lyrics…" else "Get synced lyrics", summary) {
         if (p?.running == true) LyricsSync.stop() else LyricsSync.start(context, ready.songs)
     }
 }

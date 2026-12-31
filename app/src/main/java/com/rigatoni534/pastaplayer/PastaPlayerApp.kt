@@ -310,7 +310,7 @@ private fun MainTabs(settings: AppSettings, change: SettingsChange) {
                         // Liquid glass → Where: Home and the other pages can each be plain Material 3.
                         PlainInGlass(!(if (t == Tab.Home) settings.glassHome else settings.glassPages), floor = true) {
                             when (t) {
-                                Tab.Home -> HomeScreen(onOpenAlbum = { openAlbum(it.id) }, onOpenArtist = { openArtist(it.name) }, onOpenStats = {
+                                Tab.Home -> HomeScreen(settings, change, onOpenAlbum = { openAlbum(it.id) }, onOpenArtist = { openArtist(it.name) }, onOpenStats = {
                                     MoreRequests.stats = true
                                     select(Tab.More)
                                 }, pastaboard = settings.coolNowPlaying)

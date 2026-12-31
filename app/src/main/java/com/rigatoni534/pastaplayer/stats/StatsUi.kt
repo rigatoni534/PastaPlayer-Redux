@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -70,7 +69,6 @@ import com.rigatoni534.pastaplayer.music.rememberLibrary
 import com.rigatoni534.pastaplayer.playback.PlayerController
 import com.rigatoni534.pastaplayer.settings.Group
 import com.rigatoni534.pastaplayer.settings.GroupPosition
-import com.rigatoni534.pastaplayer.settings.SectionHeader
 import com.rigatoni534.pastaplayer.settings.SettingSubtitle
 import com.rigatoni534.pastaplayer.settings.SettingTitle
 import com.rigatoni534.pastaplayer.ui.glass.AlertDialog
@@ -100,29 +98,8 @@ fun rememberListeningSummary(): ListeningSummary? {
     return summary
 }
 
-/** The statistics page: listening time over a day, week, month or year, then the leaderboards. */
-internal fun LazyListScope.statsPage() {
-    item { ListeningTimeCard() }
-    item { SectionHeader("Most played") }
-    item {
-        Leaderboard("songs you've played the most", R.drawable.ms_play_arrow_fill, { ListeningStats.mostPlayed(it) }) {
-            if (it.plays == 1) "1 play" else "${it.plays} plays"
-        }
-    }
-    item { SectionHeader("Most listened to") }
-    item { Leaderboard("songs you've spent the most time with", R.drawable.ms_schedule, { ListeningStats.mostListened(it) }) { listeningTime(it.listenedMs) } }
-    item { SectionHeader("Most skipped") }
-    item {
-        Leaderboard("songs you skip before they're half over", R.drawable.ms_skip_next_fill, { ListeningStats.mostSkipped(it) }) {
-            if (it.skips == 1) "1 skip" else "${it.skips} skips"
-        }
-    }
-    item { SectionHeader("About these") }
-    item { ClearStats() }
-}
-
 @Composable
-private fun ListeningTimeCard() {
+internal fun ListeningTimeCard(chart: Boolean = true) {
     val context = LocalContext.current
     val version = ListeningStats.version
     var range by rememberSaveable { mutableStateOf(StatsRange.Week) }
@@ -158,8 +135,10 @@ private fun ListeningTimeCard() {
             shown?.let { listeningTime(if (at != null) it.bars[at] else it.totalMs) } ?: " ",
             style = MaterialTheme.typography.displaySmallEmphasized,
         )
-        Spacer(Modifier.height(14.dp))
-        BarChart(range, shown?.bars ?: List(range.bars(LocalDate.now())) { 0L }, at) { picked = if (picked == it) null else it }
+        if (chart) {
+            Spacer(Modifier.height(14.dp))
+            BarChart(range, shown?.bars ?: List(range.bars(LocalDate.now())) { 0L }, at) { picked = if (picked == it) null else it }
+        }
         if (shown != null && shown.totalMs == 0L) {
             Text(
                 "Nothing yet. Play some music and it'll add up here.",
@@ -261,7 +240,7 @@ internal const val Few = 5
 
 /** One leaderboard: the top five, and the rest when asked. Tap a song to play it. */
 @Composable
-private fun Leaderboard(what: String, @DrawableRes icon: Int, load: suspend (Context) -> List<SongStat>, number: (SongStat) -> String) {
+internal fun Leaderboard(what: String, @DrawableRes icon: Int, few: Int, load: suspend (Context) -> List<SongStat>, number: (SongStat) -> String) {
     val context = LocalContext.current
     val version = ListeningStats.version
     val songs by produceState<List<SongStat>?>(null, version) {
@@ -278,8 +257,8 @@ private fun Leaderboard(what: String, @DrawableRes icon: Int, load: suspend (Con
             return@Group
         }
         Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
-            list.take(if (all) list.size else Few).forEachIndexed { i, s -> RankRow(i, s, number(s), here[s.title to s.artist]) }
-            if (list.size > Few) {
+            list.take(if (all) list.size else few).forEachIndexed { i, s -> RankRow(i, s, number(s), here[s.title to s.artist]) }
+            if (list.size > few) {
                 TextButton(onClick = { all = !all }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                     Text(if (all) "Show fewer" else "Show all ${list.size}")
                 }
@@ -330,7 +309,7 @@ internal fun RankRow(index: Int, s: SongStat, value: String, song: Song?) {
 }
 
 @Composable
-private fun ClearStats() {
+internal fun ClearStats() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf(false) }
