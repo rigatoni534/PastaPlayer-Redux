@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.rigatoni534.pastaplayer.R
 import com.rigatoni534.pastaplayer.extras.snowSeason
+import com.rigatoni534.pastaplayer.layout.ScreenId
 import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.settings.SettingsChange
 import com.rigatoni534.pastaplayer.ui.frosted
@@ -100,6 +101,13 @@ internal fun TvSettings(settings: AppSettings, change: SettingsChange, shapes: B
     var page by remember { mutableStateOf(Page.Look) }
     var inside by remember { mutableStateOf(false) }
     val rows = remember { Page.entries.associateWith { FocusRequester() } }
+    // Laying out a screen takes over until it's done.
+    var editing by remember { mutableStateOf<ScreenId?>(null) }
+    val laying = editing
+    if (laying != null) {
+        TvLayoutEditor(laying, settings, change, shapes) { editing = null }
+        return
+    }
     LaunchedEffect(Unit) { runCatching { rows.getValue(page).requestFocus() } }
     BackHandler { if (inside) runCatching { rows.getValue(page).requestFocus() } else onBack() }
     val c = MaterialTheme.colorScheme
@@ -129,7 +137,7 @@ internal fun TvSettings(settings: AppSettings, change: SettingsChange, shapes: B
         ) {
             Text(page.title, Modifier.padding(start = 12.dp, bottom = 6.dp), style = MaterialTheme.typography.headlineSmallEmphasized, fontWeight = FontWeight.SemiBold)
             when (page) {
-                Page.Look -> LookPage(settings, change)
+                Page.Look -> LookPage(settings, change) { editing = it }
                 Page.Snow -> SnowPage(settings, change)
                 Page.Lyrics -> LyricsPage(settings, change)
                 Page.Equalizer -> EqualizerPage(settings, change)
@@ -161,7 +169,7 @@ private fun Category(page: Page, open: Boolean, focus: FocusRequester, onOpen: (
 }
 
 @Composable
-private fun LookPage(settings: AppSettings, change: SettingsChange) {
+private fun LookPage(settings: AppSettings, change: SettingsChange, edit: (ScreenId) -> Unit) {
     Toggle(R.drawable.ms_album, "Buttons on the cover", "Circles on the art, with Up next beside it", settings.tvCoverButtons) {
         change { it.copy(tvCoverButtons = !it.tvCoverButtons) }
     }
@@ -170,6 +178,12 @@ private fun LookPage(settings: AppSettings, change: SettingsChange) {
     }
     Toggle(R.drawable.ms_interests, "Bouncing shapes", "Shapes drift behind Now Playing too", settings.tvPlayerShapes) {
         change { it.copy(tvPlayerShapes = !it.tvPlayerShapes) }
+    }
+    Choice(R.drawable.ms_edit, "Now Playing layout", "Move and hide what's on it", onClick = { edit(ScreenId.NowPlaying) }) {
+        Icon(painterResource(R.drawable.ms_arrow_right), null)
+    }
+    Choice(R.drawable.ms_home, "Ready screen layout", "What it shows, and on which side", onClick = { edit(ScreenId.Home) }) {
+        Icon(painterResource(R.drawable.ms_arrow_right), null)
     }
 }
 

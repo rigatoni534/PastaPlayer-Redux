@@ -49,11 +49,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
-import com.rigatoni534.pastaplayer.music.AlbumArt
 import com.rigatoni534.pastaplayer.music.ArtistNames
 import com.rigatoni534.pastaplayer.playback.PlayerController
 import com.rigatoni534.pastaplayer.settings.AppSettings
 import com.rigatoni534.pastaplayer.sync.Peer
+import com.rigatoni534.pastaplayer.sync.Followed
 import com.rigatoni534.pastaplayer.sync.Playing
 import com.rigatoni534.pastaplayer.sync.QueuedSong
 import com.rigatoni534.pastaplayer.sync.Sync
@@ -70,7 +70,9 @@ private class Coming(val title: String, val artist: String, val art: Uri?, val p
 internal fun UpNext(item: MediaItem, there: Peer?, itemOf: (Peer, QueuedSong) -> MediaItem?, settings: AppSettings, modifier: Modifier) {
     // Another device's queue has to be asked for: when the song changes, and now and then for what's been added.
     var theirs by remember(there?.id) { mutableStateOf<Playing?>(null) }
-    LaunchedEffect(there?.id, item.mediaId) {
+    // Shuffled over there, it's another order.
+    val shuffled = (PlayerController.elsewhere as? Followed)?.shuffle
+    LaunchedEffect(there?.id, item.mediaId, shuffled) {
         val peer = there ?: return@LaunchedEffect
         while (true) {
             try {
@@ -197,7 +199,7 @@ private fun QueueRow(song: Coming, held: Boolean, focus: FocusRequester, onOk: (
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AlbumArt(song.art, Modifier.size(36.dp), rounded(8.dp), iconSize = 18.dp)
+        TvCover(song.art, Modifier.size(36.dp), rounded(8.dp), 18.dp)
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Text(song.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(song.artist, style = MaterialTheme.typography.bodySmall, color = Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
