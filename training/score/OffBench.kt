@@ -13,7 +13,7 @@ import kotlin.math.sin
  * SCORE_KIND=pasta: the Pasta Collection, whose words are timed exactly, with its lines' times knocked off
  * the way bad .lrc files are. Prints how far words end up from where they're sung.
  */
-private val wrongs: List<Pair<String, (Double, Int, Random) -> Double>> = listOf(
+internal val wrongs: List<Pair<String, (Double, Int, Random) -> Double>> = listOf(
     // How far through the song (0..1), which verse, and the song's own dice -> how many ms off.
     "right" to { _, _, r -> r.nextGaussian() * 100 },
     "3s late" to { _, _, r -> 3000 + r.nextGaussian() * 150 },
@@ -47,14 +47,20 @@ fun pasta(dir: File) {
                 val ly = LrcParser.parse(text, LyricsSource.Embedded)!!
                 val sync = CarbonaraSync(ly.lines, CarbonaraSync.listen(ly.lines, h, { ly.endOf(it, ms) })) { ly.endOf(it, ms) }
                 val found = ly.lines.indices.filter { !ly.lines[it].isBreak }
-                lines.flatMapIndexed { i, l ->
+                val errs = lines.flatMapIndexed { i, l ->
                     val got = sync.words(found[i])
-                    if (got.size == l.words.size) got.indices.map { abs(got[it].startMs - l.words[it].startMs) } else emptyList()
+                    if (got.size == l.words.size) got.indices.map { got[it].startMs - l.words[it].startMs } else emptyList()
                 }
+                errs.map { abs(it) } to errs
             })
         }.map { it.get() }
-        val all = offs.flatten()
-        println("%-18s".format(name) + offs.joinToString("") { "%9d".format(it.average().toLong()) } + "%9d %5.1f%%".format(all.average().toLong(), 100.0 * all.count { it > 1000 } / all.size))
+        val all = offs.flatMap { it.first }
+        val line = "%-18s".format(name) + offs.joinToString("") { "%9d".format(it.first.average().toLong()) } + "%9d %5.1f%%".format(all.average().toLong(), 100.0 * all.count { it > 1000 } / all.size)
+        // Where the errors fall (early or late), for the one with times that should be right.
+        if (name == "right") {
+            val signed = offs.flatMap { it.second }.sorted()
+            println(line + " signed %+5d".format(signed.getOrElse(signed.size / 2) { 0 }))
+        } else println(line)
     }
     pool.shutdown()
 }

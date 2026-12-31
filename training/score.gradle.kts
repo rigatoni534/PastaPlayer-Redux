@@ -10,7 +10,19 @@ gradle.beforeProject {
             systemProperty("threads", System.getenv("THREADS") ?: "4")
             // What was heard in each song, so only the first run has to listen.
             systemProperty("keep", training.resolve("keep").path)
+            // SCORE_V=1 prints every line's word offsets; SCORE_ONLY limits the songs scored.
+            System.getenv("SCORE_V")?.let { systemProperty("v", it) }
+            System.getenv("SCORE_ONLY")?.let { systemProperty("only", it) }
             args(System.getenv("SCORE_KIND") ?: "jam", System.getenv("SCORE_DIR") ?: training.resolve("jam").path)
+        }
+        // Writes Carbonara-Sync's word starts on the comparison cases; see score/compare/score.py.
+        tasks.register("scoreCompare", org.gradle.api.tasks.JavaExec::class.java) {
+            classpath = main.runtimeClasspath
+            mainClass.set("com.rigatoni534.pastaplayer.lyrics.CompareRunKt")
+            systemProperty("threads", System.getenv("THREADS") ?: "4")
+            systemProperty("keep", training.resolve("keep").path)
+            args(System.getenv("SCORE_OUT") ?: training.resolve("compare/carbonara.tsv").path,
+                training.resolve("jam").path, rootProject.file("songs").path)
         }
     }
 }

@@ -831,11 +831,11 @@ private fun LyricsFolderRow(folder: String?, onPick: (String?) -> Unit) {
 }
 
 private fun LazyListScope.lyricsPage(settings: AppSettings, onChange: SettingsChange) {
-    item { SectionHeader("Carbonara-Sync 2.0") }
+    item { SectionHeader("Carbonara-Sync 3.0") }
     item {
         ToggleRow(GroupPosition.First, true, R.drawable.ms_graphic_eq, "Listen for the words",
             "PastaPlayer listens to each song to find where every word is really sung, holds notes as long as the singer does, and " +
-                "fixes lyrics that run early or late. It takes a few seconds, once per song, and stays on your ${Device.name}. Off, it estimates from the words alone",
+                "fixes lyrics that run early or late, and puts lines that are each off by themselves closer to where they're sung. It takes a few seconds, once per song, and stays on your ${Device.name}. Off, it estimates from the words alone",
             settings.lyricsListen) { v -> onChange { it.copy(lyricsListen = v) } }
     }
     item { LearnedRow() }

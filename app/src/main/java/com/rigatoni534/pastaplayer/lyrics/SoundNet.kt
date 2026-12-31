@@ -222,9 +222,9 @@ internal class SoundNet private constructor(from: DataInputStream) {
         private const val Unsure = 0.15f
         private const val Doubted = 0.02f
 
-        /** How much each of those two says. */
+        /** How much each of those two says: which sound it is counts for more than whether anyone's singing. */
         private const val Voiced = 0.25f
-        private const val Which = 0.6f
+        private const val Which = 0.8f
 
         /** How many moments each layer looks at. */
         private const val Reach = 7

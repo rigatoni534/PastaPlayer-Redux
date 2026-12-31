@@ -48,7 +48,8 @@ fun stamp(ms: Long) = "[%02d:%02d.%02d]".format(java.util.Locale.ROOT, ms / 6000
 fun main(args: Array<String>) {
     val dir = File(args[1])
     if (args[0] == "pasta") return pasta(dir)
-    val songs = if (args[0] == "jam") jam(dir) else lrc(dir, Regex(args.getOrElse(2) { "." }))
+    val only = System.getProperty("only")?.let { Regex(it) }
+    val songs = (if (args[0] == "jam") jam(dir) else lrc(dir, Regex(args.getOrElse(2) { "." }))).filter { only == null || only.containsMatchIn(it.name) }
     val threads = System.getProperty("threads", "4").toInt()
     val pool = Executors.newFixedThreadPool(threads)
     val t0 = System.nanoTime()
@@ -102,7 +103,7 @@ fun main(args: Array<String>) {
             println("%-34s %s hidden n%d mid %d bias %d <200 %d%% <300 %d%% >1s %d%% (guess <300 %d%%)".format(s.name.takeLast(34),
                 if (words.isEmpty()) "" else "words avg %d mid %d <100 %d%% <300 %d%% |".format(words.average().toLong(), q(words, .5), pct(words, 100), pct(words, 300)),
                 off.size, q(hid, .5), mid, pct(hid, 200), pct(hid, 300), 100 - pct(hid, 1000), pct(gOff.map { abs(it - q(gOff, .5)) }, 300)) + (if (sb.isEmpty()) "" else "\n" + sb))
-            words to hid
+            Pair(words, hid)
         })
     }.map { it.get() }
     val w = out.flatMap { it.first }

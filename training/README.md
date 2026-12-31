@@ -49,13 +49,23 @@ From the root of the repo:
 ```
 
 It prints how far words are from where they're really sung. Carbonara-Sync 1.5 was typically 174 ms off
-on JamendoLyrics; 2.0 is about 73 ms off. To try your own songs instead, set `SCORE_KIND=lrc` and `SCORE_DIR` to a
+on JamendoLyrics; 2.0 is about 73 ms off; 3.0 is about 70 ms off at the median, with the average word 169 ms off
+(222 ms in 2.0) and 64% of words within 100 ms. It also hides every other line in the one before it, to check
+those are found too: 3.0 finds them 43 ms off at the median (81 ms in 2.0), 66% within 100 ms. Set `SCORE_V=1` to
+print every line's word offsets, or `SCORE_ONLY` to a part of a song's name to score only that one.
+
+To try your own songs instead, set `SCORE_KIND=lrc` and `SCORE_DIR` to a
 folder of `.mp3` files with synced `.lrc` files next to them. It hides every other line and checks where they're
 found, so it's only as right as the `.lrc` files are.
 
 `SCORE_KIND=pasta` with `SCORE_DIR` set to the full path of `songs` needs no downloads: it knocks the times of the
 Pasta Collection's lines off, the way bad `.lrc` files are, and prints how far its words end up from where they're
-sung. Those songs are easy to hear, so also run the others before trusting a change.
+sung. 3.0 brings lines knocked off by seconds back to 41-56 ms on average (40-53 ms in 2.0, except one song
+nearly 600 ms out when 3 s late, and 117 ms on average for that row), and lines each off by a second to 86 ms
+(249 ms in 2.0). Those songs are easy to hear, so also run the others before trusting a change.
+
+The same cases are compared with WhisperX, stable-ts and ctc-forced-aligner in
+[score/README.md](score/README.md), with the commands and full table.
 
 Set `THREADS=1` to go easy on the computer. Delete `keep/` after changing the net or `VoiceEar`: it
 holds what was heard before.

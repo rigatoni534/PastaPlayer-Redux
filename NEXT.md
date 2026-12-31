@@ -86,9 +86,10 @@ opens the app's full screen lyrics, and back closes them. Its settings are in `T
 - [x] Full screen lyrics on a real phone: rotation and the system bars.
 - [ ] The blurrier glass popups on a real phone. They were only looked at in the PC version. The strength is
       `PopupBlur` in `ui/glass/GlassComponents.kt`.
-- [ ] Carbonara-Sync now finds words whose .lrc times are up to about 4 seconds off (it looks further around
-      every line the first time). That was scored on the Pasta Collection only (`SCORE_KIND=pasta`), which is
-      easy to hear, so score it on JamendoLyrics too (1.0.0 went out without that). Lines that are each off by themselves are still weak.
+- [ ] Carbonara-Sync 3.0 finds words whose .lrc times are up to about 4 seconds off (it looks further around
+      every line the first time). Scored on JamendoLyrics (words 70 ms median, 169 ms average; hidden lines 43 ms
+      median, tying ctc-forced-aligner) and on the Pasta Collection (lines knocked off by seconds back to 41-56 ms;
+      every line off by 1 second is 86 ms against 41 ms for right times).
 - [ ] Linux on ARM64: the workflow's `linux-arm64` job makes an .AppImage (since 1.0.1), a .deb and a .tar.gz with every release.
       There's no updater there: Settings opens the release's page. The first person to try 1.0.1 has GTK on their desktop, and
       it closed right as it opened: Java went for GTK's look, which isn't in the native app. Fixed in 1.0.2, along with "Add a

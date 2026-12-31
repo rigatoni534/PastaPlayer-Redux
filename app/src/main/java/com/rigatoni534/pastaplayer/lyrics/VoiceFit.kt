@@ -34,7 +34,11 @@ internal class Behind(val line: Int, val after: Int, val words: List<List<Sound.
  *
  * It goes over the song twice. The first time it looks far around every line's own time, hardly minding
  * how far off that is; the second time it knows how fast every line's sung, how lines that come
- * back were sung the other times, and where the lyrics' own times run ahead or behind.
+ * back were sung the other times, and where the lyrics' own times run ahead or behind. It trusts
+ * the lyrics' own times less than it did, so a wrong time can give way to where the singing is heard.
+ *
+ * Lines sung on vowels alone ("aw ah aw") are then aligned again on their own, so held notes can be long
+ * without moving any other line.
  *
  * Backing vocals are looked for after that, on their own: where the singer isn't, or spread wide
  * behind them.
@@ -82,6 +86,10 @@ internal class VoiceFit(
         val stamps: List<Long>? = null,
         /** How much being far off [home] counts, next to usual. */
         val far: Float = 1f,
+        /** A line sung on vowels alone ("aw ah aw"): any vowel fits, and held notes may be long. */
+        val vocalise: Boolean = false,
+        /** How long a vocalise word usually lasts here, in frames. */
+        val vocUsual: Float = 0f,
     )
 
     /** For each sound, how well every frame up to here fits it, added up. */
@@ -114,26 +122,52 @@ internal class VoiceFit(
         val judged = net.judge(noticed, verdict)
         val steps = lines.map { stepsOf(it.words, it.pauses) }
         var paths: List<Path?> = emptyList()
+        var first: List<Path?> = emptyList()
         var slow = guess(steps)
         val fits = sums(judged)
+        val rawD2 = if (lines.size >= 4) (1 until lines.size - 1).map {
+            abs((lines[it + 1].startMs - 2 * lines[it].startMs + lines[it - 1].startMs).toFloat() / F)
+        }.sorted().let { it[it.size / 2] } else 0f
         repeat(Rounds) { round ->
             val alike = if (round > 0) alike(paths) else emptyMap()
             val drift = drift(paths)
             val wide = if (round == 0) Wide else 0
             val tight = if (round == 0) Loose else 1f
+            val residual = if (round > 0) lines.indices.mapNotNull { i ->
+                first[i]?.ends?.get(0)?.let { abs(it - ((lines[i].startMs / F).toInt() + drift[i])) }
+            }.sorted() else emptyList()
+            val jitter = if (residual.isEmpty()) 0f else residual[residual.size / 2].toFloat()
+            val unreliable = round > 0 && jitter >= Adapt && rawD2 >= Erratic
             paths = chain(
                 lines.indices.map { i ->
                     val l = lines[i]
                     val start = (l.startMs / F).toInt() + drift[i]
+                    val span = (need(steps[i]) * slow[i] * Longest).toInt() + Spare
+                    val seenPath = if (round > 0) first[i] else null
+                    val seen = seenPath?.ends?.get(0)
+                    val follow = unreliable && seen != null
+                    val home = if (follow) seen else start
+                    var from = start - Before - wide
+                    var to = min((l.endMs / F).toInt() + After + drift[i].coerceAtLeast(0), start + span) + wide
+                    if (seen != null && abs(seen - start) >= Extend && unreliable) {
+                        from = min(from, seen - Before)
+                        to = max(to, seen + span)
+                    }
+                    if (follow) {
+                        from = min(from, seen - Before)
+                        to = max(to, seenPath.ends.last() + After)
+                    }
                     Item(
-                        steps[i], start - Before - wide, min((l.endMs / F).toInt() + After + drift[i].coerceAtLeast(0), start + (need(steps[i]) * slow[i] * Longest).toInt() + Spare) + wide,
-                        start, Early * tight, Late * tight, slow[i], alike[i], l.stamps, if (round == 0) FarLoose else 1f,
+                        steps[i], from, to,
+                        home, Early * tight, Late * tight, slow[i], alike[i], l.stamps, if (round == 0) FarLoose else 1f,
                     )
                 },
                 fits, voice,
             )
             slow = paces(paths, slow)
+            if (round == 0) first = paths
         }
+        paths = redoVocalise(paths, steps, fits)
         val labels = labels(paths)
         val (some, theirs) = net.some(noticed, labels, 6_000, 534)
         lesson = Lesson(some, theirs, verdict.agrees(some, theirs))
@@ -194,7 +228,7 @@ internal class VoiceFit(
         val usual = all[all.size / 2]
         return FloatArray(paths.size) { i ->
             val s = each[i].sorted()
-            if (s.isEmpty()) exp(usual) else exp((s[s.size / 2] * s.size + usual * 6) / (s.size + 6)).coerceIn(0.5f, 3f)
+            if (s.isEmpty()) exp(usual) else exp((s[s.size / 2] * s.size + usual * 6) / (s.size + 6)).coerceIn(0.5f, Slowcap)
         }
     }
 
@@ -244,6 +278,43 @@ internal class VoiceFit(
             val to = min(home + max(250, need * 2), max(((next?.endMs?.plus(900) ?: (line.endMs + 700)) / F).toInt(), home + need))
             chain(listOf(Item(steps, from, to, home, BackEarly, BackLate, 1.2f)), both, wide ?: voice)[0]?.let(::heard)
         }
+    }
+
+    /** Re-aligns lines sung on vowels alone, apart from the rest of the song, so held notes can be long. */
+    private fun redoVocalise(paths: List<Path?>, steps: List<List<Step>>, fits: Array<FloatArray>): List<Path?> {
+        val voc = steps.map { st ->
+            val sung = st.filter { !it.rest }
+            sung.count { it.first } >= 2 && sung.all { it.sound.vowel }
+        }
+        if (voc.none { it }) return paths
+        val vowels = Sound.entries.filter { it.vowel && it.ordinal < Sound.Real }.map { it.ordinal }
+        val vowelFit = fits[Sound.Vowel.ordinal]
+        val vFits = Array(Sound.entries.size) { s -> if (s in vowels) vowelFit else fits[s] }
+        val out = paths.toMutableList()
+        var i = 0
+        while (i < lines.size) {
+            if (!voc[i] || paths[i] == null) { i++; continue }
+            var j = i
+            while (j + 1 < lines.size && voc[j + 1] && paths[j + 1] != null) j++
+            val prevEnd = (0 until i).mapNotNull { paths[it] }.lastOrNull()?.ends?.last() ?: 0
+            val nextStart = (j + 1 until lines.size).firstNotNullOfOrNull { k -> paths[k]?.ends?.get(0) } ?: voice.size
+            val items = (i..j).map { k ->
+                val l = lines[k]
+                val base = paths[k]!!
+                val start = (l.startMs / F).toInt()
+                val end = (l.endMs / F).toInt()
+                val words = steps[k].count { it.first }
+                val usual = ((end - start) * VocFactor / max(1, words)).coerceIn(15f, 500f)
+                Item(
+                    steps[k], max(prevEnd, start - Before), min(nextStart, end + After), base.ends[0],
+                    Early, Late, 1f, null, l.stamps, 1f, vocalise = true, vocUsual = usual,
+                )
+            }
+            val redone = chain(items, vFits, voice)
+            for (k in i..j) if (redone[k - i] != null) out[k] = redone[k - i]
+            i = j + 1
+        }
+        return out
     }
 
     private fun stepsOf(words: List<List<Sound.Piece>>, pauses: BooleanArray): List<Step> {
@@ -300,7 +371,7 @@ internal class VoiceFit(
                 now = FloatArray(w + 1) { Float.NEGATIVE_INFINITY }
                 val sums = fit[u.sound.ordinal]
                 if (u.rest) pause(item, i, was, now, sums, back[i], from, w)
-                else sing(item, i, was, now, sums, back[i], from, w, starts)
+                else sing(item, i, was, now, sums, back[i], from, w, starts, rest)
             }
             if (now.all { it == Float.NEGATIVE_INFINITY }) continue
             laid[n] = Laid(item, from, w, back, entry)
@@ -361,17 +432,19 @@ internal class VoiceFit(
 
     private fun least(s: Sound) = if (s.vowel) 3 else 2
 
-    private fun sing(item: Item, i: Int, was: FloatArray, now: FloatArray, sums: FloatArray, back: ShortArray, from: Int, w: Int, starts: VoiceMap) {
+    private fun sing(item: Item, i: Int, was: FloatArray, now: FloatArray, sums: FloatArray, back: ShortArray, from: Int, w: Int, starts: VoiceMap, rest: FloatArray) {
         val u = item.steps[i]
         val sound = u.sound
         val other = item.usually?.get(i)?.takeIf { it >= 2f }
-        val usual = if (sound.vowel) sound.usual * item.slow else sound.usual * sqrt(item.slow).coerceAtMost(1.15f)
+        val voc = item.vocalise && sound.vowel
+        val usual = if (voc) item.vocUsual.coerceAtLeast(1f) else if (sound.vowel) sound.usual * item.slow else sound.usual * sqrt(item.slow).coerceAtMost(1.15f)
         val least = least(sound)
-        val most = if (sound.vowel) 300 else if (sound in Hummed) 70 else 30
+        val most = if (voc) 500 else if (sound.vowel) 300 else if (sound in Hummed) 70 else 30
+        val held = if (voc) VocHeld else Held
         val cost = FloatArray(most + 1) { d ->
             if (d < least) 0f else {
                 val r = ln(d / usual)
-                val own = r * r * (if (sound.vowel) (if (r > 0) Held else Brisk) else Steady)
+                val own = r * r * (if (sound.vowel) (if (r > 0) held else Brisk) else Steady)
                 if (other == null) own else ln(d / other).let { a -> min(own, own * 0.3f + Alike * a * a) }
             }
         }
@@ -380,10 +453,14 @@ internal class VoiceFit(
             now[t] = was[t] - Swallowed
             back[t] = 0
         }
-        val bonus = if (u.first) First else if (u.syllable) Beat else 0f
+        val afterPause = i > 0 && item.steps[i - 1].rest && item.steps[i - 1].cost == Pause
+        // After a comma, the next line often starts softly: penalize its onset and reward quiet.
+        val firstBonus = if (afterPause) First * AfterCommaFirst else First
+        val bonus = if (u.first) firstBonus else if (u.syllable) Beat else 0f
         val stamp = if (u.first) item.stamps?.getOrNull(u.word) else null
         val gain = FloatArray(w + 1) { a ->
-            var g = if (bonus > 0f) bonus * (peak(starts, from + a) - 0.25f) else 0f
+            var g = if (bonus != 0f) bonus * (peak(starts, from + a) - 0.25f) else 0f
+            if (afterPause) g += AfterCommaLevel * levelAt(starts, from + a)
             if (stamp != null) ((from + a) * F - stamp).let { off -> g -= off * off / 6_400f }
             was[a] - sums[from + a] + g
         }
@@ -407,15 +484,23 @@ internal class VoiceFit(
 
     private fun peak(m: VoiceMap, t: Int) = max(m.onset(t), 0.8f * max(m.onset(t - 1), m.onset(t + 1)))
 
+    /** Average vocal level around [t], over a window of [LevelReach] frames on each side. */
+    private fun levelAt(m: VoiceMap, t: Int): Float {
+        var s = 0f
+        for (d in -LevelReach..LevelReach) s += m.level(t + d)
+        return s / (2 * LevelReach + 1)
+    }
+
     private fun heard(p: Path): List<Heard> {
         val out = ArrayList<Heard>()
         var word = -1
         var start = 0
+        var shift = 0L
         var end = 0
         val beats = ArrayList<Long>()
         fun close() {
             // The first syllable starts with the word.
-            if (word >= 0) out += Heard(start * F, end * F, beats.drop(1).filter { it > start * F && it < end * F })
+            if (word >= 0) out += Heard(start * F + shift, end * F, beats.drop(1).filter { it > start * F && it < end * F })
             beats.clear()
         }
         for ((i, u) in p.steps.withIndex()) {
@@ -424,6 +509,15 @@ internal class VoiceFit(
                 close()
                 word = u.word
                 start = p.start(i)
+                shift = 0L
+                if (i > 0 && p.steps[i - 1].rest && p.steps[i - 1].cost == Pause) {
+                    val lm = levelAt(voice, start - 1)
+                    val l0 = levelAt(voice, start)
+                    val lp = levelAt(voice, start + 1)
+                    val den = lm - 2 * l0 + lp
+                    val delta = if (den > 1e-5f) (0.5f * (lm - lp) / den).coerceIn(-1f, 1f) else 0f
+                    shift = (SubframeShare * delta * F).toLong()
+                }
             }
             if (u.syllable) beats += p.start(i) * F
             end = p.ends[i]
@@ -441,7 +535,12 @@ internal class VoiceFit(
          * each other are misheard together, so ten frames in a row aren't ten times as sure as one.
          */
         private const val Rounds = 2
-        private const val Trust = 0.05f
+        private const val Trust = 0.026f
+        private const val LevelReach = 4
+        private const val AfterCommaFirst = -0.5f
+        private const val AfterCommaLevel = -0.4f
+        private const val SubframeShare = 0.3f
+        private const val Slowcap = 2.6f
 
         /** How far around a line's own time its words can be, in frames. */
         private const val Before = 200
@@ -453,7 +552,7 @@ internal class VoiceFit(
 
         /** What it costs for a vowel to be longer or shorter than usual, and for another sound to be either. */
         private const val Held = 2.2f
-        private const val Brisk = 1f
+        private const val Brisk = 0.475f
         private const val Steady = 1f
 
         /** What it costs for a sound to be left out, if that's likely at all. */
@@ -464,7 +563,7 @@ internal class VoiceFit(
 
         /** What a rest between words costs, where one's to be expected (that's worth something, rather) and where it isn't. */
         private const val Pause = -1.5f
-        private const val Gap = 5f
+        private const val Gap = 1.5f
 
         /** What it's worth for a word, or a syllable, to start where a start is heard. */
         private const val First = 1.5f
@@ -473,9 +572,21 @@ internal class VoiceFit(
         /** How many lines before and after one tell how far off its time is. */
         private const val Near = 2
 
+        /**
+         * How far a line may move from its first finding, and when stamps are too jittery to trust: the
+         * median gap from its first finding and the median second difference of its stamped times.
+         */
+        private const val Extend = 45f
+        private const val Adapt = 31f
+        private const val Erratic = 190f
+
+        /** How long a vocalise word usually lasts, and what it costs for a vowel to be held there. */
+        private const val VocFactor = 0.75f
+        private const val VocHeld = 0.4f
+
         /** How much it cares about the lyrics' times before it knows that. */
         private const val Loose = 0.05f
-        private const val FarLoose = 0.2f
+        private const val FarLoose = 0.12f
 
         /** How much further around a line it looks then, in frames: some lyrics are seconds off. */
         private const val Wide = 400
@@ -487,12 +598,15 @@ internal class VoiceFit(
         private const val Believed = 100
         private const val Agrees = 80
 
-        /** What it costs for a line to start later or earlier than its lyrics say, or than its neighbours suggest. */
-        private const val Late = 0.7f
-        private const val Early = 0.6f
+        /**
+         * What it costs for a line to start later or earlier than its lyrics say, or than its neighbours
+         * suggest. Less than what the sound says: a wrong time gives way to where the singing is heard.
+         */
+        private const val Late = 0.2f
+        private const val Early = 0.2f
 
         /** What it costs to sing a line unlike the other times it comes up. */
-        private const val Alike = 1f
+        private const val Alike = 4f
 
         /** The same for backing vocals, and how much the middle and the sides of the sound say about them. */
         private const val MiddleShare = 1.2f

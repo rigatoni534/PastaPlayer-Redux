@@ -85,12 +85,14 @@ Discord page. The released app has it: the workflow gets the SDK from a draft re
 - **Playback** (Media3): plays in the background with notification, lock-screen and headphone controls;
   pauses when headphones are unplugged. Shuffle, repeat all / one, Play next and Add to queue. The
   notification (and Samsung's Now Bar) shows the app's icon and name and has shuffle and repeat buttons too.
-- **Carbonara-Sync 2.0** (synced lyrics): read from the song file (MP3, FLAC, Ogg, M4A), `.lrc` files in a lyrics folder
+- **Carbonara-Sync 3.0** (synced lyrics): read from the song file (MP3, FLAC, Ogg, M4A), `.lrc` files in a lyrics folder
   you choose (Android won't let music apps read them otherwise), or LRCLIB if you allow it. If a song's own lyrics aren't
   synced, it offers to find ones that are. PastaPlayer then listens to the song, on the phone, and finds where each word is
-  really sung, fixing lyrics that run early or late. A small neural net knows what every sound of English sounds like, over
-  music too, a dictionary knows how 122,000 words are said, and all the lyrics are laid over the whole song at once, so a
-  badly timed line is kept in place by its neighbours. It goes on learning from the songs you play, and that never leaves the phone. Words fill syllable by syllable, held notes swell letter by letter, and the
+  really sung, fixing lyrics that run early or late, even by seconds, and putting lines that are each off by
+  themselves closer to where they're sung. A small neural net knows what every sound of English sounds like, over
+  music too, a dictionary knows how 122,000 words are said, and all the lyrics are laid over the whole song at once,
+  so a badly timed line is kept in place by its neighbours and the sound. It goes on learning from the songs you
+  play, and that never leaves the phone. Words fill syllable by syllable, held notes swell letter by letter, and the
   glow is as strong as the singer. Backing vocals (in brackets) are tracked and shown on their own, and it knows the chorus
   and duets (`v1:` / `v2:`). The other lines shrink, dim and blur with distance and scroll on behind the player's controls;
   breaks and the end of the song show slow music notes (so do ♪ signs in the lyrics). Tap a line to jump to it. With the lyrics closed, the line
