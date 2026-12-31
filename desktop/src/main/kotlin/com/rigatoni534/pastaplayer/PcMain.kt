@@ -47,6 +47,7 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
+import com.rigatoni534.pastaplayer.library.LibrarySearch
 import com.rigatoni534.pastaplayer.music.MusicLibrary
 import com.rigatoni534.pastaplayer.music.setUpCovers
 import com.rigatoni534.pastaplayer.playback.Volume
@@ -240,7 +241,8 @@ private fun shortcut(e: KeyEvent): Boolean {
             MainWindow.fill(false)
         }
         Key.F11 -> MainWindow.fill(!MainWindow.full)
-        Key.F -> if (PcFiles.mac && e.isCtrlPressed && e.isMetaPressed) MainWindow.fill(!MainWindow.full) else return false
+        Key.F -> if (PcFiles.mac && e.isCtrlPressed && e.isMetaPressed) MainWindow.fill(!MainWindow.full) else if (command) LibrarySearch.ask() else return false
+        Key.Slash -> LibrarySearch.ask()
         Key.Spacebar, Key.MediaPlayPause -> PlayerController.toggle()
         Key.MediaNext -> PlayerController.next()
         Key.MediaPrevious -> PlayerController.previous()
