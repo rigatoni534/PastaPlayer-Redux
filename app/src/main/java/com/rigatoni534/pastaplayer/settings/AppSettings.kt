@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaplayer.settings
 
+import com.rigatoni534.pastaplayer.layout.ScreenId
 import com.rigatoni534.pastaplayer.music.ArtistNames
 import com.rigatoni534.pastaplayer.playback.Equalizer
 import android.content.Context
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 
 enum class ThemeMode { System, Light, Dark }
 
@@ -203,6 +205,60 @@ data class AppSettings(
     val tvFrost: Boolean = true,
     /** TV: the bouncing shapes drift behind Now Playing too. */
     val tvPlayerShapes: Boolean = false,
+    /** The user's own layout for each screen that has one, as text (see the layout package). Per device. */
+    val layouts: Map<ScreenId, String> = emptyMap(),
+    /** The tabs, in order, and which are shown. Per device. */
+    val tabs: List<TabChoice> = DefaultTabs,
+    /** The tab the app opens on (see [openTab]). Per device. */
+    val startTab: AppTab = AppTab.Home,
+    /** The player's buttons, in order, and which are shown. */
+    val playerButtons: List<ButtonChoice> = DefaultButtons,
+    /** How big the player's buttons are (multiplier). */
+    val playerButtonSize: Float = 1f,
+    val playerButtonShape: ButtonShape = ButtonShape.Standard,
+    /** What swiping, double tapping and holding the cover do. */
+    val coverSwipe: GestureAction = GestureAction.Skip,
+    val coverDoubleTap: GestureAction = GestureAction.None,
+    val coverHold: GestureAction = GestureAction.None,
+    /** How round corners are: 0 = square, 1 = as designed, 2 = very round. */
+    val roundness: Float = 1f,
+    /** How things move: 0 = calm, 1 = as designed, 2 = very bouncy. */
+    val motion: Float = 1f,
+    /** How strong vibrations are (0 = none, 1 = strongest), and what makes them. Per device. */
+    val vibration: Float = 0.35f,
+    val vibrateButtons: Boolean = true,
+    val vibrateLongPress: Boolean = true,
+    val vibrateSliders: Boolean = true,
+    val vibrateLyrics: Boolean = false,
+    val lyricsAlign: LyricsAlign = LyricsAlign.Start,
+    /** Space between lyrics lines (multiplier). */
+    val lyricsSpacing: Float = 1f,
+    /** The lyrics' own Google Fonts family (or "System font"); null for the app's. */
+    val lyricsFont: String? = null,
+    /** The lyrics' own font weight (100 to 900); null for the usual. */
+    val lyricsWeight: Int? = null,
+    val lyricsWordStyle: LyricsWordStyle = LyricsWordStyle.Fill,
+    /** Colours (ARGB) for sung words, ones still to come and backing vocals; null for the usual. */
+    val lyricsSungColor: Int? = null,
+    val lyricsUpcomingColor: Int? = null,
+    val lyricsBackingColor: Int? = null,
+    val libraryView: LibraryView = LibraryView.List,
+    /** Columns in the Library's grid; 0 picks by the screen's width. */
+    val libraryColumns: Int = 0,
+    val libraryDensity: LibraryDensity = LibraryDensity.Normal,
+    /** What song rows show besides the title. */
+    val rowShows: Set<RowPart> = DefaultRowParts,
+    /** What swiping a song does. */
+    val swipeRight: SwipeAction = SwipeAction.None,
+    val swipeLeft: SwipeAction = SwipeAction.None,
+    /** Shuffle brings favorites up more often, and more scattered. */
+    val favoriteShuffle: Boolean = false,
+    /** Suggest favoriting songs played a lot, and hearing skipped ones less. */
+    val suggestions: Boolean = true,
+    /** Songs the user agreed to hear less come up less. */
+    val rarer: Boolean = true,
+    /** The first-time setup is done, or was never needed. Per device. */
+    val setupDone: Boolean = false,
 )
 
 val SeedColors = listOf(
@@ -229,8 +285,11 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 /** A setting as other devices get it: its name, what it is (null: nothing picked) and when it was last changed. */
 data class SyncedSetting(val name: String, val value: Any?, val changed: Long)
 
-/** The settings, as they're stored. */
-class SettingsStore(private val data: DataStore<Preferences>) {
+/** The settings, as they're stored. [installedBefore] says whether the app was here before this install or update. */
+class SettingsStore(private val data: DataStore<Preferences>, installedBefore: () -> Boolean = { false }) {
+    /** Asked once, the first time it's needed. */
+    private val wasHere by lazy(installedBefore)
+
     private val THEME = stringPreferencesKey("theme_mode")
     private val DYNAMIC = booleanPreferencesKey("dynamic_color")
     private val SEED = intPreferencesKey("seed_color")
@@ -295,6 +354,53 @@ class SettingsStore(private val data: DataStore<Preferences>) {
     private val TV_COVER_BUTTONS = booleanPreferencesKey("tv_cover_buttons")
     private val TV_FROST = booleanPreferencesKey("tv_frost")
     private val TV_PLAYER_SHAPES = booleanPreferencesKey("tv_player_shapes")
+    private val LAYOUTS = ScreenId.entries.associateWith { stringPreferencesKey("layout_" + it.name.lowercase()) }
+    private val TABS = stringPreferencesKey("tabs")
+    private val START_TAB = stringPreferencesKey("start_tab")
+    private val PLAYER_BUTTONS = stringPreferencesKey("player_buttons")
+    private val PLAYER_BUTTON_SIZE = floatPreferencesKey("player_button_size")
+    private val PLAYER_BUTTON_SHAPE = stringPreferencesKey("player_button_shape")
+    private val COVER_SWIPE = stringPreferencesKey("cover_swipe")
+    private val COVER_DOUBLE_TAP = stringPreferencesKey("cover_double_tap")
+    private val COVER_HOLD = stringPreferencesKey("cover_hold")
+    private val ROUNDNESS = floatPreferencesKey("roundness")
+    private val MOTION = floatPreferencesKey("motion")
+    private val VIBRATION = floatPreferencesKey("vibration")
+    private val VIBRATE_BUTTONS = booleanPreferencesKey("vibrate_buttons")
+    private val VIBRATE_LONG_PRESS = booleanPreferencesKey("vibrate_long_press")
+    private val VIBRATE_SLIDERS = booleanPreferencesKey("vibrate_sliders")
+    private val VIBRATE_LYRICS = booleanPreferencesKey("vibrate_lyrics")
+    private val LYRICS_ALIGN = stringPreferencesKey("lyrics_align")
+    private val LYRICS_SPACING = floatPreferencesKey("lyrics_spacing")
+    private val LYRICS_FONT = stringPreferencesKey("lyrics_font")
+    private val LYRICS_WEIGHT = intPreferencesKey("lyrics_weight")
+    private val LYRICS_WORD_STYLE = stringPreferencesKey("lyrics_word_style")
+    private val LYRICS_SUNG_COLOR = intPreferencesKey("lyrics_sung_color")
+    private val LYRICS_UPCOMING_COLOR = intPreferencesKey("lyrics_upcoming_color")
+    private val LYRICS_BACKING_COLOR = intPreferencesKey("lyrics_backing_color")
+    private val LIBRARY_VIEW = stringPreferencesKey("library_view")
+    private val LIBRARY_COLUMNS = intPreferencesKey("library_columns")
+    private val LIBRARY_DENSITY = stringPreferencesKey("library_density")
+    private val ROW_SHOWS = stringPreferencesKey("row_shows")
+    private val SWIPE_RIGHT = stringPreferencesKey("swipe_right")
+    private val SWIPE_LEFT = stringPreferencesKey("swipe_left")
+    private val FAVORITE_SHUFFLE = booleanPreferencesKey("favorite_shuffle")
+    private val SUGGESTIONS = booleanPreferencesKey("suggestions")
+    private val RARER = booleanPreferencesKey("rarer")
+    private val SETUP_DONE = booleanPreferencesKey("setup_done")
+
+    /** Settings that are simply not stored when nothing's picked. */
+    private val OptionalText = listOf<Preferences.Key<*>>(FONT, LYRICS_FONT)
+    private val OptionalNumbers = listOf<Preferences.Key<*>>(LYRICS_WEIGHT, LYRICS_SUNG_COLOR, LYRICS_UPCOMING_COLOR, LYRICS_BACKING_COLOR)
+
+    private inline fun <reified T : Enum<T>> Preferences.pick(key: Preferences.Key<String>, otherwise: T): T =
+        this[key]?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: otherwise
+
+    private fun Preferences.within(key: Preferences.Key<Float>, range: ClosedFloatingPointRange<Float>, otherwise: Float): Float =
+        this[key]?.takeIf { it.isFinite() }?.coerceIn(range) ?: otherwise
+
+    /** An install from before this was noted: something was stored by then, or the app was here already. */
+    private fun setupDone(p: Preferences): Boolean = p[SETUP_DONE] ?: (p.asMap().isNotEmpty() || wasHere)
 
     private fun read(p: Preferences): AppSettings {
         val d = AppSettings()
@@ -363,10 +469,49 @@ class SettingsStore(private val data: DataStore<Preferences>) {
             tvCoverButtons = p[TV_COVER_BUTTONS] ?: d.tvCoverButtons,
             tvFrost = p[TV_FROST] ?: d.tvFrost,
             tvPlayerShapes = p[TV_PLAYER_SHAPES] ?: d.tvPlayerShapes,
+            layouts = buildMap { for ((screen, key) in LAYOUTS) p[key]?.let { put(screen, it) } },
+            tabs = p[TABS]?.let(::readTabs) ?: d.tabs,
+            startTab = p.pick(START_TAB, d.startTab),
+            playerButtons = p[PLAYER_BUTTONS]?.let(::readButtons) ?: d.playerButtons,
+            playerButtonSize = p.within(PLAYER_BUTTON_SIZE, 0.5f..1.6f, d.playerButtonSize),
+            playerButtonShape = p.pick(PLAYER_BUTTON_SHAPE, d.playerButtonShape),
+            coverSwipe = p.pick(COVER_SWIPE, d.coverSwipe),
+            coverDoubleTap = p.pick(COVER_DOUBLE_TAP, d.coverDoubleTap),
+            coverHold = p.pick(COVER_HOLD, d.coverHold),
+            roundness = p.within(ROUNDNESS, 0f..2f, d.roundness),
+            motion = p.within(MOTION, 0f..2f, d.motion),
+            vibration = p.within(VIBRATION, 0f..1f, d.vibration),
+            vibrateButtons = p[VIBRATE_BUTTONS] ?: d.vibrateButtons,
+            vibrateLongPress = p[VIBRATE_LONG_PRESS] ?: d.vibrateLongPress,
+            vibrateSliders = p[VIBRATE_SLIDERS] ?: d.vibrateSliders,
+            vibrateLyrics = p[VIBRATE_LYRICS] ?: d.vibrateLyrics,
+            lyricsAlign = p.pick(LYRICS_ALIGN, d.lyricsAlign),
+            lyricsSpacing = p.within(LYRICS_SPACING, 0.5f..2.5f, d.lyricsSpacing),
+            lyricsFont = p[LYRICS_FONT]?.takeIf { it.isNotBlank() },
+            lyricsWeight = p[LYRICS_WEIGHT]?.coerceIn(100, 900),
+            lyricsWordStyle = p.pick(LYRICS_WORD_STYLE, d.lyricsWordStyle),
+            lyricsSungColor = p[LYRICS_SUNG_COLOR],
+            lyricsUpcomingColor = p[LYRICS_UPCOMING_COLOR],
+            lyricsBackingColor = p[LYRICS_BACKING_COLOR],
+            libraryView = p.pick(LIBRARY_VIEW, d.libraryView),
+            libraryColumns = p[LIBRARY_COLUMNS]?.coerceIn(0, 12) ?: d.libraryColumns,
+            libraryDensity = p.pick(LIBRARY_DENSITY, d.libraryDensity),
+            rowShows = p[ROW_SHOWS]?.let(::readRowParts) ?: d.rowShows,
+            swipeRight = p.pick(SWIPE_RIGHT, d.swipeRight),
+            swipeLeft = p.pick(SWIPE_LEFT, d.swipeLeft),
+            favoriteShuffle = p[FAVORITE_SHUFFLE] ?: d.favoriteShuffle,
+            suggestions = p[SUGGESTIONS] ?: d.suggestions,
+            rarer = p[RARER] ?: d.rarer,
+            setupDone = setupDone(p),
         )
     }
 
     val flow: Flow<AppSettings> get() = data.data.map(::read).distinctUntilChanged()
+
+    /** Notes, once, whether this install needs the first-time setup; later it couldn't be told. */
+    suspend fun settle() {
+        if (data.data.first()[SETUP_DONE] == null) data.edit { it[SETUP_DONE] = setupDone(it) }
+    }
 
     suspend fun update(now: Long = System.currentTimeMillis(), transform: (AppSettings) -> AppSettings) {
         data.edit { p ->
@@ -389,6 +534,8 @@ class SettingsStore(private val data: DataStore<Preferences>) {
     suspend fun merge(theirs: List<SyncedSetting>): Boolean {
         var news = false
         data.edit { p ->
+            // Before anything of theirs is here to be taken for an earlier use of the app.
+            p[SETUP_DONE] = setupDone(p)
             val mine = mutablePreferencesOf().also { write(it, read(p)) }
             for (s in theirs) {
                 val key = Synced.firstOrNull { it.name == s.name } ?: continue
@@ -410,11 +557,11 @@ class SettingsStore(private val data: DataStore<Preferences>) {
     private fun MutablePreferences.put(key: Preferences.Key<*>, value: Any?): Boolean {
         val same = Defaults[key]
         when {
-            value == null -> if (key == FONT) remove(key) else return false
+            value == null -> if (key in OptionalText || key in OptionalNumbers) remove(key) else return false
             same is Boolean && value is Boolean -> this[key as Preferences.Key<Boolean>] = value
-            same is Int && value is Number -> this[key as Preferences.Key<Int>] = value.toInt()
-            same is Float && value is Number -> this[key as Preferences.Key<Float>] = value.toFloat()
-            (same is String || key == FONT) && value is String -> this[key as Preferences.Key<String>] = value
+            (same is Int || key in OptionalNumbers) && value is Number -> this[key as Preferences.Key<Int>] = value.toInt()
+            same is Float && value is Number && value.toFloat().isFinite() -> this[key as Preferences.Key<Float>] = value.toFloat()
+            (same is String || key in OptionalText) && value is String -> this[key as Preferences.Key<String>] = value
             else -> return false
         }
         return true
@@ -422,10 +569,17 @@ class SettingsStore(private val data: DataStore<Preferences>) {
 
     private val Defaults = mutablePreferencesOf().also { write(it, AppSettings()) }
 
-    /** What belongs to one device: a folder on it, what makes its own speakers or headphones sound right, and how the TV looks. */
-    private val Here = setOf<Preferences.Key<*>>(LYRICS_FOLDER, EQUALIZER, EQ_GAINS, EQ_OWN, TV_COVER_BUTTONS, TV_FROST, TV_PLAYER_SHAPES)
+    /**
+     * What belongs to one device: a folder on it, what makes its own speakers or headphones sound
+     * right, how the TV looks, how its screens and tabs are laid out (a phone's don't suit a PC),
+     * how it vibrates and whether it's been set up.
+     */
+    private val Here: Set<Preferences.Key<*>> = setOf<Preferences.Key<*>>(
+        LYRICS_FOLDER, EQUALIZER, EQ_GAINS, EQ_OWN, TV_COVER_BUTTONS, TV_FROST, TV_PLAYER_SHAPES,
+        TABS, START_TAB, VIBRATION, VIBRATE_BUTTONS, VIBRATE_LONG_PRESS, VIBRATE_SLIDERS, VIBRATE_LYRICS, SETUP_DONE,
+    ) + LAYOUTS.values
 
-    private val Synced: List<Preferences.Key<*>> = Defaults.asMap().keys.filter { it !in Here } + FONT
+    private val Synced: List<Preferences.Key<*>> = Defaults.asMap().keys.filter { it !in Here } + OptionalText + OptionalNumbers
 
     private fun write(p: MutablePreferences, new: AppSettings) {
         p[THEME] = new.themeMode.name
@@ -492,15 +646,124 @@ class SettingsStore(private val data: DataStore<Preferences>) {
         p[TV_COVER_BUTTONS] = new.tvCoverButtons
         p[TV_FROST] = new.tvFrost
         p[TV_PLAYER_SHAPES] = new.tvPlayerShapes
+        for ((screen, key) in LAYOUTS) p.keep(key, new.layouts[screen])
+        p[TABS] = writeTabs(new.tabs)
+        p[START_TAB] = new.startTab.name
+        p[PLAYER_BUTTONS] = writeButtons(new.playerButtons)
+        p[PLAYER_BUTTON_SIZE] = new.playerButtonSize
+        p[PLAYER_BUTTON_SHAPE] = new.playerButtonShape.name
+        p[COVER_SWIPE] = new.coverSwipe.name
+        p[COVER_DOUBLE_TAP] = new.coverDoubleTap.name
+        p[COVER_HOLD] = new.coverHold.name
+        p[ROUNDNESS] = new.roundness
+        p[MOTION] = new.motion
+        p[VIBRATION] = new.vibration
+        p[VIBRATE_BUTTONS] = new.vibrateButtons
+        p[VIBRATE_LONG_PRESS] = new.vibrateLongPress
+        p[VIBRATE_SLIDERS] = new.vibrateSliders
+        p[VIBRATE_LYRICS] = new.vibrateLyrics
+        p[LYRICS_ALIGN] = new.lyricsAlign.name
+        p[LYRICS_SPACING] = new.lyricsSpacing
+        p.keep(LYRICS_FONT, new.lyricsFont)
+        p.keep(LYRICS_WEIGHT, new.lyricsWeight)
+        p[LYRICS_WORD_STYLE] = new.lyricsWordStyle.name
+        p.keep(LYRICS_SUNG_COLOR, new.lyricsSungColor)
+        p.keep(LYRICS_UPCOMING_COLOR, new.lyricsUpcomingColor)
+        p.keep(LYRICS_BACKING_COLOR, new.lyricsBackingColor)
+        p[LIBRARY_VIEW] = new.libraryView.name
+        p[LIBRARY_COLUMNS] = new.libraryColumns
+        p[LIBRARY_DENSITY] = new.libraryDensity.name
+        p[ROW_SHOWS] = writeRowParts(new.rowShows)
+        p[SWIPE_RIGHT] = new.swipeRight.name
+        p[SWIPE_LEFT] = new.swipeLeft.name
+        p[FAVORITE_SHUFFLE] = new.favoriteShuffle
+        p[SUGGESTIONS] = new.suggestions
+        p[RARER] = new.rarer
+        p[SETUP_DONE] = new.setupDone
+    }
+
+    private fun <T> MutablePreferences.keep(key: Preferences.Key<T>, value: T?) {
+        if (value != null) this[key] = value else remove(key)
+    }
+
+    // ---- Presets ----
+
+    /** What a preset takes along: the look and the layout, nothing about this device's files, sound, network or privacy. */
+    private val Look: List<Preferences.Key<*>> = listOf(
+        THEME, DYNAMIC, SEED, STYLE, FONT, AMOLED, CONTRAST, ULTRA, ULTRA_MAX, SMART_EXPRESSIVE,
+        LIQUID_GLASS, FROSTED_GLASS, FAITHFUL_FROST, FROST_TINT, FROST_BLUR, FROST_GRAIN, FROST_MATTE, FROST_GRAIN_STRENGTH,
+        FROST_EDGE, FROST_EDGE_STRENGTH, HQ_BLUR, GLASS_CLARITY, GLASS_BLUR, GLASS_BEND, GLASS_RAINBOW, GLASS_SHAPES,
+        GLASS_HOME, GLASS_PAGES, GLASS_TAB_BAR, GLASS_POPUPS, GLASS_HIGHLIGHTS, FAITHFUL_GLASS, FAITHFUL_EXPRESSIVE,
+        SONG_BACKGROUND, SONG_BACKGROUND_STRENGTH, LIVE_BACKGROUND_EVERYWHERE, SONG_COLORS,
+        LYRICS_BLUR, LYRICS_GLOW, LYRICS_EFFECTS, LYRICS_SIZE, LYRICS_ON_COVER, LYRICS_ALIGN, LYRICS_SPACING, LYRICS_FONT,
+        LYRICS_WEIGHT, LYRICS_WORD_STYLE, LYRICS_SUNG_COLOR, LYRICS_UPCOMING_COLOR, LYRICS_BACKING_COLOR,
+        SQUIGGLE_BEAT, COVER_SHAPE, WAVY_SEEK, PLAYER_VOLUME, SNOWFALL, SNOW_PILE, SNOW_KEEP, SNOW_STICK, SNOW_SPEED, SNOW_RATE,
+        TV_COVER_BUTTONS, TV_FROST, TV_PLAYER_SHAPES,
+        TABS, START_TAB, PLAYER_BUTTONS, PLAYER_BUTTON_SIZE, PLAYER_BUTTON_SHAPE, COVER_SWIPE, COVER_DOUBLE_TAP, COVER_HOLD,
+        ROUNDNESS, MOTION, LIBRARY_VIEW, LIBRARY_COLUMNS, LIBRARY_DENSITY, ROW_SHOWS, SWIPE_RIGHT, SWIPE_LEFT,
+    ) + LAYOUTS.values
+
+    /** The look of [settings], by stored name; null for what isn't set. */
+    internal fun look(settings: AppSettings): Map<String, Any?> {
+        val p = mutablePreferencesOf().also { write(it, settings) }
+        return Look.associate { it.name to p[it] }
+    }
+
+    /** What a preset's [text] says the value called [name] is, or null if that isn't part of a look or doesn't make sense. */
+    internal fun lookValue(name: String, text: String): Any? {
+        val key = Look.firstOrNull { it.name == name } ?: return null
+        val same = Defaults[key]
+        return when {
+            same is Boolean -> text.toBooleanStrictOrNull()
+            same is Int || key in OptionalNumbers -> text.toIntOrNull()
+            same is Float -> text.toFloatOrNull()?.takeIf { it.isFinite() && it in -10f..10f }
+            else -> text.takeIf { it.length <= MaxText }
+        }
+    }
+
+    /** Whether a preset may leave [name] unset. */
+    internal fun lookOptional(name: String): Boolean =
+        (OptionalText + OptionalNumbers + LAYOUTS.values).any { it.name == name }
+
+    /** [settings] with the look in [values] (from [lookValue]; null unsets). Anything else stays. */
+    internal fun withLook(settings: AppSettings, values: Map<String, Any?>): AppSettings {
+        val p = mutablePreferencesOf().also { write(it, settings) }
+        for (key in Look) {
+            if (key.name !in values) continue
+            val value = values[key.name]
+            if (key in LAYOUTS.values) {
+                @Suppress("UNCHECKED_CAST")
+                p.keep(key as Preferences.Key<String>, value as? String)
+            } else p.put(key, value)
+        }
+        return read(p)
+    }
+
+    private val PRESETS = stringPreferencesKey("presets")
+
+    /** The saved presets' text. */
+    internal val presets: Flow<String> get() = data.data.map { it[PRESETS] ?: "" }.distinctUntilChanged()
+
+    internal suspend fun editPresets(change: (String) -> String) {
+        data.edit { p ->
+            p[SETUP_DONE] = setupDone(p)
+            p[PRESETS] = change(p[PRESETS] ?: "")
+        }
+    }
+
+    private companion object {
+        const val MaxText = 4_000
     }
 }
 
 object SettingsRepository {
     @Volatile private var store: SettingsStore? = null
 
-    fun store(context: Context): SettingsStore = store ?: synchronized(this) { store ?: SettingsStore(context.applicationContext.dataStore).also { store = it } }
+    fun store(context: Context): SettingsStore = store ?: synchronized(this) {
+        store ?: context.applicationContext.let { app -> SettingsStore(app.dataStore) { installedBefore(app) } }.also { store = it }
+    }
 
-    fun flow(context: Context): Flow<AppSettings> = store(context).flow
+    fun flow(context: Context): Flow<AppSettings> = store(context).let { s -> s.flow.onStart { s.settle() } }
 
     suspend fun current(context: Context): AppSettings = flow(context).first()
 
