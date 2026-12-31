@@ -19,6 +19,7 @@ val androidOnly = listOf(
     "music/MusicSource.kt",
     "music/FullCover.kt",
     "music/CoverPixels.kt",
+    "music/DeleteSong.kt",
     "ui/Pace.kt",
     "ui/PageBackdrop.kt",
     "ui/TitleBar.kt",
