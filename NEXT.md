@@ -5,8 +5,8 @@ delete this file when it's empty.
 
 ## Where things stand
 
-- Version **1.1.2** is out: the equalizer, Discord on the phone, sharing a song or its lyrics, and fixes for search, going
-  back, the lyrics' glow and the TV.
+- Version **2.0.4** is out: layouts you build yourself, a new Home, Library and setup screen, unified settings, presets, widgets,
+  better favorites and syncing, new animations, and full screen lyrics that react to the words.
 - Sync and the TV app were tried on a Galaxy S21 Ultra and a Chromecast. What's left below is mostly trying the
   rest for real.
 
@@ -26,11 +26,21 @@ delete this file when it's empty.
   `desktop/src/main/kotlin`.
 - No copyrighted songs or lyrics in the repo, and nothing trained on them in the app.
 
+## 2.0.4: try it for real
+
+It was tested with unit tests and pictures, but not yet on real devices.
+
+- [ ] Full screen lyrics on the Chromecast: that the new effects stay smooth.
+- [ ] A sync group's song in the phone's notification and Now Bar while another device plays it.
+- [ ] The widgets on a real home screen.
+- [ ] The TV's library (playlists, Save to TV), shuffle and loop, and the spot at the bottom where nothing's highlighted.
+- [ ] The album cover's flight, and going back with a swipe halfway.
+
 ## Equalizer
 
 - [x] PastaPlayer's own equalizer, on phones and PCs (`playback/Equalizer.kt`, Settings → Equalizer): the same filter on both, in
       `EqProcessor` on phones and in `PcSound` on PCs. Its settings aren't synced: they're for one device's speakers.
-- [ ] A page for it on the TV, if anyone wants it: the sound already goes through it there, set flat.
+- [x] A page for it on the TV.
 
 ## Discord on the phone
 

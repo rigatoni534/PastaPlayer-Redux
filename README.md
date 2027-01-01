@@ -6,7 +6,7 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 1.1.2**. This is the `main` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
+**Current version: 2.0.4**. This is the `main` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
 ## PastaPlayer for PC
 
@@ -46,7 +46,7 @@ time it shows a code to type into the phone or the PC. After that it shows what'
 music to the TV, which streams the songs from that device. Going over to the lyrics gives them the whole screen, and back
 brings the player back. Back or Home leaves the player, with the music left as it is. Home left alone for two minutes
 turns into a screensaver of just the shapes. With nothing playing, Home's shapes drift about behind how long you've listened, and pressing that
-opens the full statistics. It has no library or settings of its own.
+opens the full statistics. It has settings of its own, and a library of the music on your other devices, which it can play or save.
 
 It's in [`tv`](tv) and is also made from the phone app's own source.
 
@@ -80,8 +80,13 @@ Discord page. The released app has it: the workflow gets the SDK from a draft re
   Several artists in one tag (`One; Two; Three`) are shown as "One, Two, and Three" and each get the song; the
   separators can be picked.
 - **Playlists**: made in Library or from any song's menu, renamed, and put in order by dragging.
-- **Home**: Expressive shapes drifting and bouncing behind the page (like Pastaboard's), Shuffle all, how long you've listened,
-  recently added albums, Quick picks (a few songs to shuffle), your artists, and a few albums to rediscover.
+- **Your own layout**: Home, Now Playing, Lyrics, Library, Statistics and the TV's screens are made of blocks. The pencil moves,
+  resizes and hides them. Presets save the whole setup, and share it as a file or a code.
+- **Home**: Expressive shapes drifting and bouncing behind the page (like Pastaboard's), Shuffle all, your favorites, how long
+  you've listened, recently added albums, your artists, and more blocks to add.
+- **Favorites**: a heart on every device, a list of their own, and a shuffle that plays them more often, well spread out.
+  Songs you keep skipping or keep picking get a suggestion.
+- **Widgets** for the home screen: now playing, quick play, up next, statistics and a shape.
 - **Playback** (Media3): plays in the background with notification, lock-screen and headphone controls;
   pauses when headphones are unplugged. Shuffle, repeat all / one, Play next and Add to queue. The
   notification (and Samsung's Now Bar) shows the app's icon and name and has shuffle and repeat buttons too.
@@ -100,7 +105,8 @@ Discord page. The released app has it: the workflow gets the SDK from a draft re
 - **Full screen lyrics**: one line at a time, as big as it goes, with the phone on its side (or a PC's whole screen). They
   follow the song: PastaPlayer feels out its beat and how loud each part is, so quiet lines drift into focus, loud and fast
   ones slam down word by word, held notes wave letter by letter, choruses run past in outline behind the words, and light and
-  sparks move with the kick drum.
+  sparks move with the kick drum. Words get what they mean: rain falls, hearts beat, things break, and the song's name is
+  filled with its album cover.
 - **Sync** (off until you turn it on, in Settings → Sync): pair your phone, PC and TV with a six-digit code and they share
   playlists, statistics, settings and what's playing, so you can carry on with a song on another one. It goes straight from
   one to the other over your own Wi-Fi, encrypted, with no account and no server in between. You pick what's shared.
