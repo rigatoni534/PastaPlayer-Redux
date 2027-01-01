@@ -7,3 +7,9 @@
 -keep class * extends com.sun.jna.Structure { *; }
 -dontwarn java.awt.**
 
+
+# The widgets' libraries make these by name, with the empty constructor. Their own rules keep only
+# the class, and R8 then removes the constructor: the app crashes before it opens.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class * extends androidx.work.InputMerger { <init>(); }
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }

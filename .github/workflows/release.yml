@@ -225,6 +225,50 @@ jobs:
           fi
           if [ -n "$TV_APK" ]; then echo "TV_SHA256=$(sha256sum "$TV_APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"; fi
 
+      # Before anything is published: the apps people get have to open.
+      - name: Check what shrinking left
+        if: env.ANDROID == 'true'
+        run: |
+          # Android's libraries make these by name, so R8 can't see that their constructors are needed.
+          seeds=app/build/outputs/mapping/release/seeds.txt
+          for c in androidx.work.impl.WorkDatabase_Impl androidx.work.OverwritingInputMerger \
+            $(grep -rhoE '^class \w+ : ActionCallback' app/src/widgets/java | awk '{print "com.rigatoni534.pastaplayer.widgets." $2}'); do
+            grep -qxF "$c: ${c##*.}()" "$seeds" || { echo "::error::$c lost its constructor"; exit 1; }
+            echo "Kept: $c"
+          done
+
+      - name: Start a phone
+        if: env.ANDROID == 'true' || env.TV == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          image="system-images;android-34;google_apis;x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "$image" > /dev/null
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n phone -k "$image" -d pixel_6 --force > /dev/null
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat emulator.log; exit 1; }
+
+      - name: Try the apps on it
+        if: env.ANDROID == 'true' || env.TV == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          before=""
+          if [ "$ANDROID" = true ] && gh release download -p "PastaPlayer-[0-9]*.apk" -O before.apk; then before=before.apk; fi
+          if [ "$ANDROID" = true ]; then phone=$APK; else phone=""; fi
+          timeout 900 bash .github/try-android.sh "$phone" "$TV_APK" "$before"
+
+      - name: Keep the phone's pictures
+        if: always() && (env.ANDROID == 'true' || env.TV == 'true')
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-pictures
+          path: android-pictures
+          if-no-files-found: ignore
+          retention-days: 3
+
       # For trying on a phone or a TV before a release: only a build signed here installs over a released one.
       - name: Keep the phone app of a build that isn't released
         if: env.WEBSITE != 'true' && env.GITHUB_RELEASE != 'true' && env.ANDROID == 'true'
