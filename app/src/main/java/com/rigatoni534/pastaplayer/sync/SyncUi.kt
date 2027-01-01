@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.sync
 
+import com.rigatoni534.pastaplayer.ui.PlayPauseGlyph
 import com.rigatoni534.pastaplayer.player.playingOnArtShape
 import com.rigatoni534.pastaplayer.player.playingOnShape
 import com.rigatoni534.pastaplayer.ui.rounded
@@ -33,7 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
+import com.rigatoni534.pastaplayer.ui.glass.Switch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -428,7 +429,7 @@ private fun OnAnother(peer: Peer, now: Around, modifier: Modifier = Modifier) {
                 Text(ArtistNames.display(key.artist), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = { Sync.control(peer, if (playing.playing) "pause" else "play") }) {
-                Icon(painterResource(if (playing.playing) R.drawable.ms_pause_fill else R.drawable.ms_play_arrow_fill), if (playing.playing) "Pause it there" else "Play it there")
+                PlayPauseGlyph(playing.playing, 24.dp)
             }
             Spacer(Modifier.width(6.dp))
             IconButton(onClick = { Sync.control(peer, "next") }) { Icon(painterResource(R.drawable.ms_skip_next_fill), "Next song there") }

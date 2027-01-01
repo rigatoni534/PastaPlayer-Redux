@@ -673,7 +673,9 @@ internal class Stage(
         /** Where word [s] is at [now], into [pose]. */
         private fun poseOf(s: Sign, order: Int, now: Long, from: Long, dress: Style, all: List<Sign>, kick: Float) {
             val loud = synced.power(now).coerceIn(0f, 1f)
-            val room = (width / s.w - 1f).coerceIn(0.06f, 0.5f)
+            // It grows from its middle, so what counts is the nearer edge of the screen.
+            val middle = s.x + s.w / 2
+            val room = (min(middle, width - middle) * 2 / s.w - 1f).coerceIn(0.06f, 0.5f)
             pose.word(feel.move, now, s.time.startMs, s.time.endMs, s.time.progress(now), now - from, order, s.lean, loud, room)
             val means = s.means
             // A word with a show of its own doesn't do the line's trick as well, unless it's the only way it gets there.

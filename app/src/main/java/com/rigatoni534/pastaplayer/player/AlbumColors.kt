@@ -35,12 +35,13 @@ private object CoverColors {
 
     suspend fun of(context: Context, uri: Uri): Color? {
         known[uri]?.let { return if (it == None) null else Color(it) }
-        val color = withContext(Dispatchers.IO) {
+        return withContext(Dispatchers.IO) {
+            // One that couldn't be read just now gets another go next time.
             val bitmap = coverPixels(context, uri, 112) ?: return@withContext null
-            withContext(Dispatchers.Default) { bitmap.asImageBitmap().themeColorOrNull() }
+            val found = withContext(Dispatchers.Default) { bitmap.asImageBitmap().themeColorOrNull() }
+            known[uri] = found?.copy(alpha = 1f)?.toArgb() ?: None
+            found
         }
-        known[uri] = color?.copy(alpha = 1f)?.toArgb() ?: None
-        return color
     }
 }
 

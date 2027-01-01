@@ -3,6 +3,7 @@ package com.rigatoni534.pastaplayer.lyrics
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -12,10 +13,12 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -79,6 +82,7 @@ internal class NameShow(
     private val fat: Float
     private val full = Rect(0f, 0f, width, height)
     private val layer = Paint()
+    private val opened = Path()
 
     init {
         val style = font.copy(fontWeight = FontWeight.Black, letterSpacing = font.letterSpacing, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)
@@ -115,7 +119,8 @@ internal class NameShow(
         val here = Pose.ease((age + 260) / 260f) * strength
         // Everything else clears away.
         drawRect(Color(0xFF050506), alpha = here * 0.86f)
-        val opening = if (last) ((age - opensAt) / 900f).coerceIn(0f, 1f) else 0f
+        // Only a cover has anything to open up into: without one the letters stay.
+        val opening = if (last && art != null) ((age - opensAt) / 900f).coerceIn(0f, 1f) else 0f
         val open = Pose.ease(opening)
         val settle = Pose.ease((age - opensAt - 1_500) / 900f)
         // Behind it all, the same picture, far off.
@@ -135,9 +140,9 @@ internal class NameShow(
             } }
         }
 
-        // The picture, only where the letters are (and, at the very end, in a window that opens out of them).
+        // The picture, only where the letters are. At the very end they give way to the window that opens out of them.
         // Faded as a whole, the picture along with the letters that hold it.
-        layer.alpha = here.coerceIn(0f, 1f)
+        layer.alpha = (here * shown).coerceIn(0f, 1f)
         drawIntoCanvas { it.saveLayer(full, layer) }
         withTransform({ scale(push, push, center) }) {
             words.forEachIndexed { i, w -> word(w, i, age) { _, a ->
@@ -147,17 +152,9 @@ internal class NameShow(
                 }
             } }
         }
-        val side = height * (0.9f - 0.24f * settle)
-        val square = Rect((width - side) / 2, (height - side) / 2 - height * 0.02f * settle, (width + side) / 2, (height + side) / 2 - height * 0.02f * settle)
-        if (open > 0f) {
-            val w = square.width * open
-            val h = square.height * open
-            drawRoundRect(Color.White, Offset(square.center.x - w / 2, square.center.y - h / 2), Size(w, h), CornerRadius(min(w, h) * (0.5f - 0.44f * open)))
-        }
         val drift = 1.04f + 0.1f * Pose.ease(age / 5000f) + 0.02f * kick
         if (art != null) {
-            val whole = fill(art, drift)
-            picture(art, between(whole, square, open), 1f, BlendMode.SrcIn)
+            picture(art, fill(art, drift), 1f, BlendMode.SrcIn)
         } else {
             drawRect(
                 Brush.linearGradient(listOf(accent, Color.White, second, accent), Offset(width * (0.5f + 0.7f * cos(t * 1.1f)), 0f), Offset(width * (0.5f - 0.7f * cos(t * 1.1f)), height)),
@@ -171,7 +168,15 @@ internal class NameShow(
         }
         drawIntoCanvas { it.restore() }
 
-        if (open > 0f) {
+        if (art != null && open > 0f) {
+            val side = height * (0.9f - 0.24f * settle)
+            val square = Rect(Offset((width - side) / 2, (height - side) / 2 - height * 0.02f * settle), Size(side, side))
+            val half = side * open / 2
+            val window = RoundRect(Rect(square.center, half), CornerRadius(half * (1f - 0.9f * open)))
+            opened.reset()
+            opened.addRoundRect(window)
+            // It starts as the piece of the picture the letters had there, and draws back to all of it.
+            clipPath(opened) { picture(art, between(fill(art, drift), cover(art, square), open), here) }
             // The cover's own edge, once it's whole.
             val corner = CornerRadius(side * 0.05f)
             drawRoundRect(Color.White, square.topLeft, square.size, corner, Stroke(height * 0.006f), alpha = 0.8f * Pose.ease((open - 0.8f) * 5f) * strength)
@@ -210,11 +215,14 @@ internal class NameShow(
     }
 
     /** Where the picture goes to cover the whole screen, [zoom] times over. */
-    private fun fill(art: Art, zoom: Float): Rect {
-        val k = max(width / art.image.width, height / art.image.height) * zoom
+    private fun fill(art: Art, zoom: Float): Rect = cover(art, full, zoom)
+
+    /** Where the picture goes to cover [area], in its own shape: whatever sticks out is cut off. */
+    private fun cover(art: Art, area: Rect, zoom: Float = 1f): Rect {
+        val k = max(area.width / art.image.width, area.height / art.image.height) * zoom
         val w = art.image.width * k
         val h = art.image.height * k
-        return Rect((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2)
+        return Rect(area.center - Offset(w / 2, h / 2), Size(w, h))
     }
 
     private fun between(a: Rect, b: Rect, t: Float) = Rect(a.left + (b.left - a.left) * t, a.top + (b.top - a.top) * t, a.right + (b.right - a.right) * t, a.bottom + (b.bottom - a.bottom) * t)

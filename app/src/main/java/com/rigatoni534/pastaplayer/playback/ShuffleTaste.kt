@@ -42,16 +42,27 @@ object ShuffleTaste {
     fun of(player: Player): List<ShuffleSong>? {
         val rare = rare()
         if (!favoriteShuffle && rare.isEmpty()) return null
-        val less = SongSet(rare)
-        val liked = SongSet(if (favoriteShuffle) Favorites.songs else emptyList())
-        val songs = List(player.mediaItemCount) { i ->
+        val songs = weighed(player.mediaItemCount) { i ->
             val item = player.getMediaItemAt(i)
             val m = item.mediaMetadata
             val tag = PlayerController.artistTag(item)
-            val key = SongKey(m.title?.toString().orEmpty(), tag, m.albumTitle?.toString().orEmpty(), m.durationMs ?: 0L)
-            ShuffleSong(key in liked, key in less, ArtistNames.parse(tag).firstOrNull()?.lowercase().orEmpty())
+            SongKey(m.title?.toString().orEmpty(), tag, m.albumTitle?.toString().orEmpty(), m.durationMs ?: 0L)
         }
         return songs.takeIf { favoriteShuffle || songs.any { it.rare } }
+    }
+
+    private fun weighed(count: Int, key: (Int) -> SongKey): List<ShuffleSong> {
+        val less = SongSet(rare())
+        val liked = SongSet(if (favoriteShuffle) Favorites.songs else emptyList())
+        return List(count) { i -> key(i).let { ShuffleSong(it in liked, it in less, ArtistNames.parse(it.artist).firstOrNull()?.lowercase().orEmpty()) } }
+    }
+
+    /** [songs] in a shuffled order, for a queue that's handed over already shuffled (the TV's). */
+    fun <T> mix(songs: List<T>, key: (T) -> SongKey): List<T> {
+        if (songs.isEmpty() || !favoriteShuffle && rare().isEmpty()) return songs.shuffled()
+        val known = weighed(songs.size) { key(songs[it]) }
+        val first = pick(known.map { if (it.rare) 1 else if (it.favorite) 20 else 10 })
+        return weightedOrder(first, known, favoriteShuffle).map { songs[it] }
     }
 
     /** Where a shuffle of [songs] starts: anywhere, but favorites more readily and songs to hear less hardly ever. */

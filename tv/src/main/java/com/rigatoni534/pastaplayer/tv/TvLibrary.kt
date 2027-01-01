@@ -78,6 +78,7 @@ import com.rigatoni534.pastaplayer.music.ArtistNames
 import com.rigatoni534.pastaplayer.music.SongFinder
 import com.rigatoni534.pastaplayer.music.SongKey
 import com.rigatoni534.pastaplayer.playback.PlayerController
+import com.rigatoni534.pastaplayer.playback.ShuffleTaste
 import com.rigatoni534.pastaplayer.playlists.Favorites
 import com.rigatoni534.pastaplayer.playlists.Playlists
 import com.rigatoni534.pastaplayer.sync.Peer
@@ -222,7 +223,7 @@ internal fun TvLibrary(peers: List<Peer>, shapes: Backdrop?, onPlayed: () -> Uni
         fun playable(s: Listed) = entry(s)?.done == true || Sync.around[s.from.substringBefore('/')]?.here == true
         // With devices off, only what can be heard, unless that leaves out the very one asked for.
         val all = if (!mixed && picked != null && !playable(picked)) songs else songs.filter(::playable).ifEmpty { songs }
-        val order = if (mixed) all.shuffled() else all
+        val order = if (mixed) ShuffleTaste.mix(all) { it.key } else all
         val index = if (mixed) 0 else order.indexOf(picked).coerceAtLeast(0)
         // Enough for hours, without handing the player a whole library at once.
         val start = (index - 100).coerceAtLeast(0)

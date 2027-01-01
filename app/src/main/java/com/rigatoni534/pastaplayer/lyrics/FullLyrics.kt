@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.lyrics
 
+import com.rigatoni534.pastaplayer.ui.PlayPauseGlyph
 import android.content.ContentUris
 import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
@@ -293,7 +294,7 @@ private fun Controls(item: MediaItem) {
             if (!tv) IconButton(onClick = { PlayerController.previous() }) { Icon(painterResource(R.drawable.ms_skip_previous_fill), "Previous") }
             val playing = PlayerController.isPlaying
             IconButton(onClick = { PlayerController.toggle() }, modifier = Modifier.size(56.dp)) {
-                Icon(painterResource(if (playing) R.drawable.ms_pause_fill else R.drawable.ms_play_arrow_fill), if (playing) "Pause" else "Play", Modifier.size(38.dp))
+                PlayPauseGlyph(playing, 38.dp)
             }
             if (!tv) IconButton(onClick = { PlayerController.next() }) { Icon(painterResource(R.drawable.ms_skip_next_fill), "Next") }
             val position by PlayerController.rememberPosition()

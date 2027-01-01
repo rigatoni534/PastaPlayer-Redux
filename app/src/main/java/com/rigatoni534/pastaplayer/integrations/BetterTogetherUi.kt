@@ -2,6 +2,9 @@
 
 package com.rigatoni534.pastaplayer.integrations
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import com.rigatoni534.pastaplayer.ui.PlayPauseGlyph
 import com.rigatoni534.pastaplayer.ui.rounded
 import android.content.Context
 import android.net.Uri
@@ -223,15 +226,14 @@ private fun Buttons() {
         PushButton(R.drawable.ms_skip_previous_fill, "Previous song", 1f, c.secondaryContainer, c.onSecondaryContainer, 30.dp) { PlayerController.previous() }
         // Round while it's paused, squarer while it plays.
         PushButton(
-            if (playing) R.drawable.ms_pause_fill else R.drawable.ms_play_arrow_fill,
-            if (playing) "Pause" else "Play", 1.6f, c.primary, c.onPrimary, if (playing) 18.dp else 30.dp,
+            null, null, 1.6f, c.primary, c.onPrimary, if (playing) 18.dp else 30.dp,
         ) { PlayerController.toggle() }
         PushButton(R.drawable.ms_skip_next_fill, "Next song", 1f, c.secondaryContainer, c.onSecondaryContainer, 30.dp) { PlayerController.next() }
     }
 }
 
 @Composable
-private fun RowScope.PushButton(@DrawableRes icon: Int, label: String, share: Float, color: Color, on: Color, corner: Dp, onClick: () -> Unit) {
+private fun RowScope.PushButton(@DrawableRes icon: Int?, label: String?, share: Float, color: Color, on: Color, corner: Dp, onClick: () -> Unit) {
     val motion = MaterialTheme.motionScheme
     val press = remember { MutableInteractionSource() }
     val held by press.collectIsPressedAsState()
@@ -245,7 +247,11 @@ private fun RowScope.PushButton(@DrawableRes icon: Int, label: String, share: Fl
             .background(color)
             .clickable(press, ripple(), onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(icon), label, Modifier.size(28.dp), tint = on) }
+    ) {
+        // Without an icon of its own it's play and pause, which turn into each other.
+        if (icon != null) Icon(painterResource(icon), label, Modifier.size(28.dp), tint = on)
+        else CompositionLocalProvider(LocalContentColor provides on) { PlayPauseGlyph(PlayerController.isPlaying, 28.dp) }
+    }
 }
 
 /** What they do together, the keyboard's ones each with whether Pastaboard has it on for PastaPlayer. */

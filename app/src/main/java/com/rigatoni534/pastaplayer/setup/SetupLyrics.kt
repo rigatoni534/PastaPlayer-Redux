@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaplayer.setup
 
+import com.rigatoni534.pastaplayer.ui.PlayPauseGlyph
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -441,7 +442,7 @@ private fun SongCard(song: Song, playing: Boolean, onPlay: () -> Unit, lyrics: @
                     Text(song.artistText, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 FilledTonalButton(onClick = onPlay) {
-                    Icon(painterResource(if (playing) R.drawable.ms_pause_fill else R.drawable.ms_play_arrow_fill), null, Modifier.size(20.dp))
+                    PlayPauseGlyph(playing, 20.dp, Modifier.clearAndSetSemantics {})
                     Spacer(Modifier.width(6.dp))
                     Text(if (playing) "Pause" else "Hear it", maxLines = 1)
                 }
