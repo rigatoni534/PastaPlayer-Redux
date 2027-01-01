@@ -88,6 +88,26 @@ foreach ($mode in "framed", "round") {
   # Windows leaves room around its own frame to grab it by.
   $edge = if ($mode -eq "round") { 0 } else { 8 }
   Show-Place "opened"
+
+  # The setup, which a new install opens with: all of it the first time, and skipped the second. Its
+  # button is at the bottom right, and Skip setup at the bottom left.
+  $r = Place
+  Picture setup-0
+  if ($mode -eq "framed") {
+    foreach ($i in 1..6) {
+      Move-To ($r.R - $edge - 131) ($r.B - $edge - 44)
+      Start-Sleep -Milliseconds 300
+      Press; Release
+      Start-Sleep 4
+      Picture "setup-$i"
+    }
+  } else {
+    Move-To ($r.L + $edge + 90) ($r.B - $edge - 44)
+    Start-Sleep -Milliseconds 300
+    Press; Release
+  }
+  # The last page leaves by itself.
+  Start-Sleep 9
   Picture home
 
   # Title bar.
@@ -114,7 +134,7 @@ foreach ($mode in "framed", "round") {
   # A song, and the player.
   # Pulled in, the window has the narrow layout: Shuffle all is further down, and the tabs are at the bottom.
   Picture narrow
-  Click 0.3 0.46
+  Click 0.2 0.5
   Start-Sleep 4
   Picture playing
   Click 0.4 0.82

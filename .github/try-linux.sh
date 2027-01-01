@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Opens the Linux app on a screen that isn't there and uses it like a person on a desktop with GTK would: opens a link,
-# picks a folder and closes the window.
+# Opens the Linux app on a screen that isn't there and uses it like a person on a desktop with GTK would: goes through the
+# setup, picking a folder in it, opens a link and closes the window.
 #
 #   xvfb-run -a -s "-screen 0 1600x900x24" bash .github/try-linux.sh <name for its pictures and log> <the app, and what to start it with>
 #
@@ -31,21 +31,30 @@ if open; then
   colors=$(identify -format '%k' "linux-$name.png")
   echo "$name: $colors colours"
   [ "$colors" -gt 200 ] || problem "the window is empty"
-  # Where things are in a window of the size it opens with: More, Website.
-  click 208 547; click 561 414
-  picture -more
-  grep -q '^https://' "$bin/asked" 2> /dev/null || problem "the website didn't open"
-  # Settings, Player, all the way down, Add a folder.
-  click 208 479; click 500 690
-  xdotool mousemove 1100 600; for _ in $(seq 12); do xdotool click 5; done; sleep 2
-  click 1040 580; sleep 3
+  # Where things are in a window of the size it opens with: the setup's button, and Add a folder on its first page.
+  next() { click 1309 766; sleep 2; }
+  next
+  picture -music
+  click 372 605; sleep 3
   picture -folder
   if xdotool search --onlyvisible --name '^Choose a folder$' > /dev/null; then
     xdotool key Return; sleep 2
     ! xdotool search --onlyvisible --name '^Choose a folder$' > /dev/null || problem "the folder picker didn't take the folder"
   else problem "the folder picker didn't open"; fi
   open || problem "it closed by itself"
-  picture -after
+  # The rest of the setup. Its last page leaves by itself.
+  for page in look layout lyrics devices done; do next; picture "-$page"; done
+  sleep 9
+  picture -home
+  # More, Website. How far down that is depends on how the lines above it wrap.
+  click 208 547
+  for y in 414 438 390 462 366 486; do
+    click 561 "$y"
+    grep -q '^https://' "$bin/asked" 2> /dev/null && break
+  done
+  picture -more
+  grep -q '^https://' "$bin/asked" 2> /dev/null || problem "the website didn't open"
+  open || problem "it closed by itself"
   # Alt+F4 asks the same of it as the window's close button, wherever that is.
   xdotool key alt+F4
   for _ in $(seq 15); do open && sleep 1; done
