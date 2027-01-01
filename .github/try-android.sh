@@ -48,6 +48,8 @@ for i, name in enumerate(["Al Dente", "A Pinch", "Golden Crust"]):
     with wave.open(f"{name}.wav", "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000); w.writeframes(bytes(16000 * (60 + i)))
 PY
+  # Its storage is ready a little after the phone is.
+  for _ in $(seq 30); do adb shell 'mkdir -p /sdcard/Music && touch /sdcard/Music/ready && rm /sdcard/Music/ready' > /dev/null 2>&1 && break; sleep 2; done
   for s in "Al Dente" "A Pinch" "Golden Crust"; do adb push "$s.wav" "/sdcard/Music/$s.wav" > /dev/null; rm -f "$s.wav"; done
   adb shell content call --method scan_volume --uri content://media --arg external_primary > /dev/null 2>&1
 
@@ -66,8 +68,9 @@ PY
     texts > seen; grep -q "Get started" seen || echo "::warning::The setup wasn't seen"
     tap "Skip setup"; picture home; fine $app "left the setup"
     tap "Shuffle all"; picture playing; fine $app "played a song"
+    # Back closes the player, or leaves the app if that isn't open. Either way it's opened again.
     adb shell input keyevent BACK; sleep 3
-    fine $app "went back"
+    start $app LAUNCHER; picture back; fine $app "went back and opened again"
     for page in Library Settings More Home; do tap "$page" && { picture "tab-$page"; fine $app "opened $page"; }; done
     # And again, from nothing.
     adb shell am force-stop $app; start $app LAUNCHER; picture again; fine $app "opened again"
