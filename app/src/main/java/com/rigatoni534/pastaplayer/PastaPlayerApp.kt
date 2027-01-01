@@ -456,7 +456,8 @@ private fun TabBar(glassPage: Backdrop?, frost: Backdrop?, tabs: List<Tab>, tab:
         // Made again when the tabs change: the bar holds on to what it was first given.
         key(tabs) {
             GlassTabBar(glassPage, tabs.size, tabs.indexOf(tab).coerceAtLeast(0), onSelect = { select(tabs[it]) }) { i, selected ->
-                GlassTab(tabs[i], selected, named(tabs[i]), select)
+                // The pill says which one is picked: with many tabs it's too narrow for a name.
+                GlassTab(tabs[i], selected, labels == TabLabels.All, select)
             }
         }
     } else {

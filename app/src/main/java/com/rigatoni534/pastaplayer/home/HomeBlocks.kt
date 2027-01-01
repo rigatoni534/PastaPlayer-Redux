@@ -241,7 +241,7 @@ private fun Listening(block: Block, modifier: Modifier, onClick: () -> Unit) {
             Spacer(Modifier.weight(1f))
             Text(total, style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 2)
             Text(
-                if (block.size == BlockSize.Small || stats == null) "listened" else "${listeningTime(stats.weekMs)} this week",
+                if (block.size == BlockSize.Small || stats == null) "listened" else "${if (stats.weekMs < 1_000) "0 min" else listeningTime(stats.weekMs)} this week",
                 style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 2,
             )
         } else Column(Modifier.padding(22.dp)) {
@@ -281,7 +281,9 @@ private fun MostPlayed(block: Block, data: HomeData, modifier: Modifier) {
     val first = data.most.firstOrNull()
     val small = block.isHalf || block.size == BlockSize.Small
     if (first == null) Surface(modifier = modifier.fillMaxWidth().then(if (block.isHalf) Modifier.height(block.cardHeight) else Modifier), shape = rounded(32.dp), color = c.surfaceContainer) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.Bottom) {
+        Column(Modifier.padding(18.dp)) {
+            Icon(painterResource(R.drawable.ms_new_releases), null, Modifier.size(28.dp), tint = c.primary)
+            Spacer(if (block.isHalf) Modifier.weight(1f) else Modifier.height(12.dp))
             Text("Most played", style = MaterialTheme.typography.titleMediumEmphasized)
             Text("Play something and it shows up here.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
         }

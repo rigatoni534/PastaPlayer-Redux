@@ -356,7 +356,7 @@ internal fun LyricsStep(wide: Boolean, settings: AppSettings, change: SettingsCh
     val haptics = rememberHaptics()
 
     StepPage(
-        wide, "Sing along", line, share = if (sung != null) 0.68f else 0.4f,
+        wide, "Sing along", line, share = if (sung != null) 0.54f else 0.46f,
         stage = {
             AnimatedContent(
                 showing,

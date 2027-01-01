@@ -375,7 +375,7 @@ internal fun LyricsSample(caption: String, modifier: Modifier = Modifier) {
         }
     }
     Column(
-        modifier.widthIn(max = 520.dp).fillMaxWidth().background(c.surfaceContainer, rounded(40.dp)).padding(horizontal = 12.dp, vertical = 24.dp)
+        modifier.widthIn(max = 520.dp).fillMaxWidth().clip(rounded(40.dp)).background(c.surfaceContainer).padding(horizontal = 12.dp, vertical = 24.dp)
             .clearAndSetSemantics { contentDescription = "$caption. Sample: lyrics lighting up word by word" },
     ) {
         Text(caption, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), style = MaterialTheme.typography.titleSmallEmphasized, color = c.onSurfaceVariant)

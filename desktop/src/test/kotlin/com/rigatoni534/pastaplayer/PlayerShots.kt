@@ -61,7 +61,20 @@ class PlayerShots {
 
     @Test fun lyrics() {
         Shots.only()
-        Shots.song()
+        Shots.song("A Pinch")
+        // Made-up lines for it, in a folder of their own.
+        val folder = java.nio.file.Files.createTempDirectory("pasta-lyrics").toFile()
+        java.io.File(folder, "A Pinch.lrc").writeText(
+            """
+            [00:20.00]Steam is rising off the stove
+            [00:24.50]and every window starts to sing
+            [00:28.50]salt the water, let it roll (let it roll)
+            [00:33.00]twirl it slowly on the fork
+            [00:37.50]stay a while, the night is warm
+            [00:42.00]we can clean it up tomorrow
+            """.trimIndent(),
+        )
+        val base = base.copy(lyricsFolder = folder.toURI().toString())
         for (style in LyricsWordStyle.entries) shot("lyrics-${style.name.lowercase()}", base.copy(lyricsWordStyle = style), lyrics = true)
         for (align in LyricsAlign.entries) shot("lyrics-${align.name.lowercase()}", base.copy(lyricsAlign = align), lyrics = true)
         shot("lyrics-colours", base.copy(lyricsSungColor = -0x2ab1, lyricsUpcomingColor = -0x7e3d1b, lyricsSpacing = 1.8f, lyricsWeight = 400), lyrics = true)
