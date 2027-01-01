@@ -700,13 +700,15 @@ private fun Modifier.scrollEdge(base: Color, fraction: () -> Float): Modifier = 
 /** For a title bar without a back button. */
 val NoIcon: @Composable () -> Unit = {}
 
+private val NoActions: @Composable RowScope.() -> Unit = {}
+
 @Composable
 fun LargeFlexibleTopAppBar(
     title: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: (@Composable () -> Unit)? = null,
     navigationIcon: @Composable () -> Unit = NoIcon,
-    actions: @Composable RowScope.() -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = NoActions,
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
@@ -726,7 +728,13 @@ fun LargeFlexibleTopAppBar(
                 }
             },
             modifier = if (glass) modifier.scrollEdge(base) { scrollBehavior?.state?.let { max(it.collapsedFraction, it.overlappedFraction) } ?: 0f } else modifier,
-            navigationIcon = navigationIcon, actions = actions, expandedHeight = 88.dp, scrollBehavior = scrollBehavior,
+            navigationIcon = navigationIcon,
+            actions = {
+                actions()
+                // Clear of the window's own buttons, which are in the same corner.
+                if (actions !== NoActions) Spacer(Modifier.width((TitleBar.buttons + 20.dp - sides.end).coerceAtLeast(0.dp)))
+            },
+            expandedHeight = 88.dp, scrollBehavior = scrollBehavior,
             windowInsets = WindowInsets(left = sides.start - 16.dp, right = sides.end - 16.dp),
             colors = if (glass) TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent) else colors,
         )
