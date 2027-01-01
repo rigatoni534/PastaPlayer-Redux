@@ -190,8 +190,7 @@ private fun HomeList(
         else HomeBlock(block, data, actions, modifier)
     }
     TabPage(
-        stagger = false,
-        "PastaPlayer", greeting(), transparent = true,
+        "PastaPlayer", greeting(), transparent = true, stagger = false,
         actions = { if (!Device.isTv) EditLayoutButton({ haptics.tap(); onEdit() }) },
     ) {
         // These stay on top, however Home is set out.
