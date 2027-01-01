@@ -5,7 +5,7 @@ delete this file when it's empty.
 
 ## Where things stand
 
-- Version **2.0.4** is out: layouts you build yourself, a new Home, Library and setup screen, unified settings, presets, widgets,
+- Version **2.0.5** is out: layouts you build yourself, a new Home, Library and setup screen, unified settings, presets, widgets,
   better favorites and syncing, new animations, and full screen lyrics that react to the words.
 - Sync and the TV app were tried on a Galaxy S21 Ultra and a Chromecast. What's left below is mostly trying the
   rest for real.
