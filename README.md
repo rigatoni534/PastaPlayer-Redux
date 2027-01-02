@@ -6,7 +6,7 @@ and shares its look: the same themes, liquid glass and seasonal snow.
 
 **Website and download:** https://rigatoni534.github.io/PastaPlayer-Redux/ · Backup: [GitHub Releases](https://github.com/rigatoni534/PastaPlayer-Redux/releases)
 
-**Current version: 2.0.5**. This is the `main` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
+**Current version: 2.1.5**. This is the `main` branch. The website lives on the [`pages`](https://github.com/rigatoni534/PastaPlayer-Redux/tree/pages) branch.
 
 ## PastaPlayer for PC
 

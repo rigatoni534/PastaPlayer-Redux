@@ -124,6 +124,7 @@ import com.rigatoni534.pastaplayer.layout.ordered
 import com.rigatoni534.pastaplayer.layout.shows
 import com.rigatoni534.pastaplayer.layout.side
 import com.rigatoni534.pastaplayer.layout.size
+import com.rigatoni534.pastaplayer.feedback.FeedbackPopup
 import com.rigatoni534.pastaplayer.lyrics.FullLyrics
 import com.rigatoni534.pastaplayer.lyrics.LyricsMode
 import com.rigatoni534.pastaplayer.lyrics.LyricsPane
@@ -320,6 +321,8 @@ fun TvScreen(settings: AppSettings, change: SettingsChange = {}, onAllow: () -> 
                 )
                 LyricsMotion { FullLyrics(playerOpen = onShow, prefs) {} }
                 UpdatePopup()
+                // Nothing to have enjoyed yet on a TV that isn't paired.
+                FeedbackPopup(settings, change, inUse = peers.isNotEmpty())
             }
         }
     }

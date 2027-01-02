@@ -146,7 +146,8 @@ object Shots {
 
     /** The whole app, with settings that can be changed in it. */
     fun app(settings: AppSettings, widthDp: Int, heightDp: Int, density: Float): Scene {
-        var now by mutableStateOf(settings)
+        // The question it asks now and then isn't part of what's looked at.
+        var now by mutableStateOf(settings.copy(feedback = false))
         return Scene((widthDp * density).toInt(), (heightDp * density).toInt(), density) { PastaPlayerApp(now) { change -> now = change(now) } }
     }
 }

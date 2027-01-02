@@ -4,7 +4,7 @@ plugins {
 }
 
 /** The version, e.g. "0.6.1". */
-val appVersion = "2.0.5"
+val appVersion = "2.1.5"
 /** The once-in-a-lifetime fourth number. Never reset it; it only shows when [showTiny] is on. */
 val tinyNumber = 1
 val showTiny = false
@@ -22,7 +22,7 @@ android {
         applicationId = "com.rigatoni534.pastaplayer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 32
+        versionCode = 33
         // The tiny fourth number never resets. It's only added to the version (0.6.0.1) in a
         // release that bumps it: bump tinyNumber and set showTiny = true, then false again after.
         versionName = if (showTiny) "$appVersion.$tinyNumber" else appVersion

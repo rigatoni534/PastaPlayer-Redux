@@ -1,0 +1,24 @@
+name: Report a bug
+description: Something's broken or doesn't look right.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What's wrong?
+      description: What you did, and what happened instead of what should have. Pictures help a lot.
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: What's it on?
+      multiple: true
+      options: [Android phone or tablet, Android TV, Windows, Linux, macOS]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which version of PastaPlayer?
+      description: It's in Settings, under About & updates.

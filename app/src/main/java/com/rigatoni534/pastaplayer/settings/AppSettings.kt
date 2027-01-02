@@ -259,6 +259,10 @@ data class AppSettings(
     val rarer: Boolean = true,
     /** The first-time setup is done, or was never needed. Per device. */
     val setupDone: Boolean = false,
+    /** Ask now and then how the user likes the app. */
+    val feedback: Boolean = true,
+    /** When that was last asked (milliseconds), 0 for never. Per device. */
+    val feedbackAskedAt: Long = 0L,
 )
 
 val SeedColors = listOf(
@@ -388,6 +392,8 @@ class SettingsStore(private val data: DataStore<Preferences>, installedBefore: (
     private val SUGGESTIONS = booleanPreferencesKey("suggestions")
     private val RARER = booleanPreferencesKey("rarer")
     private val SETUP_DONE = booleanPreferencesKey("setup_done")
+    private val FEEDBACK = booleanPreferencesKey("feedback")
+    private val FEEDBACK_ASKED_AT = longPreferencesKey("feedback_asked_at")
 
     /** Settings that are simply not stored when nothing's picked. */
     private val OptionalText = listOf<Preferences.Key<*>>(FONT, LYRICS_FONT)
@@ -503,6 +509,8 @@ class SettingsStore(private val data: DataStore<Preferences>, installedBefore: (
             suggestions = p[SUGGESTIONS] ?: d.suggestions,
             rarer = p[RARER] ?: d.rarer,
             setupDone = setupDone(p),
+            feedback = p[FEEDBACK] ?: d.feedback,
+            feedbackAskedAt = p[FEEDBACK_ASKED_AT] ?: d.feedbackAskedAt,
         )
     }
 
@@ -572,11 +580,11 @@ class SettingsStore(private val data: DataStore<Preferences>, installedBefore: (
     /**
      * What belongs to one device: a folder on it, what makes its own speakers or headphones sound
      * right, how the TV looks, how its screens and tabs are laid out (a phone's don't suit a PC),
-     * how it vibrates and whether it's been set up.
+     * how it vibrates, whether it's been set up and when it last asked for feedback.
      */
     private val Here: Set<Preferences.Key<*>> = setOf<Preferences.Key<*>>(
         LYRICS_FOLDER, EQUALIZER, EQ_GAINS, EQ_OWN, TV_COVER_BUTTONS, TV_FROST, TV_PLAYER_SHAPES,
-        TABS, START_TAB, VIBRATION, VIBRATE_BUTTONS, VIBRATE_LONG_PRESS, VIBRATE_SLIDERS, VIBRATE_LYRICS, SETUP_DONE,
+        TABS, START_TAB, VIBRATION, VIBRATE_BUTTONS, VIBRATE_LONG_PRESS, VIBRATE_SLIDERS, VIBRATE_LYRICS, SETUP_DONE, FEEDBACK_ASKED_AT,
     ) + LAYOUTS.values
 
     private val Synced: List<Preferences.Key<*>> = Defaults.asMap().keys.filter { it !in Here } + OptionalText + OptionalNumbers
@@ -680,6 +688,8 @@ class SettingsStore(private val data: DataStore<Preferences>, installedBefore: (
         p[SUGGESTIONS] = new.suggestions
         p[RARER] = new.rarer
         p[SETUP_DONE] = new.setupDone
+        p[FEEDBACK] = new.feedback
+        p[FEEDBACK_ASKED_AT] = new.feedbackAskedAt
     }
 
     private fun <T> MutablePreferences.keep(key: Preferences.Key<T>, value: T?) {

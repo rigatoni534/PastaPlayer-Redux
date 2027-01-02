@@ -35,6 +35,11 @@ fine() {
   adb shell dumpsys activity activities | grep -E "ResumedActivity" | grep -q "$1/" || { problem "$1 isn't in front: $2"; return 1; }
   echo "Fine: $1, $2"
 }
+# The question it asks now and then covers everything else.
+close_question() {
+  texts | grep -q "Enjoying PastaPlayer?" || return 0
+  picture "question-$1"; tap "Close"; fine $app "closed the question"
+}
 start() { adb shell monkey -p "$1" -c "android.intent.category.$2" 1 > /dev/null 2>&1; sleep 15; }
 
 adb logcat -b crash -c
@@ -59,6 +64,7 @@ PY
     adb logcat -b crash -c
     adb install -r -g "$phone" > /dev/null || problem "the phone app doesn't install over the released one"
     start $app LAUNCHER; picture update-after; fine $app "opened after an update"
+    close_question update
     adb uninstall $app > /dev/null
   fi
 
@@ -71,6 +77,7 @@ PY
     # Back closes the player, or leaves the app if that isn't open. Either way it's opened again.
     adb shell input keyevent BACK; sleep 3
     start $app LAUNCHER; picture back; fine $app "went back and opened again"
+    close_question back
     for page in Library Settings More Home; do tap "$page" && { picture "tab-$page"; fine $app "opened $page"; }; done
     # And again, from nothing.
     adb shell am force-stop $app; start $app LAUNCHER; picture again; fine $app "opened again"

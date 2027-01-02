@@ -34,7 +34,7 @@ private val Changed = AppSettings(
     lyricsWordStyle = LyricsWordStyle.Bounce, lyricsSungColor = 0, lyricsUpcomingColor = -1, lyricsBackingColor = 5,
     libraryView = LibraryView.Grid, libraryColumns = 4, libraryDensity = LibraryDensity.Roomy,
     rowShows = emptySet(), swipeRight = SwipeAction.Queue, swipeLeft = SwipeAction.Delete,
-    favoriteShuffle = true, suggestions = false, rarer = false, setupDone = true,
+    favoriteShuffle = true, suggestions = false, rarer = false, setupDone = true, feedback = false, feedbackAskedAt = 5L,
 )
 
 class CustomizingTest {
@@ -56,7 +56,7 @@ class CustomizingTest {
         assertEquals(
             Changed.copy(
                 layouts = d.layouts, tabs = d.tabs, startTab = d.startTab, vibration = d.vibration, vibrateButtons = d.vibrateButtons,
-                vibrateLongPress = d.vibrateLongPress, vibrateSliders = d.vibrateSliders, vibrateLyrics = d.vibrateLyrics, setupDone = false,
+                vibrateLongPress = d.vibrateLongPress, vibrateSliders = d.vibrateSliders, vibrateLyrics = d.vibrateLyrics, setupDone = false, feedbackAskedAt = 0L,
             ),
             b.flow.first(),
         )

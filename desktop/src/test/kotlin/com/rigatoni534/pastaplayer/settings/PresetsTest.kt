@@ -32,7 +32,7 @@ class PresetsTest {
     private val private = AppSettings(
         lyricsFolder = "content://secret/folder", equalizer = true, eqGains = List(10) { 3f }, eqOwn = List(10) { 3f },
         lyricsOnline = true, lyricsListen = false, songNotices = true, coolNowPlaying = false, artistSeparators = "|",
-        vibration = 1f, favoriteShuffle = true, suggestions = false, rarer = false, setupDone = true,
+        vibration = 1f, favoriteShuffle = true, suggestions = false, rarer = false, setupDone = true, feedback = false, feedbackAskedAt = 5L,
     )
 
     private fun code(payload: String): String {

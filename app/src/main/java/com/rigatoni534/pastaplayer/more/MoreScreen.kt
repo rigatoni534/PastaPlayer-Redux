@@ -411,7 +411,7 @@ private fun AboutCard(ready: LibraryState.Ready?, small: Boolean) {
                 Text("PastaPlayer", style = MaterialTheme.typography.titleLargeEmphasized)
                 Text("Version " + AppChannel.displayVersion + " · by rigatoni534", style = MaterialTheme.typography.bodyMedium)
             }
-            TextButton(onClick = { open(context, "$GitHub/releases") }) { Text("What's new") }
+            TextButton(onClick = { openLink(context, "$GitHub/releases") }) { Text("What's new") }
         } else Column(Modifier.padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(96.dp).clip(MaterialShapes.Cookie12Sided.toShape()).graphicsLayer { rotationZ = spin.value }) {
@@ -435,9 +435,9 @@ private fun AboutCard(ready: LibraryState.Ready?, small: Boolean) {
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LinkTile(R.drawable.ms_new_releases, "What's new", MaterialShapes.Sunny, Modifier.weight(1f)) { open(context, "$GitHub/releases") }
-                LinkTile(R.drawable.ms_language, "Website", MaterialShapes.Cookie9Sided, Modifier.weight(1f)) { open(context, Website) }
-                LinkTile(R.drawable.ms_code, "Source", MaterialShapes.Clover4Leaf, Modifier.weight(1f)) { open(context, GitHub) }
+                LinkTile(R.drawable.ms_new_releases, "What's new", MaterialShapes.Sunny, Modifier.weight(1f)) { openLink(context, "$GitHub/releases") }
+                LinkTile(R.drawable.ms_language, "Website", MaterialShapes.Cookie9Sided, Modifier.weight(1f)) { openLink(context, Website) }
+                LinkTile(R.drawable.ms_code, "Source", MaterialShapes.Clover4Leaf, Modifier.weight(1f)) { openLink(context, GitHub) }
             }
         }
     }
@@ -471,7 +471,8 @@ private fun LinkTile(@DrawableRes icon: Int, label: String, shape: RoundedPolygo
     }
 }
 
-private fun open(context: Context, url: String) {
+/** Opens [url] in the browser. */
+internal fun openLink(context: Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {

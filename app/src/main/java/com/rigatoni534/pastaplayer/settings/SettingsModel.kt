@@ -114,7 +114,10 @@ class SettingItem(
 class SettingsSection(val title: String?, val items: List<SettingItem>)
 
 /** The fields of AppSettings that no page changes, and why. */
-internal val Elsewhere: Map<String, String> = mapOf("setupDone" to "The setup finishes it; About & updates has Redo setup")
+internal val Elsewhere: Map<String, String> = mapOf(
+    "setupDone" to "The setup finishes it; About & updates has Redo setup",
+    "feedbackAskedAt" to "Noted whenever it asks",
+)
 
 /** A page as it is on this device right now: empty sections and items that don't belong are gone. */
 fun sectionsOf(page: PageId, settings: AppSettings, here: Here): List<SettingsSection> =

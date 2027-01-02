@@ -620,6 +620,12 @@ private fun about() = listOf(
         item("about.setup", "Redo setup", R.drawable.ms_auto_awesome, Control.Link, "Go through the setup again. Your music and playlists stay as they are",
             on = NotTv, words = "welcome onboarding first run"),
     ),
+    section(
+        "Feedback",
+        item("about.feedback", "Ask how it's going", R.drawable.ms_favorite,
+            toggle({ it.feedback }) { s, v -> s.copy(feedback = v) },
+            "About twice a month, for bugs and ideas", keys = listOf("feedback"), words = "popup issue bug report feature request github enjoying"),
+    ),
 )
 
 internal val Catalog: Map<PageId, List<SettingsSection>> by lazy {

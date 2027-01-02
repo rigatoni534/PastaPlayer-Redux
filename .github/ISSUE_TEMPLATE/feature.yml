@@ -1,0 +1,16 @@
+name: Request a feature
+description: Something you'd love PastaPlayer to do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: What's it for?
+      multiple: true
+      options: [Android phones and tablets, Android TV, Windows, Linux, macOS]

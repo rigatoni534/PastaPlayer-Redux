@@ -137,6 +137,7 @@ import com.rigatoni534.pastaplayer.ui.screenSlide
 import com.rigatoni534.pastaplayer.ui.smartRoot
 import com.rigatoni534.pastaplayer.ui.smartTap
 import com.rigatoni534.pastaplayer.ui.theme.PastaPlayerTheme
+import com.rigatoni534.pastaplayer.feedback.FeedbackPopup
 import com.rigatoni534.pastaplayer.update.UpdateNotice
 import com.rigatoni534.pastaplayer.update.UpdatePopup
 import androidx.compose.runtime.snapshotFlow
@@ -228,7 +229,10 @@ fun PastaPlayerApp(settings: AppSettings, change: SettingsChange) {
                             CompositionLocalProvider(
                                 LocalWide provides wide,
                                 LocalPageSides provides if (wide) widePageSides() else LocalPageSides.current,
-                            ) { com.rigatoni534.pastaplayer.setup.SetupGate(settings, change) { ProvideLibrary(settings, change) { MainTabs(settings, change) } } }
+                            ) {
+                                com.rigatoni534.pastaplayer.setup.SetupGate(settings, change) { ProvideLibrary(settings, change) { MainTabs(settings, change) } }
+                                FeedbackPopup(settings, change, inUse = settings.setupDone)
+                            }
                         }
                     }
                 }
